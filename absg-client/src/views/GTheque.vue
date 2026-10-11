@@ -9,7 +9,10 @@
           fas fa-star
         </v-icon> Grenier
       </v-tab>
-      <v-tab v-if="isAdmin" :to="{path:'/gtheque/collections'}">
+      <v-tab
+        v-if="isAdmin"
+        :to="{path:'/gtheque/collections'}"
+      >
         <v-icon start>
           fas fa-book
         </v-icon> Collections

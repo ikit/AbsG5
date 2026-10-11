@@ -19,7 +19,12 @@
             class="monitoring-pal__avatar"
           >
           <span class="monitoring-pal__username">{{ item.username }}</span>
-          <v-chip v-if="item.rootFamily" size="x-small" :color="getFamilyColor(item.rootFamily)" class="ml-2">
+          <v-chip
+            v-if="item.rootFamily"
+            size="x-small"
+            :color="getFamilyColor(item.rootFamily)"
+            class="ml-2"
+          >
             {{ item.rootFamily?.substring(0, 2).toUpperCase() }}
           </v-chip>
         </div>
@@ -28,27 +33,57 @@
       <template #[`item.awards`]="{ item }">
         <div class="d-flex ga-1 align-center">
           <template v-if="item.rewards.diamond">
-            <v-icon color="cyan-lighten-2" size="small">fas fa-circle</v-icon>
+            <v-icon
+              color="cyan-lighten-2"
+              size="small"
+            >
+              fas fa-circle
+            </v-icon>
             <span class="mr-2">{{ item.rewards.diamond }}</span>
           </template>
           <template v-if="item.rewards.gold">
-            <v-icon color="amber-darken-2" size="small">fas fa-circle</v-icon>
+            <v-icon
+              color="amber-darken-2"
+              size="small"
+            >
+              fas fa-circle
+            </v-icon>
             <span class="mr-2">{{ item.rewards.gold }}</span>
           </template>
           <template v-if="item.rewards.sylver">
-            <v-icon color="grey" size="small">fas fa-circle</v-icon>
+            <v-icon
+              color="grey"
+              size="small"
+            >
+              fas fa-circle
+            </v-icon>
             <span class="mr-2">{{ item.rewards.sylver }}</span>
           </template>
           <template v-if="item.rewards.bronze">
-            <v-icon color="brown" size="small">fas fa-circle</v-icon>
+            <v-icon
+              color="brown"
+              size="small"
+            >
+              fas fa-circle
+            </v-icon>
             <span class="mr-2">{{ item.rewards.bronze }}</span>
           </template>
           <template v-if="item.rewards.nominated">
-            <v-icon color="grey" size="small">far fa-circle</v-icon>
+            <v-icon
+              color="grey"
+              size="small"
+            >
+              far fa-circle
+            </v-icon>
             <span class="mr-2">{{ item.rewards.nominated }}</span>
           </template>
           <template v-if="item.rewards.honor">
-            <v-icon color="grey" size="small">far fa-smile</v-icon>
+            <v-icon
+              color="grey"
+              size="small"
+            >
+              far fa-smile
+            </v-icon>
             <span>{{ item.rewards.honor }}</span>
           </template>
         </div>

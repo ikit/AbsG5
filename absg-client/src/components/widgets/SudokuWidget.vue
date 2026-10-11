@@ -1,7 +1,12 @@
 <template>
   <v-card class="widget-card">
     <v-card-title class="widget-title">
-      <v-icon start color="accent">fas fa-th</v-icon>
+      <v-icon
+        start
+        color="accent"
+      >
+        fas fa-th
+      </v-icon>
       <span class="title-text">Sudoku du jour</span>
       <v-spacer />
       <v-chip
@@ -10,12 +15,20 @@
         size="small"
         variant="flat"
       >
-        <v-icon start size="small">fas fa-check</v-icon>
+        <v-icon
+          start
+          size="small"
+        >
+          fas fa-check
+        </v-icon>
         Terminé
       </v-chip>
     </v-card-title>
     <v-card-text class="sudoku-container">
-      <div v-if="puzzle" class="sudoku-grid">
+      <div
+        v-if="puzzle"
+        class="sudoku-grid"
+      >
         <div
           v-for="(row, rowIndex) in userGrid"
           :key="rowIndex"
@@ -38,12 +51,22 @@
           </div>
         </div>
       </div>
-      <div v-else class="loading-state">
-        <v-progress-circular indeterminate color="accent" size="32" />
+      <div
+        v-else
+        class="loading-state"
+      >
+        <v-progress-circular
+          indeterminate
+          color="accent"
+          size="32"
+        />
       </div>
 
       <!-- Clavier numérique -->
-      <div v-if="puzzle && !isCompleted" class="number-pad">
+      <div
+        v-if="puzzle && !isCompleted"
+        class="number-pad"
+      >
         <v-btn
           v-for="n in 9"
           :key="n"
@@ -62,7 +85,9 @@
           :disabled="!selectedCell || isFixed(selectedCell.row, selectedCell.col)"
           @click="enterNumber(0)"
         >
-          <v-icon size="small">fas fa-eraser</v-icon>
+          <v-icon size="small">
+            fas fa-eraser
+          </v-icon>
         </v-btn>
       </div>
     </v-card-text>

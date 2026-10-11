@@ -10,29 +10,47 @@
     <!-- Indicateurs de statut en haut à droite -->
     <div class="badge-card__status-indicators">
       <!-- Badge obtenu toutes éditions confondues -->
-      <v-tooltip v-if="badgeStatus && badgeStatus.everObtained" location="bottom">
+      <v-tooltip
+        v-if="badgeStatus && badgeStatus.everObtained"
+        location="bottom"
+      >
         <template #activator="{ props }">
-          <div v-bind="props" class="badge-card__indicator badge-card__indicator--obtained">
-            <i class="fas fa-check"></i>
+          <div
+            v-bind="props"
+            class="badge-card__indicator badge-card__indicator--obtained"
+          >
+            <i class="fas fa-check" />
           </div>
         </template>
         <span>Obtenu {{ badgeStatus.years.length }} fois ({{ badgeStatus.years.join(', ') }})</span>
       </v-tooltip>
 
       <!-- Badge actif (obtenu sur les 3 dernières éditions) -->
-      <v-tooltip v-if="badgeStatus && badgeStatus.isActive" location="bottom">
+      <v-tooltip
+        v-if="badgeStatus && badgeStatus.isActive"
+        location="bottom"
+      >
         <template #activator="{ props }">
-          <div v-bind="props" class="badge-card__indicator badge-card__indicator--active">
-            <i class="fas fa-fire"></i>
+          <div
+            v-bind="props"
+            class="badge-card__indicator badge-card__indicator--active"
+          >
+            <i class="fas fa-fire" />
           </div>
         </template>
         <span>Actif (obtenu récemment)</span>
       </v-tooltip>
 
       <!-- Badge progressif -->
-      <v-tooltip v-if="badge.timing === 'progressive'" location="bottom">
+      <v-tooltip
+        v-if="badge.timing === 'progressive'"
+        location="bottom"
+      >
         <template #activator="{ props }">
-          <div v-bind="props" class="badge-card__indicator badge-card__indicator--progressive">
+          <div
+            v-bind="props"
+            class="badge-card__indicator badge-card__indicator--progressive"
+          >
             3Y
           </div>
         </template>
@@ -42,22 +60,33 @@
 
     <!-- Header du badge -->
     <div class="badge-card__header">
-      <i :class="badge.icon" :style="{ color: badge.color }" class="badge-card__icon"></i>
-      <div class="badge-card__title">{{ badge.badge }}</div>
+      <i
+        :class="badge.icon"
+        :style="{ color: badge.color }"
+        class="badge-card__icon"
+      />
+      <div class="badge-card__title">
+        {{ badge.badge }}
+      </div>
     </div>
 
     <!-- Description -->
-    <div class="badge-card__description">{{ badge.description }}</div>
+    <div class="badge-card__description">
+      {{ badge.description }}
+    </div>
 
     <!-- Condition -->
     <div class="badge-card__condition">
-      <i class="fas fa-info-circle badge-card__condition-icon"></i>{{ badge.condition }}
+      <i class="fas fa-info-circle badge-card__condition-icon" />{{ badge.condition }}
     </div>
 
     <!-- Prérequis pour les badges combo -->
-    <div v-if="badge.requires && badge.requires.length > 0" class="badge-card__requirements">
+    <div
+      v-if="badge.requires && badge.requires.length > 0"
+      class="badge-card__requirements"
+    >
       <div class="badge-card__requirements-label">
-        <i class="fas fa-puzzle-piece badge-card__condition-icon"></i>Prérequis:
+        <i class="fas fa-puzzle-piece badge-card__condition-icon" />Prérequis:
       </div>
       <div class="badge-card__requirements-list">
         <div
@@ -65,23 +94,26 @@
           :key="req"
           :class="['badge-card__requirement', getRequirementStatus(req) ? 'badge-card__requirement--met' : 'badge-card__requirement--unmet']"
         >
-          <i :class="getRequirementStatus(req) ? 'fas fa-check-circle' : 'fas fa-times-circle'"></i>
+          <i :class="getRequirementStatus(req) ? 'fas fa-check-circle' : 'fas fa-times-circle'" />
           {{ req }}
         </div>
       </div>
     </div>
 
     <!-- Barre de progression pour badges progressifs -->
-    <div v-if="badge.timing === 'progressive' && progressionData" class="badge-card__progression">
+    <div
+      v-if="badge.timing === 'progressive' && progressionData"
+      class="badge-card__progression"
+    >
       <div class="badge-card__requirements-label">
-        <i class="fas fa-chart-line badge-card__condition-icon"></i>Progression:
+        <i class="fas fa-chart-line badge-card__condition-icon" />Progression:
       </div>
       <v-progress-linear
         :model-value="progressionData.percentage"
         :color="badge.color"
         height="8"
         rounded
-      ></v-progress-linear>
+      />
       <div class="badge-card__progression-text">
         {{ progressionData.description }}
       </div>

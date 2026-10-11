@@ -2,7 +2,10 @@
   <section id="content">
     <div :class="{ stickyHeader: $vuetify.display.lgAndUp, stickyHeaderSmall: !$vuetify.display.lgAndUp }">
       <!-- Desktop Layout -->
-      <v-row v-if="!$vuetify.display.mobile" class="phase3-header-row">
+      <v-row
+        v-if="!$vuetify.display.mobile"
+        class="phase3-header-row"
+      >
         <v-tooltip bottom>
           <template #activator="{ props }">
             <div
@@ -110,14 +113,22 @@
       </v-row>
 
       <!-- Mobile Layout -->
-      <div v-else class="phase3-mobile-layout">
+      <div
+        v-else
+        class="phase3-mobile-layout"
+      >
         <!-- Header avec aide et votes -->
         <div class="phase3-mobile-header">
           <div
             class="phase-left-header-mobile"
             @click="help.displayed = true; help.page = 3"
           >
-            <v-icon size="small" class="mr-1">far fa-question-circle</v-icon>
+            <v-icon
+              size="small"
+              class="mr-1"
+            >
+              far fa-question-circle
+            </v-icon>
             <div>
               <h2>Phase 3 : Votes</h2>
               <p>Phase 4 - dès le {{ end }}</p>
@@ -149,7 +160,9 @@
             :disabled="isLoading"
             @click="gotoNextCat(-1)"
           >
-            <v-icon size="small">fas fa-chevron-left</v-icon>
+            <v-icon size="small">
+              fas fa-chevron-left
+            </v-icon>
           </v-btn>
 
           <v-menu v-if="category">
@@ -180,7 +193,9 @@
             :disabled="isLoading"
             @click="gotoNextCat(1)"
           >
-            <v-icon size="small">fas fa-chevron-right</v-icon>
+            <v-icon size="small">
+              fas fa-chevron-right
+            </v-icon>
           </v-btn>
         </div>
       </div>

@@ -9,12 +9,23 @@
     >
 
     <!-- Fallback si pas de photo -->
-    <div v-else class="hero-empty">
-      <v-icon size="64" color="grey-darken-1">fas fa-camera-retro</v-icon>
+    <div
+      v-else
+      class="hero-empty"
+    >
+      <v-icon
+        size="64"
+        color="grey-darken-1"
+      >
+        fas fa-camera-retro
+      </v-icon>
     </div>
 
     <!-- Légende en bas -->
-    <div v-if="agpaPhoto" class="hero-legend">
+    <div
+      v-if="agpaPhoto"
+      class="hero-legend"
+    >
       <span class="hero-legend-title">{{ agpaPhoto.title }}</span>
       <span class="hero-legend-sep">&middot;</span>
       <span class="hero-legend-author">{{ agpaPhoto.author }}</span>
@@ -24,8 +35,14 @@
         <span class="hero-legend-sep">&middot;</span>
         <span class="hero-legend-category">{{ agpaPhoto.category }}</span>
       </template>
-      <span v-if="agpaPhoto.award" class="hero-award">
-        <v-icon size="small" class="mr-1">fas fa-trophy</v-icon>
+      <span
+        v-if="agpaPhoto.award"
+        class="hero-award"
+      >
+        <v-icon
+          size="small"
+          class="mr-1"
+        >fas fa-trophy</v-icon>
         {{ awardLabel }}
       </span>
     </div>
@@ -70,9 +87,18 @@
         @mouseenter="onPanelEnter()"
         @mouseleave="onPanelLeave()"
       >
-        <UpcomingEventsWidget v-if="visibleWidget === 'events'" :events="upcomingEvents" />
-        <CitationWidget v-if="visibleWidget === 'citation'" :citation="citation" />
-        <OnThisDayWidget v-if="visibleWidget === 'onThisDay'" :events="onThisDay" />
+        <UpcomingEventsWidget
+          v-if="visibleWidget === 'events'"
+          :events="upcomingEvents"
+        />
+        <CitationWidget
+          v-if="visibleWidget === 'citation'"
+          :citation="citation"
+        />
+        <OnThisDayWidget
+          v-if="visibleWidget === 'onThisDay'"
+          :events="onThisDay"
+        />
       </div>
     </transition>
 

@@ -30,7 +30,10 @@
         <v-btn-toggle :disabled="isLoading">
           <v-tooltip bottom>
             <template #activator="{ props }">
-              <v-btn @click.stop="downloadAsCsv()" v-bind="props">
+              <v-btn
+                v-bind="props"
+                @click.stop="downloadAsCsv()"
+              >
                 <v-icon>fas fa-file-download</v-icon>
               </v-btn>
             </template>
@@ -39,7 +42,10 @@
           
           <v-tooltip bottom>
             <template #activator="{ props }">
-              <v-btn @click.stop="displayStats()" v-bind="props">
+              <v-btn
+                v-bind="props"
+                @click.stop="displayStats()"
+              >
                 <v-icon>fas fa-chart-pie</v-icon>
               </v-btn>
             </template>
@@ -48,7 +54,10 @@
 
           <v-tooltip bottom>
             <template #activator="{ props }">
-              <v-btn @click.stop="resetDialog(true)" v-bind="props">
+              <v-btn
+                v-bind="props"
+                @click.stop="resetDialog(true)"
+              >
                 <v-icon>fas fa-plus</v-icon>
               </v-btn>
             </template>
@@ -72,7 +81,11 @@
             {{ c.title }}
             <v-spacer />
             {{ c.count }}/{{ c.total }}
-            <i class="fas fa-circle" style="flex: none" :class="c.cssStatus"/>
+            <i
+              class="fas fa-circle"
+              style="flex: none"
+              :class="c.cssStatus"
+            />
           </v-expansion-panel-title>
           <v-expansion-panel-text>
             <v-tooltip
@@ -84,8 +97,8 @@
                 <div
                   :style="{ 'background-image': `url('${i.img}')` }"
                   :class="i.ok ? 'itemOk' : 'itemGhost'"
-                  @click="switchItem(i)"
                   v-bind="props"
+                  @click="switchItem(i)"
                 />
               </template>
               <span>{{ i.number }} - {{ i.title }}</span>
@@ -120,11 +133,18 @@
           <v-data-table 
             :headers="serieEditor.headers" 
             :items="serieEditor.items"
-            item-key="number">
-            <template v-slot:body="{ items, headers }">
+            item-key="number"
+          >
+            <template #body="{ items, headers }">
               <tbody>
-                <tr v-for="(item,idx) in items" :key="idx">
-                  <td v-for="(header,key) in headers" :key="key">
+                <tr
+                  v-for="(item,idx) in items"
+                  :key="idx"
+                >
+                  <td
+                    v-for="(header,key) in headers"
+                    :key="key"
+                  >
                     {{ item[header.value] }}
                     <!-- TODO: v-edit-dialog n'existe plus dans Vuetify 3, à remplacer par un dialog custom -->
                   </td>

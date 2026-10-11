@@ -10,7 +10,10 @@
 
           <section>
             <h3>Participation</h3>
-            <highcharts ref="statsChart" :options="stats.diag1" />
+            <highcharts
+              ref="statsChart"
+              :options="stats.diag1"
+            />
           </section>
 
           <section

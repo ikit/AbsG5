@@ -4,8 +4,13 @@
       <!-- Chargement -->
       <v-card v-if="isLoading">
         <v-card-text class="text-center pa-8">
-          <v-progress-circular indeterminate color="primary" />
-          <div class="mt-4">Chargement du profil...</div>
+          <v-progress-circular
+            indeterminate
+            color="primary"
+          />
+          <div class="mt-4">
+            Chargement du profil...
+          </div>
         </v-card-text>
       </v-card>
 
@@ -28,17 +33,32 @@
               </div>
               <div class="column readonly-info">
                 <div class="info-row">
-                  <v-icon size="small" class="info-icon">fas fa-user</v-icon>
+                  <v-icon
+                    size="small"
+                    class="info-icon"
+                  >
+                    fas fa-user
+                  </v-icon>
                   <span class="info-label">Pseudo</span>
                   <span class="info-value">{{ profile.username }}</span>
                 </div>
                 <div class="info-row">
-                  <v-icon size="small" class="info-icon">fas fa-users</v-icon>
+                  <v-icon
+                    size="small"
+                    class="info-icon"
+                  >
+                    fas fa-users
+                  </v-icon>
                   <span class="info-label">Famille</span>
                   <span class="info-value">{{ capitalizeFamily(profile.rootFamily) || 'Non definie' }}</span>
                 </div>
                 <div class="info-row">
-                  <v-icon size="small" class="info-icon">fas fa-user-tag</v-icon>
+                  <v-icon
+                    size="small"
+                    class="info-icon"
+                  >
+                    fas fa-user-tag
+                  </v-icon>
                   <span class="info-label">Roles</span>
                   <span class="info-value">
                     <v-chip
@@ -62,14 +82,25 @@
               density="compact"
               class="my-6 profile-agpa-alert"
             >
-              <v-icon start size="small">fas fa-trophy</v-icon>
+              <v-icon
+                start
+                size="small"
+              >
+                fas fa-trophy
+              </v-icon>
               Les informations ci-dessous sont utilisees pour les différents jeux et le calcul des badges AGPA.
             </v-alert>
 
             <!-- Informations personnelles modifiables -->
-            <v-form ref="profileForm" v-model="profileValid">
+            <v-form
+              ref="profileForm"
+              v-model="profileValid"
+            >
               <v-row>
-                <v-col cols="12" sm="6">
+                <v-col
+                  cols="12"
+                  sm="6"
+                >
                   <v-text-field
                     v-model="profileData.firstname"
                     prepend-icon="fas fa-id-card"
@@ -78,7 +109,10 @@
                     density="compact"
                   />
                 </v-col>
-                <v-col cols="12" sm="6">
+                <v-col
+                  cols="12"
+                  sm="6"
+                >
                   <v-text-field
                     v-model="profileData.lastname"
                     label="Nom"
@@ -89,7 +123,10 @@
               </v-row>
 
               <v-row>
-                <v-col cols="12" sm="6">
+                <v-col
+                  cols="12"
+                  sm="6"
+                >
                   <v-select
                     v-model="profileData.sex"
                     :items="sexes"
@@ -101,7 +138,10 @@
                     item-value="id"
                   />
                 </v-col>
-                <v-col cols="12" sm="6">
+                <v-col
+                  cols="12"
+                  sm="6"
+                >
                   <v-text-field
                     v-model="profileData.email"
                     prepend-icon="fas fa-envelope"
@@ -116,7 +156,10 @@
 
               <!-- Relations familiales -->
               <v-row>
-                <v-col cols="12" sm="4">
+                <v-col
+                  cols="12"
+                  sm="4"
+                >
                   <v-select
                     v-model="profileData.motherId"
                     :items="mothersListForRelations"
@@ -131,23 +174,38 @@
                     <template #item="{ props, item }">
                       <v-list-item v-bind="props">
                         <template #prepend>
-                          <v-avatar size="32" class="relation-avatar">
-                            <img :src="item.raw.url" class="relation-avatar-img">
+                          <v-avatar
+                            size="32"
+                            class="relation-avatar"
+                          >
+                            <img
+                              :src="item.raw.url"
+                              class="relation-avatar-img"
+                            >
                           </v-avatar>
                         </template>
                       </v-list-item>
                     </template>
                     <template #selection="{ item }">
                       <div class="relation-selection">
-                        <v-avatar size="24" class="relation-avatar">
-                          <img :src="item.raw.url" class="relation-avatar-img">
+                        <v-avatar
+                          size="24"
+                          class="relation-avatar"
+                        >
+                          <img
+                            :src="item.raw.url"
+                            class="relation-avatar-img"
+                          >
                         </v-avatar>
                         {{ item.raw.displayName }}
                       </div>
                     </template>
                   </v-select>
                 </v-col>
-                <v-col cols="12" sm="4">
+                <v-col
+                  cols="12"
+                  sm="4"
+                >
                   <v-select
                     v-model="profileData.fatherId"
                     :items="fathersListForRelations"
@@ -162,23 +220,38 @@
                     <template #item="{ props, item }">
                       <v-list-item v-bind="props">
                         <template #prepend>
-                          <v-avatar size="32" class="relation-avatar">
-                            <img :src="item.raw.url" class="relation-avatar-img">
+                          <v-avatar
+                            size="32"
+                            class="relation-avatar"
+                          >
+                            <img
+                              :src="item.raw.url"
+                              class="relation-avatar-img"
+                            >
                           </v-avatar>
                         </template>
                       </v-list-item>
                     </template>
                     <template #selection="{ item }">
                       <div class="relation-selection">
-                        <v-avatar size="24" class="relation-avatar">
-                          <img :src="item.raw.url" class="relation-avatar-img">
+                        <v-avatar
+                          size="24"
+                          class="relation-avatar"
+                        >
+                          <img
+                            :src="item.raw.url"
+                            class="relation-avatar-img"
+                          >
                         </v-avatar>
                         {{ item.raw.displayName }}
                       </div>
                     </template>
                   </v-select>
                 </v-col>
-                <v-col cols="12" sm="4">
+                <v-col
+                  cols="12"
+                  sm="4"
+                >
                   <v-select
                     v-model="profileData.spouseId"
                     :items="spousesListForRelations"
@@ -193,16 +266,28 @@
                     <template #item="{ props, item }">
                       <v-list-item v-bind="props">
                         <template #prepend>
-                          <v-avatar size="32" class="relation-avatar">
-                            <img :src="item.raw.url" class="relation-avatar-img">
+                          <v-avatar
+                            size="32"
+                            class="relation-avatar"
+                          >
+                            <img
+                              :src="item.raw.url"
+                              class="relation-avatar-img"
+                            >
                           </v-avatar>
                         </template>
                       </v-list-item>
                     </template>
                     <template #selection="{ item }">
                       <div class="relation-selection">
-                        <v-avatar size="24" class="relation-avatar">
-                          <img :src="item.raw.url" class="relation-avatar-img">
+                        <v-avatar
+                          size="24"
+                          class="relation-avatar"
+                        >
+                          <img
+                            :src="item.raw.url"
+                            class="relation-avatar-img"
+                          >
                         </v-avatar>
                         {{ item.raw.displayName }}
                       </div>
@@ -218,7 +303,12 @@
                   :disabled="!hasProfileChanges"
                   @click="saveProfile"
                 >
-                  <v-icon start size="small">fas fa-save</v-icon>
+                  <v-icon
+                    start
+                    size="small"
+                  >
+                    fas fa-save
+                  </v-icon>
                   Enregistrer les modifications
                 </v-btn>
               </div>
@@ -233,7 +323,10 @@
           </v-card-title>
 
           <v-card-text>
-            <v-form ref="pwdForm" v-model="pwdValid">
+            <v-form
+              ref="pwdForm"
+              v-model="pwdValid"
+            >
               <div class="row align-center">
                 <div class="column profile-pwd-field">
                   <v-text-field
@@ -266,7 +359,12 @@
                     :disabled="!pwdValid || !newPassword"
                     @click="changePassword"
                   >
-                    <v-icon start size="small">fas fa-key</v-icon>
+                    <v-icon
+                      start
+                      size="small"
+                    >
+                      fas fa-key
+                    </v-icon>
                     Changer
                   </v-btn>
                 </div>
@@ -285,7 +383,12 @@
               size="small"
               @click="openTrombiDialog"
             >
-              <v-icon start size="small">fas fa-plus</v-icon>
+              <v-icon
+                start
+                size="small"
+              >
+                fas fa-plus
+              </v-icon>
               Ajouter une photo
             </v-btn>
           </v-card-title>
@@ -295,7 +398,10 @@
               Une photo par an, format carre. Cliquez sur une photo pour la voir en grand.
             </p>
 
-            <div v-if="profile.trombis && profile.trombis.length > 0" class="trombi-container">
+            <div
+              v-if="profile.trombis && profile.trombis.length > 0"
+              class="trombi-container"
+            >
               <div
                 v-for="trombi in profile.trombis"
                 :key="trombi.year"
@@ -308,12 +414,21 @@
                   @click="openGallery(trombi)"
                   @error="(e) => e.target.style.display = 'none'"
                 >
-                <div class="text-caption text-center mt-1">{{ trombi.year }}</div>
+                <div class="text-caption text-center mt-1">
+                  {{ trombi.year }}
+                </div>
               </div>
             </div>
-            <div v-else class="text-center pa-4 profile-trombi-empty">
-              <v-icon size="48">fas fa-image</v-icon>
-              <div class="mt-2">Aucune photo dans le trombinoscope</div>
+            <div
+              v-else
+              class="text-center pa-4 profile-trombi-empty"
+            >
+              <v-icon size="48">
+                fas fa-image
+              </v-icon>
+              <div class="mt-2">
+                Aucune photo dans le trombinoscope
+              </div>
             </div>
           </v-card-text>
         </v-card>
@@ -321,7 +436,10 @@
     </v-container>
 
     <!-- Dialog ajout trombi -->
-    <v-dialog v-model="trombiDialog.open" width="400px">
+    <v-dialog
+      v-model="trombiDialog.open"
+      width="400px"
+    >
       <v-card>
         <v-card-title class="bg-grey-lighten-4">
           Ajouter une photo
@@ -354,7 +472,10 @@
             mode="square"
           />
 
-          <div v-if="trombiDialog.isLoading" class="text-center mt-2">
+          <div
+            v-if="trombiDialog.isLoading"
+            class="text-center mt-2"
+          >
             <v-progress-linear
               :model-value="trombiDialog.progress"
               color="accent"

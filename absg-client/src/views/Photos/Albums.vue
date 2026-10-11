@@ -42,7 +42,10 @@
           >
             <v-card width="350px">
               <div style="height: 125px; text-align: center;">
-                <i class="fas fa-images" style="font-size: 80px; margin-top: 20px"></i>
+                <i
+                  class="fas fa-images"
+                  style="font-size: 80px; margin-top: 20px"
+                />
                 <div class="albumInfo">
                   3769 photos disponnibles
                 </div>
@@ -75,7 +78,10 @@
                 :src="album.coverPhoto"
                 aspect-ratio="1.5"
               >
-                <div class="albumInfo" v-if="album.photos">
+                <div
+                  v-if="album.photos"
+                  class="albumInfo"
+                >
                   {{ album.photos.length }} photos
                 </div>
               </v-img>

@@ -42,7 +42,12 @@
           <template #[`item.username`]="{ item }">
             <div class="d-flex align-center">
               {{ item.username }}
-              <v-chip v-if="item.rootFamily" size="x-small" :color="getFamilyColor(item.rootFamily)" class="ml-2">
+              <v-chip
+                v-if="item.rootFamily"
+                size="x-small"
+                :color="getFamilyColor(item.rootFamily)"
+                class="ml-2"
+              >
                 {{ item.rootFamily?.substring(0, 2).toUpperCase() }}
               </v-chip>
             </div>
@@ -51,19 +56,39 @@
           <template #[`item.awards`]="{ item }">
             <div class="d-flex ga-1">
               <template v-if="item.diamonds">
-                <v-icon color="cyan-lighten-2" size="x-small">fas fa-circle</v-icon>
+                <v-icon
+                  color="cyan-lighten-2"
+                  size="x-small"
+                >
+                  fas fa-circle
+                </v-icon>
                 <span class="text-caption mr-1">{{ item.diamonds }}</span>
               </template>
               <template v-if="item.golds">
-                <v-icon color="amber-darken-2" size="x-small">fas fa-circle</v-icon>
+                <v-icon
+                  color="amber-darken-2"
+                  size="x-small"
+                >
+                  fas fa-circle
+                </v-icon>
                 <span class="text-caption mr-1">{{ item.golds }}</span>
               </template>
               <template v-if="item.sylvers">
-                <v-icon color="grey" size="x-small">fas fa-circle</v-icon>
+                <v-icon
+                  color="grey"
+                  size="x-small"
+                >
+                  fas fa-circle
+                </v-icon>
                 <span class="text-caption mr-1">{{ item.sylvers }}</span>
               </template>
               <template v-if="item.bronzes">
-                <v-icon color="brown" size="x-small">fas fa-circle</v-icon>
+                <v-icon
+                  color="brown"
+                  size="x-small"
+                >
+                  fas fa-circle
+                </v-icon>
                 <span class="text-caption">{{ item.bronzes }}</span>
               </template>
             </div>
@@ -74,26 +99,47 @@
           </template>
 
           <template #[`item.rankChange`]="{ item }">
-            <div v-if="item.rankChange !== null" class="d-flex align-center">
+            <div
+              v-if="item.rankChange !== null"
+              class="d-flex align-center"
+            >
               <template v-if="item.rankChange > 0">
-                <v-icon color="success" size="small">fas fa-arrow-up</v-icon>
+                <v-icon
+                  color="success"
+                  size="small"
+                >
+                  fas fa-arrow-up
+                </v-icon>
                 <span class="text-success ml-1">+{{ item.rankChange }}</span>
               </template>
               <template v-else-if="item.rankChange < 0">
-                <v-icon color="error" size="small">fas fa-arrow-down</v-icon>
+                <v-icon
+                  color="error"
+                  size="small"
+                >
+                  fas fa-arrow-down
+                </v-icon>
                 <span class="text-error ml-1">{{ item.rankChange }}</span>
               </template>
               <template v-else>
                 <span class="monitoring-sp__dash">—</span>
               </template>
             </div>
-            <v-chip v-else size="x-small" color="info" variant="tonal">
+            <v-chip
+              v-else
+              size="x-small"
+              color="info"
+              variant="tonal"
+            >
               NEW
             </v-chip>
           </template>
 
           <template #[`item.previousRank`]="{ item }">
-            <span v-if="item.previousRank !== null" class="monitoring-sp__muted">
+            <span
+              v-if="item.previousRank !== null"
+              class="monitoring-sp__muted"
+            >
               {{ item.previousRank }}
             </span>
             <span v-else>-</span>
@@ -103,7 +149,10 @@
     </v-card>
 
     <!-- Graphique d'évolution (optionnel) -->
-    <v-card v-if="evolution && evolution.windows && evolution.windows.length > 1" class="mt-4">
+    <v-card
+      v-if="evolution && evolution.windows && evolution.windows.length > 1"
+      class="mt-4"
+    >
       <v-card-title>Évolution des top 5</v-card-title>
       <v-card-text>
         <div class="monitoring-sp__placeholder">

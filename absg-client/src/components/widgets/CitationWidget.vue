@@ -1,14 +1,29 @@
 <template>
   <v-card class="widget-card citation-widget">
     <v-card-title class="widget-title">
-      <v-icon start color="accent">fas fa-quote-left</v-icon>
+      <v-icon
+        start
+        color="accent"
+      >
+        fas fa-quote-left
+      </v-icon>
       Citation du jour
     </v-card-title>
-    <v-card-text v-if="citation" class="citation-content">
+    <v-card-text
+      v-if="citation"
+      class="citation-content"
+    >
       <div class="citation-body">
-        <div class="quote-mark start">"</div>
-        <p class="citation-text" v-html="citation.citation"></p>
-        <div class="quote-mark end">"</div>
+        <div class="quote-mark start">
+          "
+        </div>
+        <p
+          class="citation-text"
+          v-html="citation.citation"
+        />
+        <div class="quote-mark end">
+          "
+        </div>
       </div>
       <div class="citation-author">
         <v-avatar
@@ -16,7 +31,11 @@
           size="36"
           class="author-avatar"
         >
-          <img :src="citation.author.thumb" :alt="citation.author.fullname" @error="handleImageError">
+          <img
+            :src="citation.author.thumb"
+            :alt="citation.author.fullname"
+            @error="handleImageError"
+          >
         </v-avatar>
         <v-avatar
           v-else
@@ -24,24 +43,50 @@
           color="primary"
           class="author-avatar"
         >
-          <v-icon color="white" size="small">fas fa-user</v-icon>
+          <v-icon
+            color="white"
+            size="small"
+          >
+            fas fa-user
+          </v-icon>
         </v-avatar>
         <span class="author-name">{{ citation.author?.fullname || 'Anonyme' }}</span>
-        <span v-if="citation.year" class="citation-year">{{ citation.year }}</span>
+        <span
+          v-if="citation.year"
+          class="citation-year"
+        >{{ citation.year }}</span>
       </div>
     </v-card-text>
-    <v-card-text v-else class="no-citation text-center pa-6">
-      <v-icon size="48" color="grey-lighten-1">fas fa-quote-right</v-icon>
-      <p class="mt-2 text-grey">Aucune citation disponible</p>
+    <v-card-text
+      v-else
+      class="no-citation text-center pa-6"
+    >
+      <v-icon
+        size="48"
+        color="grey-lighten-1"
+      >
+        fas fa-quote-right
+      </v-icon>
+      <p class="mt-2 text-grey">
+        Aucune citation disponible
+      </p>
     </v-card-text>
-    <v-card-actions v-if="citation" class="citation-actions">
+    <v-card-actions
+      v-if="citation"
+      class="citation-actions"
+    >
       <v-btn
         variant="text"
         size="small"
         color="primary"
         to="/citations"
       >
-        <v-icon start size="small">fas fa-book-open</v-icon>
+        <v-icon
+          start
+          size="small"
+        >
+          fas fa-book-open
+        </v-icon>
         Voir toutes les citations
       </v-btn>
     </v-card-actions>

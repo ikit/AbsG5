@@ -34,7 +34,10 @@
           </template>
           <span>Edition précédente</span>
         </v-tooltip>
-        <span class="text-grey" style="line-height: 28px;">
+        <span
+          class="text-grey"
+          style="line-height: 28px;"
+        >
           {{ year }}
         </span>
         <v-tooltip bottom>
@@ -68,7 +71,10 @@
           </template>
           <span>Catégorie précédente</span>
         </v-tooltip>
-        <span class="text-grey" style="line-height: 28px;">
+        <span
+          class="text-grey"
+          style="line-height: 28px;"
+        >
           {{ agpaMeta?.categories?.[category]?.title ?? '...' }}
         </span>
         <v-tooltip bottom>

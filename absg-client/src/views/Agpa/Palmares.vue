@@ -2,9 +2,17 @@
   <div>
     <v-container>
       <!-- Mode Debug Admin -->
-      <v-card v-if="showDebugPanel" class="palmares-debug">
+      <v-card
+        v-if="showDebugPanel"
+        class="palmares-debug"
+      >
         <v-card-title class="palmares-debug__title">
-          <v-icon start color="white">fas fa-user-secret</v-icon>
+          <v-icon
+            start
+            color="white"
+          >
+            fas fa-user-secret
+          </v-icon>
           Mode Debug Admin
         </v-card-title>
         <v-card-text class="palmares-debug__content">
@@ -29,13 +37,20 @@
                 >
                   <template #prepend>
                     <v-avatar size="32">
-                      <img :src="`/files/avatars/${String(item.raw.id).padStart(3, '0')}.png`" :alt="item.raw.username">
+                      <img
+                        :src="`/files/avatars/${String(item.raw.id).padStart(3, '0')}.png`"
+                        :alt="item.raw.username"
+                      >
                     </v-avatar>
                   </template>
                 </v-list-item>
               </template>
             </v-autocomplete>
-            <v-chip v-if="debugUserId" color="warning" class="palmares-debug__chip">
+            <v-chip
+              v-if="debugUserId"
+              color="warning"
+              class="palmares-debug__chip"
+            >
               Affichage: {{ debugUserName }}
             </v-chip>
             <v-btn
@@ -52,7 +67,12 @@
       <!-- Barre de contrôles -->
       <div class="palmares-toolbar bg-surface-variant">
         <div class="palmares-toolbar-inner">
-          <v-icon size="small" class="palmares-toolbar-icon">fas fa-sliders-h</v-icon>
+          <v-icon
+            size="small"
+            class="palmares-toolbar-icon"
+          >
+            fas fa-sliders-h
+          </v-icon>
 
           <!-- Sélecteur de période -->
           <v-menu
@@ -69,18 +89,30 @@
                 :disabled="palmaresMode !== 'sliding'"
                 class="palmares-period-btn"
               >
-                <v-icon start size="small">fas fa-calendar-alt</v-icon>
+                <v-icon
+                  start
+                  size="small"
+                >
+                  fas fa-calendar-alt
+                </v-icon>
                 <template v-if="selectedSlidingPeriod">
                   {{ selectedSlidingPeriod.from }} - {{ selectedSlidingPeriod.to }}
                 </template>
                 <template v-else>
                   Période
                 </template>
-                <v-icon end size="x-small">fas fa-caret-down</v-icon>
+                <v-icon
+                  end
+                  size="x-small"
+                >
+                  fas fa-caret-down
+                </v-icon>
               </v-btn>
             </template>
             <v-card class="palmares-period-card">
-              <div class="palmares-period-label">Période glissante (3 ans)</div>
+              <div class="palmares-period-label">
+                Période glissante (3 ans)
+              </div>
               <v-slider
                 v-model="sliderYearTo"
                 :min="sliderMin"
@@ -112,12 +144,28 @@
             density="comfortable"
             class="palmares-toolbar-toggle"
           >
-            <v-btn value="global" size="small">
-              <v-icon start size="small">fas fa-globe</v-icon>
+            <v-btn
+              value="global"
+              size="small"
+            >
+              <v-icon
+                start
+                size="small"
+              >
+                fas fa-globe
+              </v-icon>
               Global
             </v-btn>
-            <v-btn value="sliding" size="small">
-              <v-icon start size="small">fas fa-chart-line</v-icon>
+            <v-btn
+              value="sliding"
+              size="small"
+            >
+              <v-icon
+                start
+                size="small"
+              >
+                fas fa-chart-line
+              </v-icon>
               Glissant
             </v-btn>
           </v-btn-toggle>
@@ -133,7 +181,12 @@
             class="palmares-period-btn"
             @click="downloadAllData"
           >
-            <v-icon start size="small">fas fa-download</v-icon>
+            <v-icon
+              start
+              size="small"
+            >
+              fas fa-download
+            </v-icon>
             Data
           </v-btn>
         </div>
@@ -142,26 +195,44 @@
       <!-- Palmarès et Badges côte à côte -->
       <v-row class="palmares-cards">
         <!-- Palmarès AGPA -->
-        <v-col cols="12" md="6">
+        <v-col
+          cols="12"
+          md="6"
+        >
           <v-card
             class="palmares-card"
-            @click="showPalmaresDialog = true"
             hover
+            @click="showPalmaresDialog = true"
           >
             <v-card-title class="palmares-card__title palmares-card__title--palmares">
-              <v-icon start color="white">fas fa-trophy</v-icon>
+              <v-icon
+                start
+                color="white"
+              >
+                fas fa-trophy
+              </v-icon>
               Palmarès AGPA
             </v-card-title>
             <v-card-text class="palmares-card__body">
               <!-- Mini-diaporama des meilleures photos -->
-              <div v-if="bestPhotos.length > 0" class="palmares-slideshow" @click.stop="openCurrentPhoto">
-                <transition name="slideshow-fade" mode="out-in">
-                  <div :key="currentPhotoIndex" class="palmares-slideshow__slide">
+              <div
+                v-if="bestPhotos.length > 0"
+                class="palmares-slideshow"
+                @click.stop="openCurrentPhoto"
+              >
+                <transition
+                  name="slideshow-fade"
+                  mode="out-in"
+                >
+                  <div
+                    :key="currentPhotoIndex"
+                    class="palmares-slideshow__slide"
+                  >
                     <img
                       :src="`/files/agpa/${bestPhotos[currentPhotoIndex].year}/mini/${bestPhotos[currentPhotoIndex].filename}`"
                       :alt="bestPhotos[currentPhotoIndex].title"
                       class="palmares-slideshow__img"
-                    />
+                    >
                     <div class="palmares-slideshow__caption">
                       <span class="palmares-slideshow__title">{{ bestPhotos[currentPhotoIndex].title }}</span>
                       <span class="palmares-slideshow__sep">·</span>
@@ -170,7 +241,7 @@
                         class="palmares-slideshow__award"
                         :class="`palmares-slideshow__award--${bestPhotos[currentPhotoIndex].award}`"
                       >
-                        <i class="fas fa-circle"></i>
+                        <i class="fas fa-circle" />
                       </span>
                     </div>
                   </div>
@@ -199,7 +270,7 @@
                 </template>
                 <template v-else>
                   <div class="palmares-card__empty-icon">
-                    <i class="far fa-smile palmares-card__empty-smiley"></i>
+                    <i class="far fa-smile palmares-card__empty-smiley" />
                   </div>
                   <div class="palmares-card__empty-text">
                     Ton heure viendra :)
@@ -210,19 +281,19 @@
               <!-- Répartition des récompenses -->
               <div class="palmares-awards">
                 <div class="palmares-awards__item">
-                  <i class="fas fa-circle palmares-awards__icon palmares-awards__icon--gold"></i>
+                  <i class="fas fa-circle palmares-awards__icon palmares-awards__icon--gold" />
                   <span class="palmares-awards__count palmares-awards__count--gold">{{ currentAwards.gold }}</span>
                 </div>
                 <div class="palmares-awards__item">
-                  <i class="fas fa-circle palmares-awards__icon palmares-awards__icon--silver"></i>
+                  <i class="fas fa-circle palmares-awards__icon palmares-awards__icon--silver" />
                   <span class="palmares-awards__count palmares-awards__count--silver">{{ currentAwards.sylver }}</span>
                 </div>
                 <div class="palmares-awards__item">
-                  <i class="fas fa-circle palmares-awards__icon palmares-awards__icon--bronze"></i>
+                  <i class="fas fa-circle palmares-awards__icon palmares-awards__icon--bronze" />
                   <span class="palmares-awards__count palmares-awards__count--bronze">{{ currentAwards.bronze }}</span>
                 </div>
                 <div class="palmares-awards__item">
-                  <i class="far fa-circle palmares-awards__icon palmares-awards__icon--nominated"></i>
+                  <i class="far fa-circle palmares-awards__icon palmares-awards__icon--nominated" />
                   <span class="palmares-awards__count palmares-awards__count--nominated">{{ currentAwards.nominated }}</span>
                 </div>
               </div>
@@ -235,14 +306,22 @@
         </v-col>
 
         <!-- Mes Succès -->
-        <v-col cols="12" md="6">
+        <v-col
+          cols="12"
+          md="6"
+        >
           <v-card
             class="palmares-card"
-            @click="showFamilyGalleryDialog = true"
             hover
+            @click="showFamilyGalleryDialog = true"
           >
             <v-card-title class="palmares-card__title palmares-card__title--badges">
-              <v-icon start color="white">fas fa-award</v-icon>
+              <v-icon
+                start
+                color="white"
+              >
+                fas fa-award
+              </v-icon>
               Mes Succès
             </v-card-title>
             <v-card-text class="palmares-card__body">
@@ -265,7 +344,10 @@
               </div>
 
               <!-- Top 3 badges les plus rares -->
-              <div v-if="topRarestBadges.length > 0" class="palmares-badge-previews">
+              <div
+                v-if="topRarestBadges.length > 0"
+                class="palmares-badge-previews"
+              >
                 <div
                   v-for="badgeData in topRarestBadges"
                   :key="badgeData.badge.badge"
@@ -283,7 +365,7 @@
                         :class="badgeData.badge.icon"
                         class="palmares-badge-preview__icon"
                         :style="{ color: badgeData.badge.color }"
-                      ></i>
+                      />
                     </div>
 
                     <!-- Infos du badge -->
@@ -310,8 +392,11 @@
               </div>
 
               <!-- Si moins de 3 badges -->
-              <div v-else class="palmares-card__empty-placeholder">
-                <i class="fas fa-trophy palmares-card__empty-trophy"></i>
+              <div
+                v-else
+                class="palmares-card__empty-placeholder"
+              >
+                <i class="fas fa-trophy palmares-card__empty-trophy" />
                 <div>Obtenez des badges en participant aux AGPA !</div>
               </div>
 
@@ -322,7 +407,6 @@
           </v-card>
         </v-col>
       </v-row>
-
     </v-container>
 
     <!-- Dialog Palmarès Unifié -->
@@ -418,7 +502,12 @@
     >
       <v-card>
         <v-card-title class="palmares-dialog-title palmares-dialog-title--badges">
-          <v-icon start color="white">fas fa-award</v-icon>
+          <v-icon
+            start
+            color="white"
+          >
+            fas fa-award
+          </v-icon>
           Tous les badges disponibles
         </v-card-title>
 
@@ -431,33 +520,76 @@
               selected-class="text-primary"
               color="primary"
             >
-              <v-chip value="all" variant="outlined">
-                <v-icon start size="small">fas fa-globe</v-icon>
+              <v-chip
+                value="all"
+                variant="outlined"
+              >
+                <v-icon
+                  start
+                  size="small"
+                >
+                  fas fa-globe
+                </v-icon>
                 Tous ({{ allBadgesCount }})
               </v-chip>
-              <v-chip value="obtained" variant="outlined">
-                <v-icon start size="small">fas fa-check-circle</v-icon>
+              <v-chip
+                value="obtained"
+                variant="outlined"
+              >
+                <v-icon
+                  start
+                  size="small"
+                >
+                  fas fa-check-circle
+                </v-icon>
                 Obtenus ({{ obtainedBadgesCount }})
               </v-chip>
-              <v-chip value="active" variant="outlined">
-                <v-icon start size="small">fas fa-fire</v-icon>
+              <v-chip
+                value="active"
+                variant="outlined"
+              >
+                <v-icon
+                  start
+                  size="small"
+                >
+                  fas fa-fire
+                </v-icon>
                 Actifs 3 ans ({{ activeBadgesCount }})
               </v-chip>
-              <v-chip value="almostCombo" variant="outlined">
-                <v-icon start size="small">fas fa-hourglass-half</v-icon>
+              <v-chip
+                value="almostCombo"
+                variant="outlined"
+              >
+                <v-icon
+                  start
+                  size="small"
+                >
+                  fas fa-hourglass-half
+                </v-icon>
                 Combos en cours ({{ almostComboBadgesCount }})
               </v-chip>
-              <v-chip value="neverObtained" variant="outlined">
-                <v-icon start size="small">fas fa-lock</v-icon>
+              <v-chip
+                value="neverObtained"
+                variant="outlined"
+              >
+                <v-icon
+                  start
+                  size="small"
+                >
+                  fas fa-lock
+                </v-icon>
                 Jamais obtenus ({{ neverObtainedBadgesCount }})
               </v-chip>
             </v-chip-group>
           </div>
 
           <!-- Badges Votant -->
-          <div v-if="filteredVoterBadges.length > 0" class="palmares-badge-section">
+          <div
+            v-if="filteredVoterBadges.length > 0"
+            class="palmares-badge-section"
+          >
             <h3 class="palmares-badge-section__header">
-              <i class="fas fa-vote-yea palmares-badge-section__icon palmares-badge-section__icon--voter"></i>
+              <i class="fas fa-vote-yea palmares-badge-section__icon palmares-badge-section__icon--voter" />
               Badges Votant ({{ filteredVoterBadges.length }})
             </h3>
             <v-row>
@@ -478,9 +610,12 @@
           </div>
 
           <!-- Badges Photographe -->
-          <div v-if="filteredPhotographerBadges.length > 0" class="palmares-badge-section">
+          <div
+            v-if="filteredPhotographerBadges.length > 0"
+            class="palmares-badge-section"
+          >
             <h3 class="palmares-badge-section__header">
-              <i class="fas fa-camera palmares-badge-section__icon palmares-badge-section__icon--photographer"></i>
+              <i class="fas fa-camera palmares-badge-section__icon palmares-badge-section__icon--photographer" />
               Badges Photographe ({{ filteredPhotographerBadges.length }})
             </h3>
             <v-row>
@@ -503,11 +638,11 @@
           <!-- Badges Combo -->
           <div v-if="filteredComboBadges.length > 0">
             <h3 class="palmares-badge-section__header">
-              <i class="fas fa-puzzle-piece palmares-badge-section__icon palmares-badge-section__icon--combo"></i>
+              <i class="fas fa-puzzle-piece palmares-badge-section__icon palmares-badge-section__icon--combo" />
               Badges Combo ({{ filteredComboBadges.length }})
             </h3>
             <div class="palmares-badge-section__subtitle">
-              <i class="fas fa-info-circle palmares-badge-section__subtitle-icon"></i>
+              <i class="fas fa-info-circle palmares-badge-section__subtitle-icon" />
               Les badges combo nécessitent des prérequis (badges votant ou photographe)
             </div>
             <v-row>
@@ -533,7 +668,12 @@
             v-if="filteredVoterBadges.length === 0 && filteredPhotographerBadges.length === 0 && filteredComboBadges.length === 0"
             class="palmares-empty-state"
           >
-            <v-icon size="64" color="grey-lighten-2">fas fa-filter</v-icon>
+            <v-icon
+              size="64"
+              color="grey-lighten-2"
+            >
+              fas fa-filter
+            </v-icon>
             <div class="palmares-empty-state__text">
               Aucun badge ne correspond à ce filtre
             </div>
@@ -561,7 +701,12 @@
     >
       <v-card>
         <v-card-title class="palmares-dialog-title palmares-dialog-title--badges">
-          <v-icon start color="white">fas fa-users</v-icon>
+          <v-icon
+            start
+            color="white"
+          >
+            fas fa-users
+          </v-icon>
           Galerie des Badges par Famille
         </v-card-title>
 
@@ -575,23 +720,41 @@
               variant="outlined"
               divided
             >
-              <v-btn value="gueudelot" size="large">
-                <v-icon start>fas fa-users</v-icon>
+              <v-btn
+                value="gueudelot"
+                size="large"
+              >
+                <v-icon start>
+                  fas fa-users
+                </v-icon>
                 Gueudelot
               </v-btn>
-              <v-btn value="guyomard" size="large">
-                <v-icon start>fas fa-users</v-icon>
+              <v-btn
+                value="guyomard"
+                size="large"
+              >
+                <v-icon start>
+                  fas fa-users
+                </v-icon>
                 Guyomard
               </v-btn>
-              <v-btn value="guibert" size="large">
-                <v-icon start>fas fa-users</v-icon>
+              <v-btn
+                value="guibert"
+                size="large"
+              >
+                <v-icon start>
+                  fas fa-users
+                </v-icon>
                 Guibert
               </v-btn>
             </v-btn-toggle>
           </div>
 
           <!-- Message de chargement -->
-          <div v-if="loadingFamilyMembers" class="palmares-empty-state">
+          <div
+            v-if="loadingFamilyMembers"
+            class="palmares-empty-state"
+          >
             <v-progress-circular
               indeterminate
               color="primary"
@@ -603,8 +766,16 @@
           </div>
 
           <!-- Message si pas de membres -->
-          <div v-else-if="!loadingFamilyMembers && familyMembers.length === 0" class="palmares-empty-state">
-            <v-icon size="64" color="grey">fas fa-user-slash</v-icon>
+          <div
+            v-else-if="!loadingFamilyMembers && familyMembers.length === 0"
+            class="palmares-empty-state"
+          >
+            <v-icon
+              size="64"
+              color="grey"
+            >
+              fas fa-user-slash
+            </v-icon>
             <div class="palmares-empty-state__text">
               Aucun membre actif trouvé pour cette famille
             </div>
@@ -649,14 +820,17 @@
                 </v-card-title>
 
                 <!-- Badge principal (le plus rare) -->
-                <v-card-text v-if="member.mainBadge" class="member-card__badge-wrapper">
+                <v-card-text
+                  v-if="member.mainBadge"
+                  class="member-card__badge-wrapper"
+                >
                   <div class="member-card__main-badge">
                     <div class="member-card__badge-icon-row">
                       <i
                         :class="member.mainBadge.icon"
                         class="member-card__badge-icon"
                         :style="{ color: member.mainBadge.color || '#ffffff' }"
-                      ></i>
+                      />
                     </div>
                     <div class="member-card__badge-name">
                       {{ member.mainBadge.badge }}
@@ -671,9 +845,12 @@
                 </v-card-text>
 
                 <!-- Si pas de badge -->
-                <v-card-text v-else class="member-card__badge-wrapper">
+                <v-card-text
+                  v-else
+                  class="member-card__badge-wrapper"
+                >
                   <div class="member-card__no-badge">
-                    <i class="fas fa-medal member-card__no-badge-icon"></i>
+                    <i class="fas fa-medal member-card__no-badge-icon" />
                     <div class="member-card__no-badge-text">
                       Aucun badge obtenu
                     </div>
@@ -688,7 +865,12 @@
                     variant="tonal"
                     size="small"
                   >
-                    <v-icon start size="small">fas fa-award</v-icon>
+                    <v-icon
+                      start
+                      size="small"
+                    >
+                      fas fa-award
+                    </v-icon>
                     {{ member.totalBadges }} badge{{ member.totalBadges > 1 ? 's' : '' }}
                   </v-chip>
                   <v-chip
@@ -697,7 +879,12 @@
                     variant="tonal"
                     size="small"
                   >
-                    <v-icon start size="small">fas fa-medal</v-icon>
+                    <v-icon
+                      start
+                      size="small"
+                    >
+                      fas fa-medal
+                    </v-icon>
                     En attente
                   </v-chip>
                 </v-card-actions>
@@ -729,7 +916,10 @@
         <!-- En-tête avec avatar et nom -->
         <v-card-title class="palmares-member-dialog__title">
           <div class="palmares-member-dialog__header">
-            <v-avatar size="80" class="palmares-member-dialog__avatar">
+            <v-avatar
+              size="80"
+              class="palmares-member-dialog__avatar"
+            >
               <img
                 :src="`/files/avatars/${String(selectedMember.userId).padStart(3, '0')}.png`"
                 :alt="selectedMember.username"
@@ -741,7 +931,13 @@
                 {{ selectedMember.username }}
               </div>
               <div class="palmares-member-dialog__count">
-                <v-icon start color="white" size="small">fas fa-award</v-icon>
+                <v-icon
+                  start
+                  color="white"
+                  size="small"
+                >
+                  fas fa-award
+                </v-icon>
                 {{ selectedMember.totalBadges }} badge{{ selectedMember.totalBadges > 1 ? 's' : '' }} obtenu{{ selectedMember.totalBadges > 1 ? 's' : '' }}
               </div>
             </div>
@@ -771,7 +967,7 @@
                         :class="badge.icon"
                         class="palmares-member-dialog__badge-icon"
                         :style="{ color: badge.color || 'inherit' }"
-                      ></i>
+                      />
                     </div>
 
                     <!-- Infos du badge -->
@@ -788,11 +984,25 @@
                           :color="getBadgeTypeColor(badge.type)"
                           variant="flat"
                         >
-                          <v-icon start size="x-small">{{ getBadgeTypeIcon(badge.type) }}</v-icon>
+                          <v-icon
+                            start
+                            size="x-small"
+                          >
+                            {{ getBadgeTypeIcon(badge.type) }}
+                          </v-icon>
                           {{ getBadgeTypeLabel(badge.type) }}
                         </v-chip>
-                        <v-chip size="small" color="grey" variant="tonal">
-                          <v-icon start size="x-small">fas fa-calendar</v-icon>
+                        <v-chip
+                          size="small"
+                          color="grey"
+                          variant="tonal"
+                        >
+                          <v-icon
+                            start
+                            size="x-small"
+                          >
+                            fas fa-calendar
+                          </v-icon>
                           {{ badge.year }}
                         </v-chip>
                       </div>
@@ -804,8 +1014,16 @@
           </div>
 
           <!-- Message si aucun badge -->
-          <div v-else class="palmares-empty-state">
-            <v-icon size="64" color="grey-lighten-2">fas fa-medal</v-icon>
+          <div
+            v-else
+            class="palmares-empty-state"
+          >
+            <v-icon
+              size="64"
+              color="grey-lighten-2"
+            >
+              fas fa-medal
+            </v-icon>
             <div class="palmares-empty-state__text">
               Aucun badge obtenu sur les 3 dernières années
             </div>

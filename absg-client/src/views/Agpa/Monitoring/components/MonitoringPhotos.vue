@@ -9,55 +9,126 @@
       elevation="2"
     >
       <v-card-text>
-        <h3 class="mb-3 monitoring-section-title">Résumé de la participation</h3>
+        <h3 class="mb-3 monitoring-section-title">
+          Résumé de la participation
+        </h3>
 
         <v-row dense>
           <!-- Participants par famille -->
-          <v-col cols="12" md="6">
-            <div class="font-weight-bold mb-2 monitoring-subtitle">Participants par famille</div>
-            <v-table density="compact" class="monitoring-compact-table">
+          <v-col
+            cols="12"
+            md="6"
+          >
+            <div class="font-weight-bold mb-2 monitoring-subtitle">
+              Participants par famille
+            </div>
+            <v-table
+              density="compact"
+              class="monitoring-compact-table"
+            >
               <thead>
                 <tr>
-                  <th class="text-left">Famille</th>
-                  <th class="text-center">Participants</th>
-                  <th class="text-center">Photos</th>
+                  <th class="text-left">
+                    Famille
+                  </th>
+                  <th class="text-center">
+                    Participants
+                  </th>
+                  <th class="text-center">
+                    Photos
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="family in participationSummary.byFamily" :key="family.name">
-                  <td class="text-left">{{ family.name }}</td>
-                  <td class="text-center font-weight-medium">{{ family.participants }}</td>
-                  <td class="text-center">{{ family.photos }}</td>
+                <tr
+                  v-for="family in participationSummary.byFamily"
+                  :key="family.name"
+                >
+                  <td class="text-left">
+                    {{ family.name }}
+                  </td>
+                  <td class="text-center font-weight-medium">
+                    {{ family.participants }}
+                  </td>
+                  <td class="text-center">
+                    {{ family.photos }}
+                  </td>
                 </tr>
                 <tr class="monitoring-total-row">
-                  <td class="text-left">Total</td>
-                  <td class="text-center">{{ participationSummary.totalParticipants }}</td>
-                  <td class="text-center">{{ participationSummary.totalPhotos }}</td>
+                  <td class="text-left">
+                    Total
+                  </td>
+                  <td class="text-center">
+                    {{ participationSummary.totalParticipants }}
+                  </td>
+                  <td class="text-center">
+                    {{ participationSummary.totalPhotos }}
+                  </td>
                 </tr>
               </tbody>
             </v-table>
           </v-col>
 
           <!-- Photos par catégorie -->
-          <v-col cols="12" md="6">
-            <div class="font-weight-bold mb-2 monitoring-subtitle">Photos par catégorie</div>
-            <v-table density="compact" class="monitoring-compact-table">
+          <v-col
+            cols="12"
+            md="6"
+          >
+            <div class="font-weight-bold mb-2 monitoring-subtitle">
+              Photos par catégorie
+            </div>
+            <v-table
+              density="compact"
+              class="monitoring-compact-table"
+            >
               <thead>
                 <tr>
-                  <th class="text-left">Catégorie</th>
-                  <th class="text-center" title="Famille Gueudelot">Gd</th>
-                  <th class="text-center" title="Famille Guibert">Gb</th>
-                  <th class="text-center" title="Famille Guyomard">Gy</th>
-                  <th class="text-center">Total</th>
+                  <th class="text-left">
+                    Catégorie
+                  </th>
+                  <th
+                    class="text-center"
+                    title="Famille Gueudelot"
+                  >
+                    Gd
+                  </th>
+                  <th
+                    class="text-center"
+                    title="Famille Guibert"
+                  >
+                    Gb
+                  </th>
+                  <th
+                    class="text-center"
+                    title="Famille Guyomard"
+                  >
+                    Gy
+                  </th>
+                  <th class="text-center">
+                    Total
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="cat in participationSummary.byCategory" :key="cat.id">
-                  <td class="text-left">{{ cat.name }}</td>
-                  <td class="text-center">{{ cat.gueudelot || '-' }}</td>
-                  <td class="text-center">{{ cat.guibert || '-' }}</td>
-                  <td class="text-center">{{ cat.guyomard || '-' }}</td>
-                  <td class="text-center font-weight-medium">{{ cat.total }}</td>
+                <tr
+                  v-for="cat in participationSummary.byCategory"
+                  :key="cat.id"
+                >
+                  <td class="text-left">
+                    {{ cat.name }}
+                  </td>
+                  <td class="text-center">
+                    {{ cat.gueudelot || '-' }}
+                  </td>
+                  <td class="text-center">
+                    {{ cat.guibert || '-' }}
+                  </td>
+                  <td class="text-center">
+                    {{ cat.guyomard || '-' }}
+                  </td>
+                  <td class="text-center font-weight-medium">
+                    {{ cat.total }}
+                  </td>
                 </tr>
               </tbody>
             </v-table>
@@ -67,7 +138,10 @@
     </v-card>
 
     <!-- Filtre rapide -->
-    <v-card class="mb-4" elevation="1">
+    <v-card
+      class="mb-4"
+      elevation="1"
+    >
       <v-card-text class="pa-3">
         <v-text-field
           v-model="photoFilter"
@@ -86,8 +160,12 @@
       <template #default>
         <thead>
           <tr class="monitoring-header-row">
-            <th class="monitoring-col-author">Auteur</th>
-            <th class="monitoring-col-category">Catégorie</th>
+            <th class="monitoring-col-author">
+              Auteur
+            </th>
+            <th class="monitoring-col-category">
+              Catégorie
+            </th>
             <th>Photos</th>
           </tr>
         </thead>
@@ -115,9 +193,9 @@
                     @click="showPhotoGallery(photo)"
                   >
                   <div
-                    @click="openPhotoEditor(photo)"
                     class="monitoring-photo-title"
                     :title="photo.title"
+                    @click="openPhotoEditor(photo)"
                   >
                     {{ photo.title }}
                   </div>
@@ -130,14 +208,20 @@
     </v-table>
 
     <!-- Dialog d'édition de photo -->
-    <v-dialog v-model="photoEditorDialog" width="800px">
+    <v-dialog
+      v-model="photoEditorDialog"
+      width="800px"
+    >
       <v-card v-if="selectedPhoto">
         <v-card-title class="bg-grey-lighten-4">
           Modification de la photo {{ selectedPhoto.id }}
         </v-card-title>
         <v-card-text class="pa-4">
           <v-row>
-            <v-col cols="12" md="6">
+            <v-col
+              cols="12"
+              md="6"
+            >
               <div class="text-center">
                 <img
                   :src="selectedPhoto.thumb"
@@ -150,16 +234,26 @@
                   class="thumb"
                 >
                 <div class="mt-2">
-                  <v-btn size="small" @click="photoRotation = (photoRotation - 90) % 360">
+                  <v-btn
+                    size="small"
+                    @click="photoRotation = (photoRotation - 90) % 360"
+                  >
                     <v-icon>fas fa-undo</v-icon>
                   </v-btn>
-                  <v-btn size="small" class="ml-2" @click="photoRotation = (photoRotation + 90) % 360">
+                  <v-btn
+                    size="small"
+                    class="ml-2"
+                    @click="photoRotation = (photoRotation + 90) % 360"
+                  >
                     <v-icon>fas fa-redo</v-icon>
                   </v-btn>
                 </div>
               </div>
             </v-col>
-            <v-col cols="12" md="6">
+            <v-col
+              cols="12"
+              md="6"
+            >
               <v-text-field
                 v-model="photoTitle"
                 label="Titre de la photo"
@@ -183,8 +277,19 @@
         </v-card-text>
         <v-card-actions>
           <v-spacer />
-          <v-btn variant="text" @click="photoEditorDialog = false">Annuler</v-btn>
-          <v-btn color="primary" :loading="isSaving" @click="savePhoto">Enregistrer</v-btn>
+          <v-btn
+            variant="text"
+            @click="photoEditorDialog = false"
+          >
+            Annuler
+          </v-btn>
+          <v-btn
+            color="primary"
+            :loading="isSaving"
+            @click="savePhoto"
+          >
+            Enregistrer
+          </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

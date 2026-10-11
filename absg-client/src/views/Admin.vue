@@ -12,7 +12,10 @@
         <v-icon :start="!$vuetify.display.xs">
           fas fa-tachometer-alt
         </v-icon>
-        <span v-if="!$vuetify.display.xs" style="margin-left: 8px;">Tableau de bord</span>
+        <span
+          v-if="!$vuetify.display.xs"
+          style="margin-left: 8px;"
+        >Tableau de bord</span>
       </v-tab>
       <v-tab
         v-if="isAdmin"
@@ -22,7 +25,10 @@
         <v-icon :start="!$vuetify.display.xs">
           fas fa-tools
         </v-icon>
-        <span v-if="!$vuetify.display.xs" style="margin-left: 8px;">Paramètres généraux</span>
+        <span
+          v-if="!$vuetify.display.xs"
+          style="margin-left: 8px;"
+        >Paramètres généraux</span>
       </v-tab>
       <v-tab
         v-if="isAdmin"
@@ -32,7 +38,10 @@
         <v-icon :start="!$vuetify.display.xs">
           fas fa-users-cog
         </v-icon>
-        <span v-if="!$vuetify.display.xs" style="margin-left: 8px;">Utilisateurs</span>
+        <span
+          v-if="!$vuetify.display.xs"
+          style="margin-left: 8px;"
+        >Utilisateurs</span>
       </v-tab>
       <!-- <v-tab :to="{path:'/admin/profile'}"> <v-icon start>fas fa-info-circle</v-icon> Mes informations</v-tab> -->
       <v-tab
@@ -42,7 +51,10 @@
         <v-icon :start="!$vuetify.display.xs">
           fas fa-lock
         </v-icon>
-        <span v-if="!$vuetify.display.xs" style="margin-left: 8px;">Changer mot de passe</span>
+        <span
+          v-if="!$vuetify.display.xs"
+          style="margin-left: 8px;"
+        >Changer mot de passe</span>
       </v-tab>
     </v-tabs>
 

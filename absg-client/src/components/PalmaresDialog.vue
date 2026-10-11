@@ -6,7 +6,12 @@
   >
     <v-card>
       <v-card-title class="palmares-dialog__title">
-        <v-icon start color="white">fas fa-trophy</v-icon>
+        <v-icon
+          start
+          color="white"
+        >
+          fas fa-trophy
+        </v-icon>
         Palmarès Complet
       </v-card-title>
 
@@ -45,16 +50,28 @@
                 color="primary"
                 :disabled="mode !== 'sliding'"
               >
-                <v-icon start size="small">fas fa-calendar-alt</v-icon>
+                <v-icon
+                  start
+                  size="small"
+                >
+                  fas fa-calendar-alt
+                </v-icon>
                 <span v-if="slidingYearFrom && slidingYearTo">
                   {{ slidingYearFrom }}-{{ slidingYearTo }}
                 </span>
                 <span v-else>Période</span>
-                <v-icon end size="x-small">fas fa-caret-down</v-icon>
+                <v-icon
+                  end
+                  size="x-small"
+                >
+                  fas fa-caret-down
+                </v-icon>
               </v-btn>
             </template>
             <v-card class="palmares-dialog__period-card">
-              <div class="palmares-dialog__period-label">Période glissante (3 ans)</div>
+              <div class="palmares-dialog__period-label">
+                Période glissante (3 ans)
+              </div>
               <v-slider
                 v-model="localSliderYear"
                 :min="sliderMin"
@@ -84,12 +101,28 @@
             density="comfortable"
             class="palmares-dialog__mode-toggle"
           >
-            <v-btn value="sliding" size="small">
-              <v-icon start size="small">fas fa-chart-line</v-icon>
+            <v-btn
+              value="sliding"
+              size="small"
+            >
+              <v-icon
+                start
+                size="small"
+              >
+                fas fa-chart-line
+              </v-icon>
               Glissant
             </v-btn>
-            <v-btn value="global" size="small">
-              <v-icon start size="small">fas fa-history</v-icon>
+            <v-btn
+              value="global"
+              size="small"
+            >
+              <v-icon
+                start
+                size="small"
+              >
+                fas fa-history
+              </v-icon>
               Global
             </v-btn>
           </v-btn-toggle>
@@ -110,16 +143,29 @@
           >
             <template #[`item.photographe`]="{ item }">
               <div class="palmares-dialog__photographer">
-                <img :src="item.url" class="palmares-dialog__avatar" :alt="item.username">
+                <img
+                  :src="item.url"
+                  class="palmares-dialog__avatar"
+                  :alt="item.username"
+                >
                 <span class="palmares-dialog__username">{{ item.username }}</span>
 
                 <!-- Indicateur de variation de rang (uniquement en mode glissant) -->
-                <div v-if="mode === 'sliding' && item.rankChange !== null && item.rankChange !== undefined" class="palmares-dialog__rank-change">
+                <div
+                  v-if="mode === 'sliding' && item.rankChange !== null && item.rankChange !== undefined"
+                  class="palmares-dialog__rank-change"
+                >
                   <!-- Montée au classement -->
-                  <v-tooltip v-if="item.rankChange < 0" location="top">
+                  <v-tooltip
+                    v-if="item.rankChange < 0"
+                    location="top"
+                  >
                     <template #activator="{ props }">
-                      <div v-bind="props" class="palmares-dialog__rank-badge palmares-dialog__rank-badge--up">
-                        <i class="fas fa-arrow-up"></i>
+                      <div
+                        v-bind="props"
+                        class="palmares-dialog__rank-badge palmares-dialog__rank-badge--up"
+                      >
+                        <i class="fas fa-arrow-up" />
                         <span>{{ Math.abs(item.rankChange) }}</span>
                       </div>
                     </template>
@@ -127,10 +173,16 @@
                   </v-tooltip>
 
                   <!-- Descente au classement -->
-                  <v-tooltip v-else-if="item.rankChange > 0" location="top">
+                  <v-tooltip
+                    v-else-if="item.rankChange > 0"
+                    location="top"
+                  >
                     <template #activator="{ props }">
-                      <div v-bind="props" class="palmares-dialog__rank-badge palmares-dialog__rank-badge--down">
-                        <i class="fas fa-arrow-down"></i>
+                      <div
+                        v-bind="props"
+                        class="palmares-dialog__rank-badge palmares-dialog__rank-badge--down"
+                      >
+                        <i class="fas fa-arrow-down" />
                         <span>{{ item.rankChange }}</span>
                       </div>
                     </template>
@@ -138,10 +190,16 @@
                   </v-tooltip>
 
                   <!-- Position stable -->
-                  <v-tooltip v-else location="top">
+                  <v-tooltip
+                    v-else
+                    location="top"
+                  >
                     <template #activator="{ props }">
-                      <div v-bind="props" class="palmares-dialog__rank-badge palmares-dialog__rank-badge--stable">
-                        <i class="fas fa-minus"></i>
+                      <div
+                        v-bind="props"
+                        class="palmares-dialog__rank-badge palmares-dialog__rank-badge--stable"
+                      >
+                        <i class="fas fa-minus" />
                       </div>
                     </template>
                     <span>Position stable</span>
@@ -149,10 +207,16 @@
                 </div>
 
                 <!-- Badge "Nouveau" -->
-                <v-tooltip v-else-if="mode === 'sliding' && item.rankChange === null" location="top">
+                <v-tooltip
+                  v-else-if="mode === 'sliding' && item.rankChange === null"
+                  location="top"
+                >
                   <template #activator="{ props }">
-                    <div v-bind="props" class="palmares-dialog__rank-badge palmares-dialog__rank-badge--new">
-                      <i class="fas fa-star"></i>
+                    <div
+                      v-bind="props"
+                      class="palmares-dialog__rank-badge palmares-dialog__rank-badge--new"
+                    >
+                      <i class="fas fa-star" />
                     </div>
                   </template>
                   <span>Nouveau dans le classement</span>
@@ -166,8 +230,12 @@
 
             <template #[`item.score`]="{ item }">
               <span class="palmares-dialog__score">{{ item.totalPoints }} </span>
-              <template v-if="item.totalPoints > 1">pts</template>
-              <template v-else>pt</template>
+              <template v-if="item.totalPoints > 1">
+                pts
+              </template>
+              <template v-else>
+                pt
+              </template>
             </template>
 
             <template #[`item.bestYear`]="{ item }">

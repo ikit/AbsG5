@@ -57,7 +57,7 @@
       <v-checkbox
         v-model="photo.doublon"
         label="Marquer comme doublon"
-      ></v-checkbox>
+      />
 
 
       <div style="text-align: center">

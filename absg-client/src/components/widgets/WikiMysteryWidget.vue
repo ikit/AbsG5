@@ -1,7 +1,12 @@
 <template>
   <v-card class="widget-card">
     <v-card-title class="widget-title">
-      <v-icon start color="accent">fas fa-question-circle</v-icon>
+      <v-icon
+        start
+        color="accent"
+      >
+        fas fa-question-circle
+      </v-icon>
       <span class="title-text">Mot mystère</span>
       <v-spacer />
       <v-chip
@@ -21,19 +26,34 @@
         class="ml-2"
         @click="renewGame"
       >
-        <v-icon size="small">fas fa-sync-alt</v-icon>
+        <v-icon size="small">
+          fas fa-sync-alt
+        </v-icon>
       </v-btn>
     </v-card-title>
-    <v-card-text v-if="game" class="game-container">
+    <v-card-text
+      v-if="game"
+      class="game-container"
+    >
       <!-- Texte masqué -->
       <div class="masked-text">
         {{ game.maskedText }}
       </div>
 
       <!-- État: Gagné -->
-      <div v-if="gameState === 'won'" class="result-state won">
-        <v-icon color="success" size="32">fas fa-trophy</v-icon>
-        <p class="result-text">Bravo ! C'était bien <strong>{{ game.answer }}</strong></p>
+      <div
+        v-if="gameState === 'won'"
+        class="result-state won"
+      >
+        <v-icon
+          color="success"
+          size="32"
+        >
+          fas fa-trophy
+        </v-icon>
+        <p class="result-text">
+          Bravo ! C'était bien <strong>{{ game.answer }}</strong>
+        </p>
         <v-btn
           size="small"
           variant="text"
@@ -41,15 +61,30 @@
           :href="game.url"
           target="_blank"
         >
-          <v-icon start size="small">fas fa-external-link-alt</v-icon>
+          <v-icon
+            start
+            size="small"
+          >
+            fas fa-external-link-alt
+          </v-icon>
           Lire l'article
         </v-btn>
       </div>
 
       <!-- État: Perdu -->
-      <div v-else-if="gameState === 'lost'" class="result-state lost">
-        <v-icon color="error" size="32">fas fa-times-circle</v-icon>
-        <p class="result-text">La réponse était <strong>{{ game.answer }}</strong></p>
+      <div
+        v-else-if="gameState === 'lost'"
+        class="result-state lost"
+      >
+        <v-icon
+          color="error"
+          size="32"
+        >
+          fas fa-times-circle
+        </v-icon>
+        <p class="result-text">
+          La réponse était <strong>{{ game.answer }}</strong>
+        </p>
         <v-btn
           size="small"
           variant="text"
@@ -57,21 +92,37 @@
           :href="game.url"
           target="_blank"
         >
-          <v-icon start size="small">fas fa-external-link-alt</v-icon>
+          <v-icon
+            start
+            size="small"
+          >
+            fas fa-external-link-alt
+          </v-icon>
           Lire l'article
         </v-btn>
       </div>
 
       <!-- État: En cours -->
-      <div v-else class="game-playing">
+      <div
+        v-else
+        class="game-playing"
+      >
         <!-- Indices révélés -->
-        <div v-if="revealedHints.length > 0" class="hints-section">
+        <div
+          v-if="revealedHints.length > 0"
+          class="hints-section"
+        >
           <div
             v-for="(hint, index) in revealedHints"
             :key="index"
             class="hint-item"
           >
-            <v-icon size="x-small" color="info">fas fa-lightbulb</v-icon>
+            <v-icon
+              size="x-small"
+              color="info"
+            >
+              fas fa-lightbulb
+            </v-icon>
             {{ hint }}
           </div>
         </div>
@@ -106,35 +157,66 @@
             color="info"
             @click="revealHint"
           >
-            <v-icon start size="small">fas fa-lightbulb</v-icon>
+            <v-icon
+              start
+              size="small"
+            >
+              fas fa-lightbulb
+            </v-icon>
             Indice
           </v-btn>
         </div>
 
         <!-- Feedback de la dernière réponse -->
-        <div v-if="lastFeedback" class="feedback" :class="lastFeedback.type">
+        <div
+          v-if="lastFeedback"
+          class="feedback"
+          :class="lastFeedback.type"
+        >
           {{ lastFeedback.message }}
         </div>
       </div>
     </v-card-text>
     <!-- État: Erreur -->
-    <v-card-text v-else-if="error" class="error-state">
-      <v-icon color="warning" size="48">fas fa-exclamation-triangle</v-icon>
-      <p class="error-text">Un problème technique empêche de charger le jeu.</p>
+    <v-card-text
+      v-else-if="error"
+      class="error-state"
+    >
+      <v-icon
+        color="warning"
+        size="48"
+      >
+        fas fa-exclamation-triangle
+      </v-icon>
+      <p class="error-text">
+        Un problème technique empêche de charger le jeu.
+      </p>
       <v-btn
         size="small"
         variant="tonal"
         color="accent"
         @click="renewGame"
       >
-        <v-icon start size="small">fas fa-sync-alt</v-icon>
+        <v-icon
+          start
+          size="small"
+        >
+          fas fa-sync-alt
+        </v-icon>
         Réessayer
       </v-btn>
     </v-card-text>
 
     <!-- État: Chargement -->
-    <v-card-text v-else class="loading-state">
-      <v-progress-circular indeterminate color="accent" size="32" />
+    <v-card-text
+      v-else
+      class="loading-state"
+    >
+      <v-progress-circular
+        indeterminate
+        color="accent"
+        size="32"
+      />
     </v-card-text>
   </v-card>
 </template>

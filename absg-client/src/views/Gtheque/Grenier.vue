@@ -23,8 +23,8 @@
       <router-link
         v-for="p of paths"
         v-slot="{ navigate }"
-        :to="{ path: '/gtheque/grenier' + p.path }"
         :key="p.path"
+        :to="{ path: '/gtheque/grenier' + p.path }"
         custom
       >
         <button
@@ -74,8 +74,9 @@
             v-else 
             target="_blank" 
             :href="item.url"
+            class="grenier-link"
             @click="logClickOnMedia(item)"
-            class="grenier-link">
+          >
             <v-card>
               <v-img
                 :src="item.thumb"

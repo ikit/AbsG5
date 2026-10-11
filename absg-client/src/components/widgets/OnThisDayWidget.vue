@@ -1,13 +1,22 @@
 <template>
   <v-card class="widget-card">
     <v-card-title class="widget-title">
-      <v-icon start color="accent">fas fa-history</v-icon>
+      <v-icon
+        start
+        color="accent"
+      >
+        fas fa-history
+      </v-icon>
       <span class="title-text">Culture G</span>
       <v-spacer />
       <span class="date-text">{{ formattedDate }}</span>
     </v-card-title>
     <v-card-text class="pa-0">
-      <v-list v-if="events && events.length > 0" density="compact" class="events-list">
+      <v-list
+        v-if="events && events.length > 0"
+        density="compact"
+        class="events-list"
+      >
         <v-list-item
           v-for="(event, index) in events"
           :key="index"
@@ -54,9 +63,19 @@
           </template>
         </v-list-item>
       </v-list>
-      <div v-else class="no-events pa-4 text-center">
-        <v-icon size="48" color="grey-lighten-1">fas fa-book</v-icon>
-        <p class="mt-2 text-grey">Aucun événement historique disponible</p>
+      <div
+        v-else
+        class="no-events pa-4 text-center"
+      >
+        <v-icon
+          size="48"
+          color="grey-lighten-1"
+        >
+          fas fa-book
+        </v-icon>
+        <p class="mt-2 text-grey">
+          Aucun événement historique disponible
+        </p>
       </div>
     </v-card-text>
   </v-card>

@@ -100,13 +100,15 @@
         }"
       >
         <!-- Category Card -->
-        <v-card :style="{
-          width: $vuetify.display.mobile ? '100%' : '400px',
-          minWidth: $vuetify.display.mobile ? 'auto' : '400px',
-          padding: '40px 0 10px 0',
-          position: 'relative',
-          overflow: 'visible'
-        }">
+        <v-card
+          :style="{
+            width: $vuetify.display.mobile ? '100%' : '400px',
+            minWidth: $vuetify.display.mobile ? 'auto' : '400px',
+            padding: '40px 0 10px 0',
+            position: 'relative',
+            overflow: 'visible'
+          }"
+        >
           <img
             :src="`/img/agpa/cupesMaxi/c${catIdx}.png`"
             width="100px"
@@ -209,13 +211,15 @@
         </v-card>
 
         <!-- Photo Gallery -->
-        <div :style="{
-          overflow: 'hidden',
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'center',
-          gap: '10px'
-        }">
+        <div
+          :style="{
+            overflow: 'hidden',
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: '10px'
+          }"
+        >
           <div
             v-for="photo of current.categories[catIdx].photos"
             :key="photo.id"
@@ -226,13 +230,15 @@
               margin: $vuetify.display.mobile ? '0' : 'auto'
             }"
           >
-            <div :style="{
-              width: $vuetify.display.mobile ? '150px' : '250px',
-              height: $vuetify.display.mobile ? '150px' : '250px',
-              display: 'table-cell',
-              textAlign: 'center',
-              verticalAlign: 'middle'
-            }">
+            <div
+              :style="{
+                width: $vuetify.display.mobile ? '150px' : '250px',
+                height: $vuetify.display.mobile ? '150px' : '250px',
+                display: 'table-cell',
+                textAlign: 'center',
+                verticalAlign: 'middle'
+              }"
+            >
               <v-tooltip bottom>
                 <template #activator="{ props }">
                   <img
@@ -260,7 +266,9 @@
               :loading="isDownloading"
               @click="downloadData"
             >
-              <v-icon start>fas fa-download</v-icon>
+              <v-icon start>
+                fas fa-download
+              </v-icon>
               Télécharger les données
             </v-btn>
           </template>

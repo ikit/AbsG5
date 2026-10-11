@@ -407,7 +407,6 @@
               <li>La note moyenne de chaque catégorie était de 10 000 points.</li>
             </ul>
           </p>
-
         </v-expansion-panel-text>
       </v-expansion-panel>
 

@@ -3,7 +3,13 @@
     <v-container>
       <v-card>
         <v-card-title class="badges-gallery__header">
-          <v-icon start color="white" size="large">fas fa-award</v-icon>
+          <v-icon
+            start
+            color="white"
+            size="large"
+          >
+            fas fa-award
+          </v-icon>
           Galerie des Badges par Famille
         </v-card-title>
 
@@ -17,23 +23,41 @@
               variant="outlined"
               divided
             >
-              <v-btn value="gueudelot" size="large">
-                <v-icon start>fas fa-users</v-icon>
+              <v-btn
+                value="gueudelot"
+                size="large"
+              >
+                <v-icon start>
+                  fas fa-users
+                </v-icon>
                 Gueudelot
               </v-btn>
-              <v-btn value="guyomard" size="large">
-                <v-icon start>fas fa-users</v-icon>
+              <v-btn
+                value="guyomard"
+                size="large"
+              >
+                <v-icon start>
+                  fas fa-users
+                </v-icon>
                 Guyomard
               </v-btn>
-              <v-btn value="guibert" size="large">
-                <v-icon start>fas fa-users</v-icon>
+              <v-btn
+                value="guibert"
+                size="large"
+              >
+                <v-icon start>
+                  fas fa-users
+                </v-icon>
                 Guibert
               </v-btn>
             </v-btn-toggle>
           </div>
 
           <!-- Message de chargement -->
-          <div v-if="loading" class="badges-gallery__empty-state">
+          <div
+            v-if="loading"
+            class="badges-gallery__empty-state"
+          >
             <v-progress-circular
               indeterminate
               color="primary"
@@ -45,8 +69,16 @@
           </div>
 
           <!-- Message si pas de membres -->
-          <div v-else-if="!loading && familyMembers.length === 0" class="badges-gallery__empty-state">
-            <v-icon size="64" color="grey">fas fa-user-slash</v-icon>
+          <div
+            v-else-if="!loading && familyMembers.length === 0"
+            class="badges-gallery__empty-state"
+          >
+            <v-icon
+              size="64"
+              color="grey"
+            >
+              fas fa-user-slash
+            </v-icon>
             <div class="badges-gallery__empty-text badges-gallery__empty-text--large">
               Aucun membre actif trouve pour cette famille
             </div>
@@ -91,14 +123,17 @@
                 </v-card-title>
 
                 <!-- Badge principal (le plus rare) -->
-                <v-card-text v-if="member.mainBadge" class="member-card__badge-section">
+                <v-card-text
+                  v-if="member.mainBadge"
+                  class="member-card__badge-section"
+                >
                   <div class="member-card__main-badge">
                     <div class="member-card__badge-icon-wrap">
                       <i
                         :class="member.mainBadge.icon"
                         class="member-card__badge-icon"
                         :style="{ color: member.mainBadge.color || '#ffffff' }"
-                      ></i>
+                      />
                     </div>
                     <div class="member-card__badge-name">
                       {{ member.mainBadge.badge }}
@@ -113,9 +148,12 @@
                 </v-card-text>
 
                 <!-- Si pas de badge -->
-                <v-card-text v-else class="member-card__badge-section">
+                <v-card-text
+                  v-else
+                  class="member-card__badge-section"
+                >
                   <div class="member-card__no-badge">
-                    <i class="fas fa-medal member-card__no-badge-icon"></i>
+                    <i class="fas fa-medal member-card__no-badge-icon" />
                     <div class="member-card__no-badge-text">
                       Aucun badge obtenu
                     </div>
@@ -130,7 +168,12 @@
                     variant="tonal"
                     size="small"
                   >
-                    <v-icon start size="small">fas fa-award</v-icon>
+                    <v-icon
+                      start
+                      size="small"
+                    >
+                      fas fa-award
+                    </v-icon>
                     {{ member.totalBadges }} badge{{ member.totalBadges > 1 ? 's' : '' }}
                   </v-chip>
                   <v-chip
@@ -139,7 +182,12 @@
                     variant="tonal"
                     size="small"
                   >
-                    <v-icon start size="small">fas fa-medal</v-icon>
+                    <v-icon
+                      start
+                      size="small"
+                    >
+                      fas fa-medal
+                    </v-icon>
                     En attente
                   </v-chip>
                 </v-card-actions>
@@ -160,7 +208,10 @@
         <!-- En-tete avec avatar et nom -->
         <v-card-title class="badges-dialog__header">
           <div class="badges-dialog__header-content">
-            <v-avatar size="80" class="badges-dialog__avatar">
+            <v-avatar
+              size="80"
+              class="badges-dialog__avatar"
+            >
               <img
                 :src="`/files/avatars/${String(selectedMember.userId).padStart(3, '0')}.png`"
                 :alt="selectedMember.username"
@@ -172,7 +223,13 @@
                 {{ selectedMember.username }}
               </div>
               <div class="badges-dialog__count">
-                <v-icon start color="white" size="small">fas fa-award</v-icon>
+                <v-icon
+                  start
+                  color="white"
+                  size="small"
+                >
+                  fas fa-award
+                </v-icon>
                 {{ selectedMember.totalBadges }} badge{{ selectedMember.totalBadges > 1 ? 's' : '' }} obtenu{{ selectedMember.totalBadges > 1 ? 's' : '' }}
               </div>
             </div>
@@ -202,7 +259,7 @@
                         :class="badge.icon"
                         class="badges-dialog__badge-icon"
                         :style="{ color: badge.color || 'rgba(var(--v-theme-on-surface), 0.6)' }"
-                      ></i>
+                      />
                     </div>
 
                     <!-- Infos du badge -->
@@ -219,11 +276,25 @@
                           :color="getBadgeTypeColor(badge.type)"
                           variant="flat"
                         >
-                          <v-icon start size="x-small">{{ getBadgeTypeIcon(badge.type) }}</v-icon>
+                          <v-icon
+                            start
+                            size="x-small"
+                          >
+                            {{ getBadgeTypeIcon(badge.type) }}
+                          </v-icon>
                           {{ getBadgeTypeLabel(badge.type) }}
                         </v-chip>
-                        <v-chip size="small" color="grey" variant="tonal">
-                          <v-icon start size="x-small">fas fa-calendar</v-icon>
+                        <v-chip
+                          size="small"
+                          color="grey"
+                          variant="tonal"
+                        >
+                          <v-icon
+                            start
+                            size="x-small"
+                          >
+                            fas fa-calendar
+                          </v-icon>
                           {{ badge.year }}
                         </v-chip>
                       </div>
@@ -235,8 +306,16 @@
           </div>
 
           <!-- Message si aucun badge -->
-          <div v-else class="badges-dialog__empty">
-            <v-icon size="64" color="grey-lighten-2">fas fa-medal</v-icon>
+          <div
+            v-else
+            class="badges-dialog__empty"
+          >
+            <v-icon
+              size="64"
+              color="grey-lighten-2"
+            >
+              fas fa-medal
+            </v-icon>
             <div class="badges-dialog__empty-text">
               Aucun badge obtenu sur les 3 dernieres annees
             </div>
