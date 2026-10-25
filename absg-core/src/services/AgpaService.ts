@@ -553,7 +553,16 @@ class AgpaService {
             if (year === getCurrentEdition()) {
                 await this.closeEdition();
             }
-            return ceremonyData(year);
+            const data = await ceremonyData(year);
+
+            // Générique de fin : titre principal de chaque participant (combo > photographe > votant)
+            const profiles = await this.getVoteProfiles(year);
+            data.authors = data.authors.map(a => {
+                const p = profiles[a.userId];
+                const main = p?.comboProfile ?? p?.photographerProfile ?? p?.voterProfile;
+                return { ...a, badge: main ? { title: main.badge, color: main.color, icon: main.icon } : null };
+            });
+            return data;
         }
         logger.warning(`Cérémonie ${year} non disponible`);
         return null;
