@@ -18,7 +18,7 @@ import {
 } from "../middleware/agpaAlgorithmV2026";
 import { palmaresData } from "../middleware/agpaPalmaresHelper";
 import { ceremonyData } from "../middleware/agpaCeremonyHelper";
-import { analyzeVoteProfiles, analyzeSlidingProfiles, UserData, YearData } from "../middleware/agpaVoteProfilesHelper";
+import { analyzeVoteProfiles, BADGES_FIRST_YEAR, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
 import { logger } from "../middleware/logger";
 import { Equal } from "typeorm";
 import { getRepository } from "../middleware/database";
@@ -1052,7 +1052,12 @@ class AgpaService {
      * Attribution de badges amusants basés sur les comportements de vote
      * @param year l'année de l'édition à analyser
      */
-    async getVoteProfiles(year: number) {
+    async getVoteProfiles(year: number): Promise<Record<string, UserProfiles>> {
+        // Pas de badges avant le nouveau système de points
+        if (year < BADGES_FIRST_YEAR) {
+            return {};
+        }
+
         // Récupération des votes de l'année
         const votesQuery = `
             SELECT
@@ -1187,7 +1192,7 @@ class AgpaService {
      */
     async getSlidingBadges(endYear: number = null) {
         const maxYear = endYear || getMaxArchiveEdition();
-        const years = [maxYear - 2, maxYear - 1, maxYear].filter(y => y >= 2006);
+        const years = [maxYear - 2, maxYear - 1, maxYear].filter(y => y >= BADGES_FIRST_YEAR);
 
         // Si on n'a pas 3 années disponibles, on retourne un objet vide
         if (years.length < 3) {
@@ -1329,9 +1334,9 @@ class AgpaService {
     async getMyBadgesHistory(user: User) {
         const maxYear = getMaxArchiveEdition();
 
-        // On va chercher les badges pour toutes les années depuis 2006
+        // On va chercher les badges pour toutes les années depuis BADGES_FIRST_YEAR
         const allYears = [];
-        for (let year = 2006; year <= maxYear; year++) {
+        for (let year = BADGES_FIRST_YEAR; year <= maxYear; year++) {
             allYears.push(year);
         }
 
@@ -1413,7 +1418,7 @@ class AgpaService {
 
         // Récupérer aussi les badges de progression (basés sur 3 ans)
         // On va analyser toutes les fenêtres glissantes de 3 ans
-        for (let endYear = 2008; endYear <= maxYear; endYear++) {
+        for (let endYear = BADGES_FIRST_YEAR + 2; endYear <= maxYear; endYear++) {
             const slidingBadges = await this.getSlidingBadges(endYear);
 
             if (slidingBadges && slidingBadges[user.id]) {
@@ -1459,9 +1464,9 @@ class AgpaService {
     async getBadgesHistoryForUser(userId: number) {
         const maxYear = getMaxArchiveEdition();
 
-        // On va chercher les badges pour toutes les années depuis 2006
+        // On va chercher les badges pour toutes les années depuis BADGES_FIRST_YEAR
         const allYears = [];
-        for (let year = 2006; year <= maxYear; year++) {
+        for (let year = BADGES_FIRST_YEAR; year <= maxYear; year++) {
             allYears.push(year);
         }
 
@@ -1542,7 +1547,7 @@ class AgpaService {
         }
 
         // Récupérer aussi les badges de progression
-        for (let endYear = 2008; endYear <= maxYear; endYear++) {
+        for (let endYear = BADGES_FIRST_YEAR + 2; endYear <= maxYear; endYear++) {
             const slidingBadges = await this.getSlidingBadges(endYear);
 
             if (slidingBadges && slidingBadges[userId]) {

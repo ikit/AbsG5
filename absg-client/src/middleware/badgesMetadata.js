@@ -47,7 +47,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-fist-raised',
         description: 'Les femmes d\'abord !',
-        condition: '≥ 70% des votes pour des femmes + > 20 pts',
+        condition: '≥ 70% des votes pour des femmes + > 55% des points donnés médians',
         color: '#9c27b0'
     },
     {
@@ -65,7 +65,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-star-of-life',
         description: 'L\'herbe est plus verte ailleurs',
-        condition: '< 30% des votes pour sa famille + > 20 pts',
+        condition: '< 30% des votes pour sa famille + > 55% des points donnés médians',
         color: '#00bcd4'
     },
     {
@@ -83,7 +83,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-piggy-bank',
         description: 'Faut le mériter !',
-        condition: '< 30 points distribués au total',
+        condition: '< 80% des points donnés médians de l\'édition',
         color: '#795548'
     },
     {
@@ -112,7 +112,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-rocket',
         description: 'Populaire et reconnu',
-        condition: '> 80 points reçus + ≥ 8 votants',
+        condition: 'Top 10% des points reçus + votes de la moitié des votants (1 seul par édition)',
         color: '#ff6f00'
     },
     {
@@ -121,7 +121,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-star',
         description: 'Très apprécié par beaucoup',
-        condition: '≥ 8 votants différents',
+        condition: 'Top 25% du nombre de votants (1 seul par édition)',
         color: '#ffd700'
     },
     {
@@ -139,7 +139,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-home',
         description: 'Très apprécié par sa famille',
-        condition: '> 70% des votes de sa famille + > 20 pts',
+        condition: '> 70% des votes de sa famille + > 50% des points reçus médians',
         color: '#3f51b5'
     },
     {
@@ -148,7 +148,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-exchange-alt',
         description: 'Apprécié hors de sa famille',
-        condition: '< 30% des votes de sa famille + > 30 pts',
+        condition: '< 30% des votes de sa famille + > 75% des points reçus médians',
         color: '#00bcd4'
     },
     {
@@ -157,7 +157,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-crown',
         description: 'J\'ai mes champions',
-        condition: '≤ 3 votants + > 30 points reçus',
+        condition: '≤ 15% des votants (min. 3) + > 75% des points reçus médians',
         color: '#e91e63'
     },
     {
@@ -166,7 +166,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-heart',
         description: 'Apprécié par les femmes',
-        condition: '≥ 70% des votes de femmes + > 20 pts',
+        condition: '≥ 70% des votes de femmes + > 50% des points reçus médians',
         color: '#e91e63'
     },
     {
@@ -184,7 +184,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-ghost',
         description: 'Qui suis-je ?',
-        condition: '< 15 points reçus au total',
+        condition: '< 35% des points reçus médians de l\'édition',
         color: '#9e9e9e'
     },
 
@@ -195,7 +195,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-island-tropical',
         description: 'Discret en tout point',
-        condition: '< 20 pts donnés + < 20 pts reçus',
+        condition: '< 55% des points donnés médians + < 50% des points reçus médians',
         color: '#607d8b'
     },
     {
@@ -204,7 +204,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-user-crown',
         description: 'Je reçois plus que je ne donne',
-        condition: 'Badge "Le Radin" + > 50 pts reçus',
+        condition: 'Badge "Le Radin" + > 125% des points reçus médians',
         color: '#9c27b0',
         requires: ['Le Radin']
     },
@@ -214,7 +214,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-bow-arrow',
         description: 'Généreux malgré l\'oubli',
-        condition: '> 80 pts donnés + < 30 pts reçus',
+        condition: 'Top 25% des points donnés + < 75% des points reçus médians',
         color: '#4caf50'
     },
     {
@@ -223,7 +223,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-star-shooting',
         description: 'Populaire et généreux',
-        condition: 'Badge "La Star" + > 60 pts donnés',
+        condition: 'Badge "La Star" + moitié haute des points donnés',
         color: '#ff9800',
         requires: ['La Star']
     },
@@ -273,7 +273,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-meteor',
         description: 'La légende absolue des AGPA',
-        condition: '> 100 pts donnés + Badge "Le Phénomène"',
+        condition: '(Badge "Le Mécène" ou top 25% des points donnés) + Badge "Le Phénomène" (1 seul par édition)',
         color: '#ffd700',
         requires: ['Le Phénomène']
     },
@@ -293,7 +293,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-sad-tear',
         description: 'Je donne à tous mais personne ne me voit',
-        condition: 'Badge "Le Philanthrope" + (Badge "L\'Inconnu" ou < 15 pts reçus)',
+        condition: 'Badge "Le Philanthrope" + (Badge "L\'Inconnu" ou < 35% des points reçus médians)',
         color: '#9e9e9e',
         requires: ['Le Philanthrope']
     },
@@ -303,7 +303,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-ghost',
         description: 'Peu présent mais marquant',
-        condition: '< 10 votes donnés + > 40 pts reçus',
+        condition: '< 35% des points donnés médians + plus que la médiane des points reçus',
         color: '#673ab7'
     },
     {
@@ -312,7 +312,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-sparkles',
         description: 'Excellence en tout point',
-        condition: '> 70 pts donnés + > 70 pts reçus + > 7 votants',
+        condition: 'Top 25% des points donnés + top 25% des points reçus (1 seul par édition)',
         color: '#ff6f00'
     },
     {

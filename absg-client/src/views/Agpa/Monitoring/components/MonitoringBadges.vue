@@ -298,8 +298,8 @@ export default {
     ]
   }),
   mounted() {
-    // Initialiser les années disponibles
-    for (let y = 2006; y <= this.currentYear; y++) {
+    // Initialiser les années disponibles (badges à partir du nouveau système de points, cf. BADGES_FIRST_YEAR côté serveur)
+    for (let y = 2013; y <= this.currentYear; y++) {
       this.availableYears.push(y);
     }
     this.selectedYear = this.year || this.currentYear;

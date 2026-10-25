@@ -2,6 +2,7 @@ import { AgpaUserBadge, BadgeType, BadgeTiming, User } from "../entities";
 import { getRepository } from "../middleware/database";
 import { agpaService } from "./AgpaService";
 import { logger } from "../middleware/logger";
+import { BADGES_FIRST_YEAR } from "../middleware/agpaVoteProfilesHelper";
 
 /**
  * Service dédié à la gestion et au calcul des badges AGPA
@@ -120,7 +121,7 @@ class AgpaBadgeService {
             }
 
             // Étape 5: Calculer et stocker les badges progressifs (fenêtre glissante de 3 ans)
-            if (year >= 2008) { // On a besoin d'au moins 3 ans de données
+            if (year >= BADGES_FIRST_YEAR + 2) { // On a besoin de 3 ans de données avec badges
                 try {
                     logger.info(`[AgpaBadgeService] Calcul des badges progressifs pour la fenêtre se terminant en ${year}...`);
                     const slidingBadges = await agpaService.getSlidingBadges(year);
