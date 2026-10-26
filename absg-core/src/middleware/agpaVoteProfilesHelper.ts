@@ -1,12 +1,17 @@
 /**
  * Helper pour analyser les profils de votes et attribuer des badges amusants aux photographes
  */
+import {
+    buildExtrasContext, comboExtras, EditionExtras, EXTRA_BADGES, ExtraBadge, isTop, median,
+    photographerExtras, UNLIMITED_BADGES, voterExtras
+} from "./agpaExtraBadgesHelper";
 
 export interface VoteData {
     from: string;
     to: string;
     weight: number;
     categoryId?: number;
+    photoId?: string;
 }
 
 export interface UserData {
@@ -107,20 +112,6 @@ export interface EditionContext {
     voterCounts: number[];
 }
 
-function median(values: number[]) {
-    if (values.length === 0) return 0;
-    const sorted = [...values].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
-/** Vrai si value fait partie de la fraction des meilleures valeurs (au moins la meilleure) */
-function isTop(value: number, sortedDesc: number[], fraction: number) {
-    if (sortedDesc.length === 0) return false;
-    const idx = Math.max(1, Math.ceil(sortedDesc.length * fraction)) - 1;
-    return value >= sortedDesc[idx];
-}
-
 export function buildEditionContext(votes: VoteData[]): EditionContext {
     const given: Record<string, number> = {};
     const received: Record<string, number> = {};
@@ -147,8 +138,121 @@ export function buildEditionContext(votes: VoteData[]): EditionContext {
  */
 export const BADGES_FIRST_YEAR = 2013;
 
+/**
+ * Forme féminine des titres (les titres absents de la liste sont identiques au féminin :
+ * La Star, L'Égoïste, Le Clan, Le Triplé...)
+ */
+const FEMININE_BADGES: Record<string, string> = {
+    'Le Patriote': 'La Patriote',
+    'L\'Amoureux Transi': 'L\'Amoureuse Transie',
+    'Le Parent Fier': 'La Mère Fière',
+    'Le Sniper': 'La Sniper',
+    'Féministe Convaincu': 'Féministe Convaincue',
+    'Le Philanthrope': 'La Philanthrope',
+    'Le Diplomate': 'La Diplomate',
+    'Le Radin': 'La Radine',
+    'Le Mécène': 'La Mécène',
+    'Le Modéré': 'La Modérée',
+    'Le Phénomène': 'La Phénomène',
+    'Le Chéri(e) de Mon Cœur': 'La Chérie de Mon Cœur',
+    'Le Chouchou de Famille': 'La Chouchoute de Famille',
+    'Le Transfuge': 'La Transfuge',
+    'Le Protégé': 'La Protégée',
+    'L\'Équilibré': 'L\'Équilibrée',
+    'L\'Inconnu': 'L\'Inconnue',
+    'Le Solitaire': 'La Solitaire',
+    'Le Robin des Bois': 'La Robine des Bois',
+    'L\'Influenceur': 'L\'Influenceuse',
+    'Le Rebelle': 'La Rebelle',
+    'Le Politique': 'La Femme Politique',
+    'Le Phénomène Total': 'La Phénomène Totale',
+    'L\'Incompris': 'L\'Incomprise',
+    'Le Revenant': 'La Revenante',
+    'Le Régulier': 'La Régulière',
+    'Le Dinosaure': 'La Dinosaure',
+    'Le Vétéran': 'La Vétérane',
+    'Le Sniper Temporel': 'La Sniper Temporelle',
+    'Le Fidèle': 'La Fidèle',
+    'Le Podium Addict': 'La Podium Addict',
+    'Le Collectionneur': 'La Collectionneuse',
+    'Le Perfectionniste': 'La Perfectionniste',
+    'Le Constant': 'La Constante',
+    'Le Symétrique': 'La Symétrique',
+    // Badges complémentaires
+    'Le Spectateur': 'La Spectatrice',
+    'Le Pressé': 'La Pressée',
+    'L\'Exigeant': 'L\'Exigeante',
+    'Le Curieux': 'La Curieuse',
+    'Le Visionnaire': 'La Visionnaire',
+    'Le Défricheur': 'La Défricheuse',
+    'L\'Obstiné': 'L\'Obstinée',
+    'L\'Impartial': 'L\'Impartiale',
+    'Le Traître': 'La Traîtresse',
+    'Le Discret': 'La Discrète',
+    'Le Spécialiste': 'La Spécialiste',
+    'Le Courageux': 'La Courageuse',
+    'Le Poète': 'La Poétesse',
+    'Le Conteur': 'La Conteuse',
+    'Le Laconique': 'La Laconique',
+    'Le Surdoué': 'La Surdouée',
+    'Le Sage': 'La Sage',
+    'L\'Héritier': 'L\'Héritière',
+    'Le Bizut': 'La Bizute',
+    'Le Prodigue': 'La Prodigue',
+    'Le Semi-Marathonien': 'La Semi-Marathonienne',
+    'Le Marathonien': 'La Marathonienne',
+    'Le Dauphin': 'La Dauphine',
+    'Le Complice': 'La Complice',
+    'Le Patriarche': 'La Matriarche'
+};
+
+/**
+ * Titre d'un badge accordé au sexe de la personne
+ * @param badge nom du badge (forme masculine, qui sert d'identifiant)
+ * @param sex sexe de la personne ('female' pour le féminin)
+ */
+export function badgeTitle(badge: string, sex?: string) {
+    return sex === 'female' ? FEMININE_BADGES[badge] ?? badge : badge;
+}
+
 /** Badges exceptionnels : une seule personne par édition */
-const EXCEPTIONAL_BADGES = ['Le Phénomène', 'La Star', 'Le Phénomène Total', 'La Superstar'];
+const EXCEPTIONAL_BADGES = ['Le Phénomène', 'La Star', 'Le Phénomène Total', 'La Superstar', 'Le Poète'];
+
+/**
+ * Rang de mise en avant d'un badge (plus petit = plus remarquable) :
+ * les badges exceptionnels d'abord, puis les moins souvent attribués,
+ * et en dernier les badges sans quota (marathoniens), que plusieurs personnes obtiennent normalement
+ * @param badge nom du badge
+ * @param frequency nombre d'attributions de chaque badge depuis BADGES_FIRST_YEAR
+ */
+export function badgeRarityRank(badge: string, frequency: Record<string, number> = {}) {
+    const tier = EXCEPTIONAL_BADGES.includes(badge) ? 0 : UNLIMITED_BADGES.includes(badge) ? 2 : 1;
+    return tier * 1e6 + (frequency[badge] ?? 0);
+}
+
+/**
+ * Titre principal d'une personne (générique de la cérémonie) : son badge le plus remarquable,
+ * à égalité combo > photographe > votant.
+ * Rotation : si ce badge était déjà obtenu les années précédentes, on alterne d'une année sur l'autre
+ * avec le deuxième badge le plus remarquable (pour que le même titre ne revienne pas tous les ans).
+ * @param p badges de la personne pour l'édition
+ * @param frequency nombre d'attributions de chaque badge (cf. badgeRarityRank)
+ * @param previousStreak nombre d'années consécutives, juste avant l'édition, où la personne avait ce badge
+ */
+export function mainBadge(
+    p: UserProfiles | undefined,
+    frequency: Record<string, number> = {},
+    previousStreak: (badge: string) => number = () => 0
+) {
+    if (!p) return null;
+    // Tri stable : à rang égal, l'ordre combo > photographe > votant est conservé
+    const ranked = [p.comboProfile, p.photographerProfile, p.voterProfile]
+        .filter(Boolean)
+        .sort((a, b) => badgeRarityRank(a.badge, frequency) - badgeRarityRank(b.badge, frequency));
+    if (ranked.length === 0) return null;
+    const rotate = ranked.length > 1 && previousStreak(ranked[0].badge) % 2 === 1;
+    return ranked[rotate ? 1 : 0];
+}
 
 export interface UserProfiles {
     voterProfile: VoterProfile | null;
@@ -1395,15 +1499,24 @@ function analyzeSlidingProfile(
  * @param users dictionnaire des utilisateurs avec leurs infos (famille, conjoint, enfants)
  * @param photoCountByUser nombre de photos par utilisateur
  * @param photoCountByCategory nombre de photos par catégorie
+ * @param extras photos, historique de participation et palmarès (pour les badges complémentaires)
  */
 export function analyzeVoteProfiles(
-    votes: Array<[string, string, number, number?]>,
+    votes: Array<[string, string, number, number?, string?]>,
     users: Record<string, UserData>,
     photoCountByUser: Record<string, number>,
-    photoCountByCategory: Record<number, number>
+    photoCountByCategory: Record<number, number>,
+    extras?: EditionExtras
 ): Record<string, UserProfiles> {
-    const voteData: VoteData[] = votes.map(([from, to, weight, categoryId]) => ({ from, to, weight, categoryId }));
+    const voteData: VoteData[] = votes.map(([from, to, weight, categoryId, photoId]) => ({ from, to, weight, categoryId, photoId }));
     const ctx = buildEditionContext(voteData);
+    const X = buildExtrasContext(voteData, users, photoCountByUser, ctx, extras);
+    const toProfiles = <T>(username: string, list: ExtraBadge[]) => list.map(b => ({
+        username,
+        ...b,
+        ...EXTRA_BADGES[b.badge],
+        stats: { pointsGiven: X.given[username] || 0, pointsReceived: X.received[username] || 0 }
+    }) as unknown as T);
 
     // 1. Tous les badges auxquels chacun a droit (dans l'ordre de priorité historique)
     const voterCandidates: Record<string, VoterProfile[]> = {};
@@ -1413,6 +1526,9 @@ export function analyzeVoteProfiles(
         voterCandidates[username] = analyzeVoterProfile(username, voteData, users, photoCountByUser, photoCountByCategory, ctx);
         photoCandidates[username] = analyzePhotographerProfile(username, voteData, users, photoCountByUser, ctx);
         comboCandidates[username] = analyzeComboProfile(username, voterCandidates[username], photoCandidates[username], voteData, ctx);
+        voterCandidates[username].push(...toProfiles<VoterProfile>(username, voterExtras(username, X)));
+        photoCandidates[username].push(...toProfiles<PhotographerProfile>(username, photographerExtras(username, X)));
+        comboCandidates[username].push(...toProfiles<ComboProfile>(username, comboExtras(username, X)));
     });
 
     // 2. Attribution d'un badge par personne et par type, en limitant le nombre de lauréats par badge
@@ -1487,7 +1603,7 @@ export function assignBadges<T extends { badge: string; score?: number }>(
     const result: Record<string, T> = {};
     const given: Record<string, number> = {};
     for (const { u, c } of pairs) {
-        const max = EXCEPTIONAL_BADGES.includes(c.badge) ? 1 : quota;
+        const max = EXCEPTIONAL_BADGES.includes(c.badge) ? 1 : UNLIMITED_BADGES.includes(c.badge) ? Infinity : quota;
         if (!result[u] && (given[c.badge] || 0) < max) {
             const { score: _score, ...badge } = c;
             result[u] = badge as T;

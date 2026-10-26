@@ -47,9 +47,10 @@ export async function ceremonyData(year: number) {
         ORDER BY "year" DESC, a."award" DESC `;
     edition.categories[-1].nominated = await repo.query(sql);
 
-    sql = `SELECT DISTINCT(p."userId"), u.username
-        FROM agpa_photo p 
-        INNER JOIN "user" u ON u.id = p."userId" 
+    sql = `SELECT DISTINCT(p."userId"), u.username, pe.sex
+        FROM agpa_photo p
+        INNER JOIN "user" u ON u.id = p."userId"
+        LEFT JOIN person pe ON pe.id = u."personId"
         WHERE p.year=${year}`;
     edition.authors = await repo.query(sql);
 

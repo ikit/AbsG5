@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { analyzeVoteProfiles, assignBadges, UserData } from '../../src/middleware/agpaVoteProfilesHelper';
+import { analyzeVoteProfiles, assignBadges, badgeTitle, UserData } from '../../src/middleware/agpaVoteProfilesHelper';
 
 const badge = (name: string, score?: number) => ({ badge: name, score });
 
@@ -65,5 +65,19 @@ describe('analyzeVoteProfiles', () => {
     it('réserve Le Phénomène à celui qui reçoit le plus de points', () => {
         const phenomene = Object.entries(profiles).find(([, p]) => p.photographerProfile?.badge === 'Le Phénomène');
         expect(['1', '2', '3']).toContain(phenomene?.[0]);
+    });
+});
+
+describe('badgeTitle', () => {
+    it('accorde le titre au féminin pour les participantes', () => {
+        expect(badgeTitle('Le Radin', 'female')).toBe('La Radine');
+        expect(badgeTitle('L\'Influenceur', 'female')).toBe('L\'Influenceuse');
+        expect(badgeTitle('Le Radin', 'male')).toBe('Le Radin');
+        expect(badgeTitle('Le Radin')).toBe('Le Radin');
+    });
+
+    it('garde les titres identiques au féminin', () => {
+        expect(badgeTitle('La Star', 'female')).toBe('La Star');
+        expect(badgeTitle('Le Clan', 'female')).toBe('Le Clan');
     });
 });

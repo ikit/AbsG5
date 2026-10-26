@@ -1099,6 +1099,7 @@ export default {
         voteProfiles: {},
         showBadgesDialog: false,
         badgesHistory: {}, // Will hold badge status for each badge from API
+        badgeRarity: {}, // Rang de mise en avant de chaque badge (plus petit = plus remarquable), fourni par l'API
         badgeFilter: 'all', // Filter for badges dialog: all, obtained, active, almostCombo, neverObtained
         // Galerie par famille
         showFamilyGalleryDialog: false,
@@ -1168,73 +1169,10 @@ export default {
                 }
             }
 
-            // Trier par priorité: combo > progressive > rare badges
-            // Priorité 1: Badges combo (les plus difficiles)
-            // Priorité 2: Badges progressifs (nécessitent plusieurs années)
-            // Priorité 3: Badges directs dans cet ordre de rareté
-            const rarityOrder = {
-                // Combo badges (très rares)
-                'L\'Incompris': 1,
-                'Le Couple Parfait': 2,
-                'Le Perfectionniste': 3,
-                'La Force Tranquille': 4,
-                'L\'Expert Oublié': 5,
-                'Le Solitaire': 6,
-                'Le Modeste': 7,
-                'Le Phénomène Discret': 8,
-                'Le Philanthrope Méconnu': 9,
-                'Le Généreux Invisible': 10,
-                'L\'Iconoclaste': 11,
-                'Le Prodige': 12,
-                'Le Diplomate Étoilé': 13,
-                'La Légende': 14,
-
-                // Progressive badges (rares car nécessitent du temps)
-                'L\'Habitué': 50,
-                'Le Fidèle': 51,
-                'Le Vétéran': 52,
-                'Le Polyvalent': 53,
-                'L\'Éclectique': 54,
-                'L\'Artiste Complet': 55,
-                'Le Productif': 56,
-                'Le Prolifique': 57,
-                'L\'Auteur': 58,
-                'Le Créateur': 59,
-                'L\'Influent': 60,
-                'Le Collectionneur': 61,
-                'Le Grand Collectionneur': 62,
-                'Le Maître Collectionneur': 63,
-
-                // Photographer badges (moyennement rares)
-                'Le Phénomène': 100,
-                'La Star': 101,
-                'Le Chéri(e) de Mon Cœur': 102,
-                'Le Chouchou de Famille': 103,
-                'Le Transfuge': 104,
-                'Le Protégé': 105,
-                'La Coqueluche des Dames': 106,
-                'L\'Équilibré': 107,
-                'L\'Inconnu': 108,
-
-                // Voter badges (plus communs)
-                'L\'Admirateur': 150,
-                'L\'Amoureux Transi': 151,
-                'Le Parent Fier': 152,
-                'Le Sniper': 153,
-                'Féministe Convaincu': 154,
-                'Le Philanthrope': 155,
-                'L\'Anticonformiste': 156,
-                'Le Diplomate': 157,
-                'Le Radin': 158,
-                'Le Mécène': 159,
-                'Le Modéré': 160
-            };
-
-            activeBadges.sort((a, b) => {
-                const rarityA = rarityOrder[a.badge.badge] || 999;
-                const rarityB = rarityOrder[b.badge.badge] || 999;
-                return rarityA - rarityB;
-            });
+            // Du plus remarquable au plus commun : badges exceptionnels, puis les moins souvent attribués,
+            // les badges sans quota (marathoniens) en dernier (rang calculé par le serveur)
+            const rank = name => this.badgeRarity[name] ?? Number.MAX_SAFE_INTEGER;
+            activeBadges.sort((a, b) => rank(a.badge.badge) - rank(b.badge.badge));
 
             // Retourner les 3 premiers
             return activeBadges.slice(0, 3);
@@ -1846,6 +1784,7 @@ export default {
 
                 if (data && data.badgeHistory) {
                     this.badgesHistory = data.badgeHistory;
+                    this.badgeRarity = data.badgeRarity || {};
                 }
             } catch (err) {
                 console.error('Erreur chargement historique badges:', err);
@@ -2053,6 +1992,7 @@ export default {
 
                 if (data && data.badgeHistory) {
                     this.badgesHistory = data.badgeHistory;
+                    this.badgeRarity = data.badgeRarity || {};
                 }
             } catch (error) {
                 console.error('Erreur lors du chargement de l\'historique des badges:', error);
