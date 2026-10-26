@@ -910,7 +910,8 @@ export default {
         }
     }
 
-    // Photo à sa taille naturelle (dans la limite du slide) pour que le petit cadre blanc épouse la photo
+    // Photo à sa taille naturelle (dans la limite du slide), avec l'ombre noire des autres sections
+    // portée par l'image (et non le conteneur) pour qu'elle épouse la photo
     .bp-photo .photo {
         display: flex;
         align-items: center;
@@ -922,10 +923,9 @@ export default {
             max-height: 100%;
             width: auto;
             height: auto;
-            box-sizing: border-box;
             margin: 0;
-            border: 3px solid #fff;
-            box-shadow: 0 0 10px #000;
+            border: none;
+            filter: drop-shadow(0 0 10px #000);
         }
     }
     .present .bp-photo .photo img {
