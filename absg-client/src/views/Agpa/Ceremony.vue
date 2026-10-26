@@ -449,6 +449,10 @@ export default {
                     const catIds = [...data.categoriesOrders, "-4", "-3", "-2", "-1"]
                     for(let catId of catIds) {
                         const cat = data.categories[catId];
+                        // Catégorie absente cette année-là (ex : pas d'AGPA d'honneur)
+                        if (!cat) {
+                            continue;
+                        }
                         // Meilleurs photographes
                         if (catId == -1 && cues && data.bestPhotographers?.length > 0) {
                             // Séquence en musique, synchronisée sur le découpage du morceau

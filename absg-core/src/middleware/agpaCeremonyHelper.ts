@@ -30,8 +30,9 @@ export async function ceremonyData(year: number) {
     const result = await repo.query(sql);
     for (const p of result) {
         if (p.award === "honor") {
+            // La catégorie "AGPA d'honneur" n'existe qu'à partir de 2018, mais des AGPA d'honneur ont été décernés avant
             if (!Object.hasOwn(edition.categories, "-4")) {
-                edition.categories[-4] = {};
+                edition.categories[-4] = { id: -4, title: "AGPA d'honneur", nominated: [] };
             }
             edition.categories[-4].nominated.push(p);
         } else {
