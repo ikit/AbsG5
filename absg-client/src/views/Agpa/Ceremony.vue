@@ -824,7 +824,7 @@ export default {
             opacity: 0;
             transform: rotate(var(--r));
             background: #fff;
-            padding: 4px;
+            padding: 3px;
             box-shadow: 0 0 12px #000;
         }
         .tile-photo {
@@ -836,9 +836,9 @@ export default {
         }
         .tile-author {
             position: absolute;
-            left: 4px;
-            right: 4px;
-            bottom: 4px;
+            left: 3px;
+            right: 3px;
+            bottom: 3px;
             background: rgba(0, 0, 0, 0.6);
             color: #f1d99f;
             font-family: 'Lucida Sans', Verdana, sans-serif;
@@ -910,17 +910,22 @@ export default {
         }
     }
 
+    // Photo à sa taille naturelle (dans la limite du slide) pour que le petit cadre blanc épouse la photo
     .bp-photo .photo {
-        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         filter: none;
 
         img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            box-sizing: border-box;
             margin: 0;
-            border: none;
-            filter: drop-shadow(0 0 10px #000);
+            border: 3px solid #fff;
+            box-shadow: 0 0 10px #000;
         }
     }
     .present .bp-photo .photo img {
