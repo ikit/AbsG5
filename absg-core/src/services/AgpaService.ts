@@ -18,7 +18,7 @@ import {
 } from "../middleware/agpaAlgorithmV2026";
 import { palmaresData } from "../middleware/agpaPalmaresHelper";
 import { ceremonyData } from "../middleware/agpaCeremonyHelper";
-import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, mainBadge, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
+import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, rankedBadges, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
 import { EditionExtras } from "../middleware/agpaExtraBadgesHelper";
 import { logger } from "../middleware/logger";
 import { Equal } from "typeorm";
@@ -556,18 +556,23 @@ class AgpaService {
             }
             const data = await ceremonyData(year);
 
-            // Générique de fin : titre le plus remarquable de chaque participant
+            // Générique de fin : un titre par participant, le plus remarquable possible,
+            // en évitant que deux participants affichent le même
             const profiles = await this.getVoteProfiles(year);
             const frequency = await this.getBadgeFrequency();
             const held = await this.getHeldBadges(year);
-            data.authors = data.authors.map(a => {
+            const preferences: Record<string, ReturnType<typeof rankedBadges>> = Object.fromEntries(data.authors.map(a => {
                 // Années consécutives, juste avant l'édition, où la personne avait déjà ce badge
                 const streak = (badge: string) => {
                     let n = 0;
                     while (held[a.userId]?.[year - 1 - n]?.has(badge)) n++;
                     return n;
                 };
-                const main = mainBadge(profiles[a.userId], frequency, streak);
+                return [a.userId, rankedBadges(profiles[a.userId], frequency, streak)];
+            }));
+            const titles = pickDistinctBadges(preferences, frequency);
+            data.authors = data.authors.map(a => {
+                const main = titles[a.userId];
                 return { ...a, badge: main ? { title: badgeTitle(main.badge, a.sex), color: main.color, icon: main.icon } : null };
             });
             return data;

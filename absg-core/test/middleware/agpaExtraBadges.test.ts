@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildExtrasContext, photographerExtras, voterExtras, comboExtras, EditionExtras } from '../../src/middleware/agpaExtraBadgesHelper';
-import { assignBadges, badgeTitle, buildEditionContext, mainBadge, UserData, VoteData } from '../../src/middleware/agpaVoteProfilesHelper';
+import { assignBadges, badgeTitle, buildEditionContext, mainBadge, pickDistinctBadges, UserData, VoteData } from '../../src/middleware/agpaVoteProfilesHelper';
 
 const names = (list: { badge: string }[]) => list.map(b => b.badge);
 
@@ -77,6 +77,34 @@ describe('badges complémentaires', () => {
     it('accorde les nouveaux titres au féminin', () => {
         expect(badgeTitle('Le Patriarche', 'female')).toBe('La Matriarche');
         expect(badgeTitle('Le Semi-Marathonien', 'female')).toBe('La Semi-Marathonienne');
+    });
+});
+
+describe('pickDistinctBadges', () => {
+    const b = (badge: string) => ({ badge });
+
+    it('évite que deux personnes affichent le même titre', () => {
+        // Un couple a tous les deux « L'Inséparable » en premier choix
+        const result = pickDistinctBadges({
+            seb: [b('L\'Inséparable'), b('L\'Héritier'), b('L\'Iconoclaste')],
+            marie: [b('L\'Inséparable'), b('La Star'), b('Le Radin')]
+        });
+        expect(new Set(Object.values(result).map(r => r.badge)).size).toBe(2);
+    });
+
+    it('sert d\'abord ceux qui ont le moins de choix', () => {
+        const result = pickDistinctBadges({
+            alice: [b('Le Patriarche'), b('Le Curieux')],
+            bob: [b('Le Patriarche')]
+        });
+        expect(result.bob.badge).toBe('Le Patriarche');
+        expect(result.alice.badge).toBe('Le Curieux');
+    });
+
+    it('garde un doublon seulement s\'il n\'y a pas d\'autre choix', () => {
+        const result = pickDistinctBadges({ a: [b('Le Radin')], c: [b('Le Radin')] });
+        expect(result.a.badge).toBe('Le Radin');
+        expect(result.c.badge).toBe('Le Radin');
     });
 });
 

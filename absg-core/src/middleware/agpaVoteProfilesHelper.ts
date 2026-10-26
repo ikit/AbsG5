@@ -231,27 +231,68 @@ export function badgeRarityRank(badge: string, frequency: Record<string, number>
 }
 
 /**
- * Titre principal d'une personne (générique de la cérémonie) : son badge le plus remarquable,
- * à égalité combo > photographe > votant.
- * Rotation : si ce badge était déjà obtenu les années précédentes, on alterne d'une année sur l'autre
- * avec le deuxième badge le plus remarquable (pour que le même titre ne revienne pas tous les ans).
+ * Badges d'une personne dans l'ordre de préférence pour l'affichage (générique de la cérémonie) :
+ * du plus remarquable au plus commun, à égalité combo > photographe > votant.
+ * Rotation : si le premier badge était déjà obtenu les années précédentes, on alterne d'une année sur l'autre
+ * avec le deuxième (pour que le même titre ne revienne pas tous les ans).
  * @param p badges de la personne pour l'édition
  * @param frequency nombre d'attributions de chaque badge (cf. badgeRarityRank)
  * @param previousStreak nombre d'années consécutives, juste avant l'édition, où la personne avait ce badge
  */
+export function rankedBadges(
+    p: UserProfiles | undefined,
+    frequency: Record<string, number> = {},
+    previousStreak: (badge: string) => number = () => 0
+) {
+    if (!p) return [];
+    // Tri stable : à rang égal, l'ordre combo > photographe > votant est conservé
+    const ranked = [p.comboProfile, p.photographerProfile, p.voterProfile]
+        .filter(Boolean)
+        .sort((a, b) => badgeRarityRank(a.badge, frequency) - badgeRarityRank(b.badge, frequency));
+    if (ranked.length > 1 && previousStreak(ranked[0].badge) % 2 === 1) {
+        [ranked[0], ranked[1]] = [ranked[1], ranked[0]];
+    }
+    return ranked;
+}
+
+/** Titre principal d'une personne, sans tenir compte des autres (cf. rankedBadges) */
 export function mainBadge(
     p: UserProfiles | undefined,
     frequency: Record<string, number> = {},
     previousStreak: (badge: string) => number = () => 0
 ) {
-    if (!p) return null;
-    // Tri stable : à rang égal, l'ordre combo > photographe > votant est conservé
-    const ranked = [p.comboProfile, p.photographerProfile, p.voterProfile]
-        .filter(Boolean)
-        .sort((a, b) => badgeRarityRank(a.badge, frequency) - badgeRarityRank(b.badge, frequency));
-    if (ranked.length === 0) return null;
-    const rotate = ranked.length > 1 && previousStreak(ranked[0].badge) % 2 === 1;
-    return ranked[rotate ? 1 : 0];
+    return rankedBadges(p, frequency, previousStreak)[0] ?? null;
+}
+
+/**
+ * Choisit un titre par personne en évitant au maximum que deux personnes affichent le même titre
+ * (générique de la cérémonie). Chacun prend le premier badge de sa liste de préférence qui n'est pas
+ * déjà affiché ; s'ils le sont tous, celui qui l'est le moins. Les personnes qui ont le moins de choix
+ * passent en premier, puis celles dont le premier choix est le plus remarquable.
+ * @param preferences badges de chaque personne, dans l'ordre de préférence (cf. rankedBadges)
+ * @param frequency nombre d'attributions de chaque badge (cf. badgeRarityRank)
+ * @return le badge affiché pour chaque personne qui en a au moins un
+ */
+export function pickDistinctBadges<T extends { badge: string }>(
+    preferences: Record<string, T[]>,
+    frequency: Record<string, number> = {}
+): Record<string, T> {
+    const people = Object.keys(preferences).filter(u => preferences[u].length > 0);
+    people.sort((a, b) =>
+        preferences[a].length - preferences[b].length
+        || badgeRarityRank(preferences[a][0].badge, frequency) - badgeRarityRank(preferences[b][0].badge, frequency)
+        || a.localeCompare(b));
+
+    const used: Record<string, number> = {};
+    const result: Record<string, T> = {};
+    for (const u of people) {
+        const options = preferences[u];
+        const pick = options.find(b => !used[b.badge])
+            ?? options.reduce((best, b) => ((used[b.badge] || 0) < (used[best.badge] || 0) ? b : best));
+        result[u] = pick;
+        used[pick.badge] = (used[pick.badge] || 0) + 1;
+    }
+    return result;
 }
 
 export interface UserProfiles {
