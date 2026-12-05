@@ -57,7 +57,7 @@
         :class="{
           'is-done': step.number < phase,
           'is-current': step.number === phase,
-          'is-labelled': step.number === phase || step.number === 5
+          'is-labelled': step.number === phase || (step.number === 5 && phase < 4)
         }"
       >
         <span class="phase-timeline__medal">
