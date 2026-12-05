@@ -11,7 +11,10 @@ $gala-page-bg: linear-gradient(180deg, #2c2d32 0%, #242529 40%, #1f2024 100%);
 $gala-page-halo: radial-gradient(ellipse 70% 420px at 50% -80px, rgba(226, 192, 107, .20), transparent 70%);
 $gala-card-bg: linear-gradient(165deg, #3a3c42 0%, #2f3136 45%, #292b30 100%);
 $gala-tabs-bg: linear-gradient(180deg, #2a2b30, #222327);
+$gala-photo-bg: #000; // fond derrière une photo affichée en grand
 $gala-field-bg: #1d1e22;
+$gala-field-bg-deep: #141518; // champs de la page de connexion
+$gala-login-bg: #050506;
 $gala-field-border: rgba(226, 192, 107, .35);
 
 // --- Or --------------------------------------------------------------------

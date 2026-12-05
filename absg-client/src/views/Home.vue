@@ -57,11 +57,8 @@
         v-if="agpaPhoto.award"
         class="hero-award"
       >
-        <v-icon
-          size="small"
-          class="mr-1"
-        >fas fa-trophy</v-icon>
-        {{ awardLabel }}
+        <v-icon size="12">fas fa-trophy</v-icon>
+        <span>{{ awardLabel }}</span>
       </span>
     </div>
 
@@ -306,7 +303,7 @@ export default {
   height: calc(100dvh - var(--gala-appbar-h));
   position: relative;
   overflow: hidden;
-  background: #000;
+  background: $gala-photo-bg;
 }
 
 // ---------------------------------------------------------------------------
@@ -386,6 +383,7 @@ export default {
 .hero-award {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   background: rgba(226, 192, 107, .16);
   border: 1px solid $gala-border;
   color: $gala-gold-light;
