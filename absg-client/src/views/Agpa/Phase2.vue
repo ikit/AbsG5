@@ -1,30 +1,12 @@
 <template>
   <section id="content">
+    <PhaseHeader
+      :phase="2"
+      with-help
+      @help="help.displayed = true; help.page = 3"
+    />
     <div :class="{ stickyHeader: $vuetify.display.lgAndUp, stickyHeaderSmall: !$vuetify.display.lgAndUp }">
       <v-row class="phase2-header__row">
-        <v-tooltip
-          v-if="$vuetify.display.mdAndUp"
-          bottom
-        >
-          <template #activator="{ props }">
-            <v-icon
-              start
-              class="phase2-header__help-icon"
-            >
-              far fa-question-circle
-            </v-icon>
-            <div
-              class="phase-left-header"
-              v-bind="props"
-              @click="help.displayed = true; help.page = 3"
-            >
-              <h2>Phase n°2 en cours : Vérification</h2>
-              <p>Phase n°3 Votes - à partir du {{ end }}</p>
-            </div>
-          </template>
-          <span>Besoin d'aide sur la phase actuelle du concours ?</span>
-        </v-tooltip>
-
         <v-spacer />
 
         <v-tooltip bottom>
@@ -316,8 +298,10 @@ import { fr } from "date-fns/locale";
 import store from '../../stores/helpers';
 import Help from './components/Help.vue';
 
+import PhaseHeader from './components/PhaseHeader.vue';
 export default {
     components: {
+        PhaseHeader,
         Help
     },
     store,

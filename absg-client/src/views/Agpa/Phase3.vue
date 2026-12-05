@@ -1,33 +1,16 @@
 <template>
   <section id="content">
+    <PhaseHeader
+      :phase="3"
+      with-help
+      @help="help.displayed = true; help.page = 3"
+    />
     <div :class="{ stickyHeader: $vuetify.display.lgAndUp, stickyHeaderSmall: !$vuetify.display.lgAndUp }">
       <!-- Desktop Layout -->
       <v-row
         v-if="!$vuetify.display.mobile"
         class="phase3-header-row"
       >
-        <v-tooltip bottom>
-          <template #activator="{ props }">
-            <div
-              class="phase-left-header d-flex align-start"
-              v-bind="props"
-              @click="help.displayed = true; help.page = 3"
-            >
-              <v-icon
-                start
-                class="phase3-help-icon"
-              >
-                far fa-question-circle
-              </v-icon>
-              <div>
-                <h2>Phase n°3 en cours : Votes</h2>
-                <p>Phase n°4 Délibération - à partir du {{ end }}</p>
-              </div>
-            </div>
-          </template>
-          <span>Besoin d'aide sur la phase actuelle du concours ?</span>
-        </v-tooltip>
-
         <v-spacer />
 
         <v-tooltip bottom>
@@ -119,22 +102,6 @@
       >
         <!-- Header avec aide et votes -->
         <div class="phase3-mobile-header">
-          <div
-            class="phase-left-header-mobile"
-            @click="help.displayed = true; help.page = 3"
-          >
-            <v-icon
-              size="small"
-              class="mr-1"
-            >
-              far fa-question-circle
-            </v-icon>
-            <div>
-              <h2>Phase 3 : Votes</h2>
-              <p>Phase 4 - dès le {{ end }}</p>
-            </div>
-          </div>
-
           <div
             class="phase-right-header-mobile"
             @click="help.displayed = true; help.page = 4"
@@ -374,8 +341,10 @@ import { fr } from "date-fns/locale";
 import store from '../../stores/helpers';
 import Help from './components/Help.vue';
 
+import PhaseHeader from './components/PhaseHeader.vue';
 export default {
     components: {
+        PhaseHeader,
         Help
     },
     store,

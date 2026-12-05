@@ -1,51 +1,22 @@
 <template>
   <div class="agpa">
-    <v-tabs
-      centered
-      class="fixed-tabs-bar"
-      :show-arrows="$vuetify.display.mobile"
-      :touch="false"
+    <nav
+      class="agpa-tabs"
+      aria-label="Onglets AGPA"
     >
-      <v-tab :to="{path:'/agpa/'}">
-        <v-icon start>
-          fas fa-star
-        </v-icon> Edition {{ agpaMeta ? agpaMeta.year : "" }}
-      </v-tab>
-      <v-tab :to="{path:'/agpa/rules'}">
-        <v-icon start>
-          fas fa-scroll
-        </v-icon> Réglement
-      </v-tab>
-      <v-tab
-        :to="{path:'/agpa/archives'}"
-        :active="$route.path.startsWith('/agpa/archives')"
+      <router-link
+        v-for="tab in tabs"
+        :key="tab.id"
+        :to="tab.url"
+        class="agpa-tabs__tab"
+        :class="{ 'is-active': isActive(tab) }"
       >
-        <v-icon start>
-          fas fa-archive
-        </v-icon> Archives
-      </v-tab>
-      <v-tab :to="{path:'/agpa/palmares'}">
-        <v-icon start>
-          fas fa-trophy
-        </v-icon> Palmarès
-      </v-tab>
-      <v-tab
-        :to="{path:'/agpa/ceremony'}"
-        :active="$route.path.startsWith('/agpa/ceremony')"
-      >
-        <v-icon start>
-          fas fa-tv
-        </v-icon> Cérémonies
-      </v-tab>
-      <v-tab
-        v-if="isAdmin"
-        :to="{path:'/agpa/admin'}"
-      >
-        <v-icon start>
-          fas fa-tachometer-alt
-        </v-icon> Supervision
-      </v-tab>
-    </v-tabs>
+        <v-icon size="14">
+          {{ tab.icon }}
+        </v-icon>
+        <span>{{ tab.label }}</span>
+      </router-link>
+    </nav>
     <router-view />
   </div>
 </template>
@@ -55,6 +26,7 @@
 <script>
 import store from '../stores/helpers';
 import { mapState } from '../stores/helpers';
+import { AGPA_TABS, isNavActive } from '../middleware/navigation';
 
 export default {
     store,
@@ -66,45 +38,77 @@ export default {
             'agpaMeta',
             'user'
         ]),
+        tabs() {
+            return AGPA_TABS
+                .filter(tab => !tab.adminOnly || this.isAdmin)
+                .map(tab => ({
+                    ...tab,
+                    label: tab.withYear && this.agpaMeta && this.agpaMeta.year ? `${tab.label} ${this.agpaMeta.year}` : tab.label
+                }));
+        }
     },
     mounted() {
         if (this.user) {
             this.isAdmin = this.user.roles.indexOf("admin") > -1;
         }
         store.dispatch('initAGPA');
+    },
+    methods: {
+        isActive(tab) {
+            return isNavActive(tab, this.$route.path);
+        }
     }
 };
 </script>
 
 <style lang="scss" scoped>
-@use '../themes/global.scss' as *;
+@use '@/themes/gala' as *;
 
-.fixed-tabs-bar {
-    background: rgb(var(--v-theme-surface-variant));
-    box-shadow: 0px 2px 4px -1px rgba(0,0,0,0.2), 0px 4px 5px 0px rgba(0,0,0,0.14), 0px 1px 10px 0px rgba(0,0,0,0.12);
+// Barre d'onglets AGPA (ordinateur) ; sur téléphone, les onglets sont dans le tiroir
+.agpa-tabs {
     position: sticky;
-    top: 64px;
+    top: var(--gala-appbar-h);
     z-index: 100;
+    height: var(--gala-tabs-h);
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    gap: 6px;
+    background: $gala-tabs-bg;
+    border-bottom: 1px solid rgba(226, 192, 107, .2);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, .25);
+
+    @include gala-mobile {
+        display: none;
+    }
 }
 
-.agpa-menu {
-    position: fixed;
-    top: 64px;
-    left: 85px;
-    right: 0;
-    background: rgb(var(--v-theme-surface-variant));
-    padding: 10px 20px;
-    text-align: center;
-    z-index: 1000;
-    box-shadow: 0px 2px 4px -1px rgba(0,0,0,0.2), 0px 4px 5px 0px rgba(0,0,0,0.14), 0px 1px 10px 0px rgba(0,0,0,0.12);
+.agpa-tabs__tab {
+    @include gala-smallcaps(14px, .2em);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 16px;
+    color: $gala-silver;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color .2s ease;
+
+    .v-icon {
+        color: $gala-muted;
+    }
+
+    &:hover {
+        color: $gala-gold-light;
+    }
+
+    &.is-active {
+        color: $gala-gold;
+        @include gala-active-underline(4px);
+
+        .v-icon {
+            color: $gala-gold;
+        }
+    }
 }
-
-h1 {
-    font-size: 5em;
-    line-height: 150px;
-    font-weight: bold;
-    font-family: 'Tangerine', serif;
-}
-
-
 </style>

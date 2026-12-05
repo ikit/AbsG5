@@ -1,5 +1,6 @@
 <template>
   <div class="p4">
+    <PhaseHeader :phase="4" />
     <p>
       Le concours des A.G.P.A. est désormais terminé.
       Les résultats suite au dépouillement des votes vous seront présentés lors de la cérémonie plannifiée le <span class="endDate">{{ end }}</span>.
@@ -32,7 +33,11 @@ import { format } from 'date-fns';
 import { fr } from "date-fns/locale";
 import store from '../../stores/helpers';
 
+import PhaseHeader from './components/PhaseHeader.vue';
 export default {
+    components: {
+        PhaseHeader
+    },
     store,
     data: () => ({
         end: ""

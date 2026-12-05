@@ -1,39 +1,11 @@
 <template>
   <section id="content">
-    <div :class="{ stickyHeader: $vuetify.display.lgAndUp, stickyHeaderSmall: !$vuetify.display.lgAndUp }">
-      <v-row style="padding: 15px">
-        <v-tooltip
-          v-if="$vuetify.display.mdAndUp"
-          bottom
-        >
-          <template #activator="{ props }">
-            <v-icon
-              left
-              style="margin-top:-10px; font-size: 30px"
-            >
-              far fa-question-circle
-            </v-icon>
-            <div
-              class="phase-left-header"
-              v-bind="props"
-              @click="help.displayed = true; help.page = 3"
-            >
-              <h4>Phase n°1 en cours : Enregistrement des photos</h4>
-              <p>Phase n°2 Vérification - à partir du {{ end }}</p>
-            </div>
-          </template>
-          <span>Besoin d'aide sur la phase actuelle du concours ?</span>
-        </v-tooltip>
-
-        <v-spacer />
-      </v-row>
-      <v-progress-linear
-        v-if="isLoading"
-        color="accent"
-        indeterminate
-        style="position: absolute; bottom: -5px; left: 0; right: 0; height: 5px"
-      />
-    </div>
+    <PhaseHeader :phase="1" />
+    <v-progress-linear
+      v-if="isLoading"
+      color="primary"
+      indeterminate
+    />
     <div v-if="agpaMeta">
       <div
         v-for="catIdx of agpaMeta.categoriesOrders"
@@ -299,9 +271,11 @@ import PhotoWidget from './components/PhotoWidget.vue';
 import ImageEditor from '../../components/ImageEditor.vue';
 import Help from './components/Help.vue';
 
+import PhaseHeader from './components/PhaseHeader.vue';
 export default {
     name: 'Phase1',
     components: {
+        PhaseHeader,
         PhotoWidget,
         ImageEditor,
         Help
