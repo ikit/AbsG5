@@ -120,13 +120,6 @@
               </v-icon>Mon profil
             </v-list-item-title>
           </v-list-item>
-          <v-list-item @click="toggleDarkMode()">
-            <v-list-item-title :key="2">
-              <v-icon class="app-menu-icon">
-                {{ isDarkMode ? 'fas fa-sun' : 'fas fa-moon' }}
-              </v-icon>{{ isDarkMode ? 'Mode clair' : 'Mode sombre' }}
-            </v-list-item-title>
-          </v-list-item>
           <v-list-item @click="logout()">
             <v-list-item-title :key="4">
               <v-icon class="app-menu-icon">
@@ -460,10 +453,6 @@ export default {
         photosEditorDisplayed() {
             return this.$store.state.photosEditorDisplayed;
         },
-        // Thème
-        isDarkMode() {
-            return this.$vuetify.theme.global.name === 'dark';
-        },
     },
     watch: {
         user(newValue, oldValue) {
@@ -488,13 +477,6 @@ export default {
         // On récupère le numéro de version depuis import.meta.env ou package.json
         // Note: En Vite, on ne peut pas utiliser require()
         this.version = import.meta.env.VITE_APP_VERSION || "5.2.0";
-
-        // On charge les informations sur le thème à utiliser depuis le localstorage du browser
-        const theme = localStorage.getItem("dark_theme");
-        if (theme) {
-            // En Vuetify 3, l'API du thème a changé
-            this.$vuetify.theme.global.name = theme === "true" ? "dark" : "light";
-        }
 
         // Initialiser le store (citations, settings) même si l'utilisateur n'est pas connecté
         this.init();
@@ -541,14 +523,6 @@ export default {
         photosGalleryAuto() {
             console.debug("TODO: photosGalleryAuto");
         },
-
-        toggleDarkMode() {
-            // Vuetify 3 theme API
-            const currentTheme = this.$vuetify.theme.global.name;
-            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-            this.$vuetify.theme.global.name = newTheme;
-            localStorage.setItem("dark_theme", (newTheme === 'dark').toString());
-        }
 
     }
 };
@@ -598,7 +572,6 @@ export default {
     position: relative;
     width: 100%;
     height: 100%;
-    background: rgb(var(--v-theme-background));
 }
 
 #menu {
@@ -803,13 +776,5 @@ export default {
     margin-top: 10px;
     padding: 5px;
     white-space: pre-line;
-}
-</style>
-
-<style lang="scss">
-// Styles globaux (non scoped) pour les overlays comme les tooltips
-.v-tooltip > .v-overlay__content {
-    background: rgb(var(--v-theme-on-surface)) !important;
-    color: rgb(var(--v-theme-surface)) !important;
 }
 </style>

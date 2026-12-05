@@ -217,7 +217,7 @@ export default {
   font-family: "Comfortaa", sans-serif;
   font-size: 1.1em;
   padding: 12px 16px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   display: flex;
   align-items: center;
 }
@@ -253,7 +253,7 @@ export default {
   justify-content: center;
   font-size: 1.1em;
   font-weight: 500;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
   cursor: pointer;
   transition: background-color 0.15s;
 
@@ -262,7 +262,7 @@ export default {
   }
 
   &.fixed {
-    background-color: rgba(0, 0, 0, 0.05);
+    background-color: rgba(var(--v-theme-on-surface), 0.05);
     font-weight: 700;
     cursor: default;
   }

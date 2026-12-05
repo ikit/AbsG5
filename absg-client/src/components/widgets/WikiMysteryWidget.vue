@@ -345,7 +345,7 @@ export default {
   font-family: "Comfortaa", sans-serif;
   font-size: 1.1em;
   padding: 12px 16px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   display: flex;
   align-items: center;
 }
@@ -442,7 +442,7 @@ export default {
   }
 
   &.cold {
-    background: rgba(0, 0, 0, 0.05);
+    background: rgba(var(--v-theme-on-surface), 0.05);
   }
 }
 

@@ -152,7 +152,7 @@ export default {
   font-family: "Comfortaa", sans-serif;
   font-size: 1.1em;
   padding: 12px 16px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 
 .events-list {
@@ -161,7 +161,7 @@ export default {
 }
 
 .event-item {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.05);
 
   &:last-child {
     border-bottom: none;
@@ -169,7 +169,7 @@ export default {
 }
 
 .event-avatar {
-  border: 2px solid rgba(0, 0, 0, 0.1);
+  border: 2px solid rgba(var(--v-theme-on-surface), 0.1);
 
   img {
     width: 100%;

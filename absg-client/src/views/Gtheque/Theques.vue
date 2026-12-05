@@ -113,7 +113,7 @@
       width="600px"
     >
       <v-card>
-        <v-card-title class="bg-grey-lighten-4 py-4 title">
+        <v-card-title class="bg-surface-variant py-4 title">
           Ajouter une nouvelle série à votre collection
         </v-card-title>
         <v-container
@@ -345,7 +345,7 @@ export default {
   display: inline-block;
   width: 100px;
   height: 150px;
-  border: 1px solid #000;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.3);
   background-size: cover;
   cursor: pointer;
 }

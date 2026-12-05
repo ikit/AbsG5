@@ -1,0 +1,155 @@
+// ============================================================================
+// Charte « gala AGPA » : styles globaux (importés une seule fois dans main.js)
+// ============================================================================
+@use 'gala' as *;
+
+:root {
+  --gala-gold: #{$gala-gold};
+  --gala-gold-light: #{$gala-gold-light};
+  --gala-gold-deep: #{$gala-gold-deep};
+  --gala-gold-darker: #{$gala-gold-darker};
+  --gala-ivory: #{$gala-ivory};
+  --gala-silver: #{$gala-silver};
+  --gala-silver-2: #{$gala-silver-2};
+  --gala-muted: #{$gala-muted};
+  --gala-ok: #{$gala-ok};
+  --gala-warn: #{$gala-warn};
+  --gala-ko: #{$gala-ko};
+  --gala-border: #{$gala-border};
+  --gala-border-soft: #{$gala-border-soft};
+  --gala-field-bg: #{$gala-field-bg};
+  --gala-appbar-bg: #{$gala-appbar-bg};
+  --gala-font-script: #{$gala-font-script};
+  --gala-font-serif: #{$gala-font-serif};
+  --gala-font-sans: #{$gala-font-sans};
+  @each $id, $color in $gala-cat-colors {
+    --gala-cat-#{$id}: #{$color};
+  }
+  // Hauteur de la barre du haut (utilisée par les éléments collants)
+  --gala-appbar-h: 56px;
+  // Hauteur de la barre d'onglets AGPA (0 sur téléphone : elle est masquée)
+  --gala-tabs-h: 0px;
+}
+
+@include gala-desktop {
+  :root {
+    --gala-appbar-h: 72px;
+    --gala-tabs-h: 48px;
+  }
+}
+
+// --- Page ------------------------------------------------------------------
+body {
+  font-family: $gala-font-sans;
+  font-variant-numeric: lining-nums;
+  color: $gala-ivory;
+  background: #1f2024;
+}
+
+.v-application {
+  background: $gala-page-halo, $gala-page-bg !important;
+  background-attachment: fixed !important;
+  color: $gala-ivory;
+  // Filet de sécurité : jamais de défilement horizontal (clip ne casse pas sticky)
+  overflow-x: clip;
+}
+
+// --- Typographie utilitaire --------------------------------------------------
+.gala-smallcaps {
+  @include gala-smallcaps(14px, .24em);
+  color: $gala-gold;
+}
+
+.gala-script {
+  font-family: $gala-font-script;
+  font-variant-numeric: lining-nums;
+}
+
+.gala-serif {
+  font-family: $gala-font-serif;
+  font-variant-numeric: lining-nums;
+}
+
+.gala-gold-text {
+  @include gala-gold-text;
+}
+
+.gala-muted { color: $gala-muted; }
+
+@each $id, $color in $gala-cat-colors {
+  .gala-cat-#{$id} { color: $color; }
+}
+
+// --- Cartes ----------------------------------------------------------------
+.gala-card {
+  @include gala-card;
+}
+
+.v-card.v-card--variant-elevated {
+  @include gala-card;
+}
+
+// --- Boutons ---------------------------------------------------------------
+.v-btn.gala-btn {
+  @include gala-btn-primary;
+  height: 44px;
+  padding: 0 26px;
+  &.v-btn--disabled {
+    opacity: .45;
+  }
+  .v-btn__overlay { background: #fff; }
+}
+
+.v-btn.gala-btn--secondary {
+  @include gala-btn-secondary;
+  height: 44px;
+  padding: 0 22px;
+  &:hover { color: $gala-gold-light; border-color: $gala-border-strong; }
+}
+
+.gala-icon-btn {
+  @include gala-icon-btn(40px);
+  &.v-btn { box-shadow: none; }
+}
+
+// --- Champs ----------------------------------------------------------------
+.v-field.v-field--variant-outlined,
+.v-field.v-field--variant-filled,
+.v-field.v-field--variant-solo {
+  background: $gala-field-bg;
+  color: $gala-ivory;
+}
+
+.v-field.v-field--variant-outlined .v-field__outline {
+  color: $gala-field-border;
+  --v-field-border-opacity: 1;
+}
+
+.v-field.v-field--focused .v-field__outline {
+  color: $gala-gold;
+}
+
+// --- Dialogues -------------------------------------------------------------
+.v-overlay.v-dialog > .v-overlay__scrim {
+  background: rgba(0, 0, 0, .72);
+  opacity: 1;
+}
+
+.v-overlay.v-dialog.gala-dialog-blur > .v-overlay__scrim {
+  backdrop-filter: blur(3px);
+}
+
+// --- Menus / listes --------------------------------------------------------
+.v-menu > .v-overlay__content > .v-list,
+.v-menu > .v-overlay__content > .v-card {
+  background: #18191c;
+  border: 1px solid $gala-border-soft;
+  color: $gala-ivory;
+}
+
+// --- Tooltips --------------------------------------------------------------
+.v-tooltip > .v-overlay__content {
+  background: #0f0f11;
+  color: $gala-ivory;
+  border: 1px solid $gala-border-soft;
+}

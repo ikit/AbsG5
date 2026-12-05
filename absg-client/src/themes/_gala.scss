@@ -1,0 +1,195 @@
+// ============================================================================
+// Charte « gala AGPA » : tokens et mixins
+// À utiliser dans les composants via : @use '@/themes/gala' as *;
+// Ce fichier ne produit aucun CSS (uniquement variables et mixins).
+// ============================================================================
+
+// --- Fonds -----------------------------------------------------------------
+$gala-appbar-bg: #0a0a0b;
+$gala-drawer-bg: #0f0f11;
+$gala-page-bg: linear-gradient(180deg, #2c2d32 0%, #242529 40%, #1f2024 100%);
+$gala-page-halo: radial-gradient(ellipse 70% 420px at 50% -80px, rgba(226, 192, 107, .20), transparent 70%);
+$gala-card-bg: linear-gradient(165deg, #3a3c42 0%, #2f3136 45%, #292b30 100%);
+$gala-tabs-bg: linear-gradient(180deg, #2a2b30, #222327);
+$gala-field-bg: #1d1e22;
+$gala-field-border: rgba(226, 192, 107, .35);
+
+// --- Or --------------------------------------------------------------------
+$gala-gold: #e2c06b;
+$gala-gold-light: #f6dc8e;
+$gala-gold-deep: #d4a73c;
+$gala-gold-darker: #a67c1f;
+$gala-gold-text-gradient: linear-gradient(180deg, #fbe9b0 0%, #e2c06b 45%, #a67c1f 100%);
+$gala-gold-btn-gradient: linear-gradient(180deg, #f6dc8e, #d4a73c);
+$gala-gold-line: linear-gradient(90deg, transparent, #e2c06b, transparent);
+$gala-btn-text: #1a1408;
+
+// --- Textes ----------------------------------------------------------------
+$gala-ivory: #f4ecd8;
+$gala-silver: #c9ccd2;
+$gala-silver-2: #b9bcc2;
+$gala-muted: #9fa3aa;
+
+// --- États -----------------------------------------------------------------
+$gala-ok: #7fc97a;
+$gala-warn: #f0a64a;
+$gala-ko: #ff8a8d;
+
+// --- Bordures / ombres -----------------------------------------------------
+$gala-border: rgba(226, 192, 107, .45);
+$gala-border-soft: rgba(226, 192, 107, .35);
+$gala-border-strong: rgba(226, 192, 107, .55);
+$gala-radius: 6px;
+$gala-card-shadow:
+  inset 0 1px 0 rgba(255, 255, 255, .09),
+  inset 0 -1px 0 rgba(0, 0, 0, .25),
+  0 14px 32px rgba(0, 0, 0, .35),
+  0 0 10px 0 rgba(226, 192, 107, .34);
+$gala-card-shadow-hover:
+  inset 0 1px 0 rgba(255, 255, 255, .09),
+  inset 0 -1px 0 rgba(0, 0, 0, .25),
+  0 14px 32px rgba(0, 0, 0, .35),
+  0 0 12px 1px rgba(226, 192, 107, .52);
+$gala-appbar-shadow: 0 2px 4px rgba(0, 0, 0, .28), 0 6px 14px rgba(0, 0, 0, .22);
+
+// --- Polices ---------------------------------------------------------------
+$gala-font-script: 'Tangerine', cursive;
+$gala-font-serif: 'Cormorant Garamond', Georgia, serif;
+$gala-font-sans: 'Roboto', sans-serif;
+
+// --- Catégories AGPA -------------------------------------------------------
+$gala-cat-colors: (
+  1: #F99,
+  2: #F3DA80,
+  3: #69C841,
+  4: #FFA263,
+  5: #7BB9FF,
+  6: #E292FF,
+  7: #77E0CC,
+  8: #CED99A,
+);
+
+// --- Points de rupture -----------------------------------------------------
+$gala-bp-desktop: 960px;
+
+@mixin gala-mobile {
+  @media (max-width: #{$gala-bp-desktop - 0.02px}) { @content; }
+}
+
+@mixin gala-desktop {
+  @media (min-width: $gala-bp-desktop) { @content; }
+}
+
+// ============================================================================
+// Mixins
+// ============================================================================
+
+@mixin gala-card($hover: true) {
+  background: $gala-card-bg;
+  border: 1px solid $gala-border;
+  border-radius: $gala-radius;
+  box-shadow: $gala-card-shadow;
+  color: $gala-ivory;
+  transition: box-shadow .2s ease;
+  @if $hover {
+    &:hover { box-shadow: $gala-card-shadow-hover; }
+  }
+}
+
+@mixin gala-smallcaps($size: 14px, $spacing: .24em) {
+  font-family: $gala-font-serif;
+  font-weight: 500;
+  font-size: $size;
+  letter-spacing: $spacing;
+  text-transform: uppercase;
+  font-variant-numeric: lining-nums;
+}
+
+@mixin gala-gold-text {
+  background: $gala-gold-text-gradient;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+@mixin gala-btn-primary {
+  border-radius: 999px;
+  background: $gala-gold-btn-gradient;
+  color: $gala-btn-text;
+  border: none;
+  font-family: $gala-font-serif;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .18em;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35), 0 0 10px rgba(226, 192, 107, .3);
+}
+
+@mixin gala-btn-secondary {
+  border-radius: 999px;
+  background: transparent;
+  color: $gala-silver;
+  border: 1px solid rgba(226, 192, 107, .45);
+  font-family: $gala-font-serif;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .18em;
+}
+
+@mixin gala-icon-btn($size: 40px) {
+  width: $size;
+  height: $size;
+  min-width: $size;
+  border-radius: 50%;
+  border: 1px solid $gala-border;
+  background: rgba(0, 0, 0, .15);
+  color: $gala-gold;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: box-shadow .2s ease, background .2s ease, transform .2s ease;
+  &:hover {
+    background: rgba(226, 192, 107, .12);
+    box-shadow: 0 0 10px rgba(226, 192, 107, .4);
+  }
+}
+
+// Filet doré + petit losange sous un élément actif (barre du haut, onglets)
+@mixin gala-active-underline($bottom: 0) {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    bottom: $bottom;
+    height: 1px;
+    background: $gala-gold-line;
+  }
+  &::before {
+    content: '\25C6';
+    position: absolute;
+    left: 50%;
+    bottom: $bottom;
+    transform: translate(-50%, 50%);
+    font-size: 8px;
+    line-height: 1;
+    color: $gala-gold;
+    letter-spacing: 0;
+    text-shadow: 0 0 6px rgba(226, 192, 107, .6);
+  }
+}
+
+// Double filet intérieur (pseudo-élément à $inset du bord)
+@mixin gala-double-frame($inset: 6px, $alpha: .35) {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: $inset;
+    border: 1px solid rgba(226, 192, 107, $alpha);
+    border-radius: max($gala-radius - 2px, 0px);
+    pointer-events: none;
+  }
+}

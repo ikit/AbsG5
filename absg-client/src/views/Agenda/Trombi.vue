@@ -855,17 +855,22 @@ export default {
           title: null,
           subtitle: null,
           chart: {
-              type: 'bar'
+              type: 'bar',
+              backgroundColor: 'transparent'
           },
           xAxis: {
-              categories: ['Gueudelot', 'Guibert', 'Guyomard', 'Autres']
+              categories: ['Gueudelot', 'Guibert', 'Guyomard', 'Autres'],
+              labels: { style: { color: 'var(--gala-silver)' } }
           },
           yAxis: {
               min: 0,
-              title: null
+              title: null,
+              gridLineColor: 'rgba(255, 255, 255, 0.08)',
+              labels: { style: { color: 'var(--gala-muted)' } }
           },
           legend: {
-              reversed: true
+              reversed: true,
+              itemStyle: { color: 'var(--gala-ivory)' }
           },
           plotOptions: {
               series: {
