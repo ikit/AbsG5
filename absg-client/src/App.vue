@@ -1,127 +1,177 @@
 <template>
   <v-app id="mainContent">
+    <!-- Tiroir de navigation (téléphone) -->
     <v-navigation-drawer
-      v-if="user && user.id > 0 && !$vuetify.display.lgAndUp"
+      v-if="isLogged && !isDesktop"
       v-model="drawerOpen"
-      app
       temporary
-      class="h-100"
+      :width="260"
+      class="gala-drawer"
     >
-      <v-list
-        nav
-        density="compact"
+      <div class="gala-drawer__brand">
+        <img
+          src="/img/zaffa/ceremonie.png"
+          alt=""
+          class="gala-drawer__zaffa"
+        >
+        <span class="gala-logo gala-logo--small">Absolument <span class="gala-logo__g">G</span></span>
+      </div>
+      <nav
+        class="gala-drawer__nav"
         data-cy="menuDrawer"
       >
-        <v-list-item
-          to="/"
-          style="margin-top: 60px"
-          prepend-icon="fas fa-home"
+        <template
+          v-for="item in navItems"
+          :key="item.id"
         >
-          <v-list-item-title>
-            Accueil
-          </v-list-item-title>
-        </v-list-item>
-        <template v-for="item in menuItems">
-          <v-list-item
-            v-if="item.url && checkUserRolesMatch(item)"
-            :key="item.id"
-            link
-            :to="{ path: item.url }"
-            :prepend-icon="item.icon"
-          >
-            <v-list-item-title>
-              {{ item.name }}
-            </v-list-item-title>
-          </v-list-item>
+          <div class="gala-drawer__row">
+            <router-link
+              :to="item.url"
+              class="gala-drawer__item"
+              :class="{ 'is-active': isActive(item) }"
+              @click="drawerOpen = false"
+            >
+              <v-icon size="18">
+                {{ item.icon }}
+              </v-icon>
+              <span>{{ item.label }}</span>
+            </router-link>
+            <button
+              v-if="item.id === 'agpa'"
+              type="button"
+              class="gala-drawer__toggle"
+              :aria-expanded="agpaOpen ? 'true' : 'false'"
+              aria-label="Afficher les onglets AGPA"
+              @click="agpaOpen = !agpaOpen"
+            >
+              <v-icon size="14">
+                {{ agpaOpen ? 'fas fa-chevron-up' : 'fas fa-chevron-down' }}
+              </v-icon>
+            </button>
+          </div>
+          <v-expand-transition v-if="item.id === 'agpa'">
+            <div
+              v-show="agpaOpen"
+              class="gala-drawer__sub"
+            >
+              <router-link
+                v-for="tab in agpaTabs"
+                :key="tab.id"
+                :to="tab.url"
+                class="gala-drawer__subitem"
+                :class="{ 'is-active': isActive(tab) }"
+                @click="drawerOpen = false"
+              >
+                <v-icon size="14">
+                  {{ tab.icon }}
+                </v-icon>
+                <span>{{ tab.label }}</span>
+              </router-link>
+            </div>
+          </v-expand-transition>
         </template>
-      </v-list>
+      </nav>
     </v-navigation-drawer>
 
+    <!-- Barre du haut -->
     <v-app-bar
-      v-if="user && user.id > 0"
-      app
-      fixed
-      color="primary"
-      :style="{ zIndex: 2000 }"
+      v-if="isLogged"
+      flat
+      :height="isDesktop ? 72 : 56"
+      class="gala-appbar"
+      :class="{ 'gala-appbar--mobile': !isDesktop }"
     >
-      <v-app-bar-nav-icon
-        v-if="!$vuetify.display.lgAndUp"
+      <button
+        v-if="!isDesktop"
+        type="button"
+        class="gala-icon-btn gala-appbar__burger"
+        aria-label="Ouvrir le menu"
         data-cy="menuButton"
         @click.stop="drawerOpen = !drawerOpen"
-      />
+      >
+        <v-icon size="18">
+          fas fa-bars
+        </v-icon>
+      </button>
 
-      <v-toolbar-title
-        v-if="$vuetify.display.lgAndUp"
+      <router-link
+        v-if="isDesktop"
+        to="/"
+        class="gala-appbar__brand"
         data-cy="title"
       >
-        <router-link
-          id="title"
-          to="/"
+        <img
+          src="/img/zaffa/ceremonie.png"
+          alt=""
+          class="gala-appbar__zaffa"
         >
-          Absolument <span>G</span>
-        </router-link>
-      </v-toolbar-title>
+        <span class="gala-logo">Absolument <span class="gala-logo__g">G</span></span>
+      </router-link>
+
       <v-spacer />
 
-      <div
-        v-if="usersOnline.length > 0"
-        id="online"
-        data-cy="online"
+      <nav
+        v-if="isDesktop"
+        class="gala-appbar__nav"
+        data-cy="menu"
       >
-        <v-tooltip
-          v-for="u of usersOnline"
-          :key="u.id"
-          bottom
+        <router-link
+          v-for="item in navItems"
+          :key="item.id"
+          :to="item.url"
+          class="gala-appbar__link"
+          :class="{ 'is-active': isActive(item) }"
         >
-          <template #activator="{ props }">
-            <img
-              :src="u.avatarUrl"
-              :style="{ opacity: u.opacity }"
-              v-bind="props"
-              @error="(e) => e.target.style.display = 'none'"
-            >
-          </template>
-          <span>{{ u.username }} - {{ u.activity }}</span>
-        </v-tooltip>
-        <span>en ligne</span>
-      </div>
-      <!-- <div
-        v-else
-        id="online"
-        data-cy="online"
-      >
-        <span style="bottom: -15px">personne en ligne</span>
-      </div> -->
+          {{ item.label }}
+        </router-link>
+      </nav>
 
-      <v-menu
-        bottom
-        left
-      >
+      <v-spacer />
+
+      <v-menu location="bottom end">
         <template #activator="{ props }">
-          <v-btn
-            icon
-            color="primary"
+          <button
+            type="button"
+            class="gala-appbar__user"
             v-bind="props"
             data-cy="user"
-            class="mr-3"
           >
-            <img
-              :src="user.avatarUrl"
-              class="app-avatar"
-              @error="(e) => e.target.style.display = 'none'"
-            >
-          </v-btn>
+            <span class="gala-appbar__avatar">
+              <img
+                :src="user.avatarUrl"
+                alt=""
+                @error="(e) => e.target.style.visibility = 'hidden'"
+              >
+            </span>
+            <span
+              v-if="isDesktop"
+              class="gala-appbar__username"
+            >{{ user.username }}</span>
+          </button>
         </template>
-        <v-list nav>
-          <v-list-item :to="{ path: '/profile'}">
-            <v-list-item-title :key="1">
+        <v-list
+          nav
+          class="gala-user-menu"
+        >
+          <v-list-item :to="{ path: '/profile' }">
+            <v-list-item-title>
               <v-icon class="app-menu-icon">
                 fas fa-user
               </v-icon>Mon profil
             </v-list-item-title>
           </v-list-item>
+          <v-list-item
+            v-if="isAdmin"
+            :to="{ path: adminLink.url }"
+          >
+            <v-list-item-title>
+              <v-icon class="app-menu-icon">
+                {{ adminLink.icon }}
+              </v-icon>{{ adminLink.label }}
+            </v-list-item-title>
+          </v-list-item>
           <v-list-item @click="logout()">
-            <v-list-item-title :key="4">
+            <v-list-item-title>
               <v-icon class="app-menu-icon">
                 fas fa-power-off
               </v-icon>Se déconnecter
@@ -132,42 +182,9 @@
     </v-app-bar>
 
     <v-main>
-      <div
-        v-if="user && user.id > 0 && $vuetify.display.lgAndUp"
-        id="menu"
-        data-cy="menu"
-      >
-        <v-list class="app-sidebar-list">
-          <template v-for="item in menuItems">
-            <div
-              v-if="item.url && checkUserRolesMatch(item)"
-              :key="item.id"
-              class="menuItem"
-            >
-              <router-link :to="{ path: item.url }">
-                <v-icon color="inherit">
-                  {{ item.icon }}
-                </v-icon><br>
-                <span class="app-menu-label">{{ item.name }}</span>
-              </router-link>
-            </div>
-          </template>
-        </v-list>
-
-        <div
-          class="menuItem app-version-item"
-        >
-          <router-link>
-            <v-icon color="inherit">
-              far fa-question-circle
-            </v-icon><br>
-            <span class="app-menu-label">{{ version ? `v${version}` : "v5 - beta" }}</span>
-          </router-link>
-        </div>
-      </div>
       <router-view
         :socket="ws"
-        :class="['app-content', { 'app-content--with-sidebar': $vuetify.display.lgAndUp }]"
+        class="app-content"
       />
       <div
         v-if="user && user.id > 0 && photosGalleryDisplayed"
@@ -390,7 +407,7 @@
 import store from "./store";
 import { mapState } from "./stores/helpers";
 import { useUserStore } from "./stores/user";
-import { MODULES } from "./middleware/CommonHelper";
+import { MAIN_NAV, AGPA_TABS, ADMIN_LINK, isNavActive, userHasRole } from "./middleware/navigation";
 import { logoutUser } from "./middleware/AuthHelper";
 import PhotoMetadataEditor from "./components/PhotoMetadataEditor.vue";
 
@@ -402,11 +419,9 @@ export default {
         PhotoMetadataEditor
     },
     data: () => ({
-        drawerOpen: false, // flag pour savoir si le menu-tiroir (écran mobile)
-        drawer: null,
-        usersOnline: [],
-        menuItems: MODULES,
-        version: "",
+        drawerOpen: false, // flag pour savoir si le menu-tiroir (écran mobile) est ouvert
+        agpaOpen: false, // sous-onglets AGPA dépliés dans le tiroir
+        adminLink: ADMIN_LINK,
 
         // Galerie photo editor
         photoDisplayedDateMenu: false,
@@ -414,8 +429,7 @@ export default {
     }),
     computed: {
         ...mapState([
-            "wsOnline",
-            "wsMessage",
+            "agpaMeta",
             "error",
             "warning",
             "notif",
@@ -425,6 +439,26 @@ export default {
         user() {
             const userStore = useUserStore();
             return userStore.currentUser;
+        },
+        isLogged() {
+            return !!(this.user && this.user.id > 0);
+        },
+        isDesktop() {
+            return this.$vuetify.display.mdAndUp;
+        },
+        isAdmin() {
+            return userHasRole({ roles: ["admin"] }, this.user);
+        },
+        navItems() {
+            return MAIN_NAV.filter(item => userHasRole(item, this.user));
+        },
+        agpaTabs() {
+            return AGPA_TABS
+                .filter(tab => !tab.adminOnly || this.isAdmin)
+                .map(tab => ({
+                    ...tab,
+                    label: tab.withYear && this.agpaMeta && this.agpaMeta.year ? `${tab.label} ${this.agpaMeta.year}` : tab.label
+                }));
         },
         // WebSocket
         ws() {
@@ -461,23 +495,15 @@ export default {
                 this.init();
             }
         },
-        wsMessage(newValue) {
-            if (newValue.message === "onlineUsers") {
-                // on met à jours la liste des utilisateurs en ligne
-                const now = new Date().getTime();
-                this.usersOnline = newValue.payload.filter(e => e && e.id && e.id > 0 && this.user && e.id != this.user.id).map(e => ({
-                    ...e,
-                    avatarUrl: `/files/avatars/${e.id.toString().padStart(3, '0')}.png`,
-                    opacity: now - new Date(e.lastTime).getTime() <= 300000 ? 0.9 : 0.5 // 300000 = 5 minutes
-                })).sort((a,b) => new Date(a.lastTime).getTime() < new Date(b.lastTime).getTime());
+        "$route.path": {
+            immediate: true,
+            handler(path) {
+                // Les sous-onglets AGPA sont dépliés quand on est dans la rubrique
+                this.agpaOpen = !!path && path.startsWith("/agpa");
             }
         }
     },
     mounted() {
-        // On récupère le numéro de version depuis import.meta.env ou package.json
-        // Note: En Vite, on ne peut pas utiliser require()
-        this.version = import.meta.env.VITE_APP_VERSION || "5.2.0";
-
         // Initialiser le store (citations, settings) même si l'utilisateur n'est pas connecté
         this.init();
     },
@@ -497,16 +523,8 @@ export default {
             navigator.clipboard.writeText(`Erreur Absolument G\nDate: ${this.error.log}\nRequête: ${this.error.query}\nStatus: ${this.error.htmlError}\nError: ${this.error.msg}`);;
         },
 
-        checkUserRolesMatch(item) {
-            let result = false;
-            if (item && Array.isArray(item.roles) && this.user && Array.isArray(this.user.roles)) {
-                for (const r of this.user.roles) {
-                    if (item.roles.find(e => e === r)) {
-                        result = true;
-                    }
-                }
-            };
-            return result;
+        isActive(item) {
+            return isNavActive(item, this.$route.path);
         },
         photosGalleryHide() {
             store.commit("photosGalleryHide");
@@ -530,43 +548,7 @@ export default {
 
 
 <style lang="scss" scoped>
-#title {
-    font-size: 1.5em;
-    line-height: 1.5em;
-    font-family: "Comfortaa", sans-serif;
-    color: white;
-    text-decoration: none;
-    span {
-        color: rgb(var(--v-theme-accent));
-    }
-}
-
-#online {
-    margin: 0 20px;
-    min-width: 100px;
-    text-align: center;
-    position: relative;
-    padding-left: 15px;
-    border-bottom: 1px solid rgba(var(--v-theme-on-primary), 0.2);
-    img {
-        height: 35px;
-        margin-left: -15px;
-    }
-    span {
-        position: absolute;
-        display: block;
-        width: 50px;
-        left: 50%;
-        margin-left: -25px;
-
-        text-align: center;
-        bottom: -7px;
-        color: rgba(var(--v-theme-on-primary), 0.2);
-        background: rgb(var(--v-theme-primary));
-        font-variant: all-small-caps;
-        font-size: 11px;
-    }
-}
+@use '@/themes/gala' as *;
 
 #mainContent {
     position: relative;
@@ -574,48 +556,258 @@ export default {
     height: 100%;
 }
 
-#menu {
-    position: fixed;
-    font-family: "Comfortaa", sans-serif;
-    top: 48px;
-    bottom: 0;
-    left: 0;
-    width: 85px;
-    background: rgb(var(--v-theme-primary));
-    padding-top: 8px;
+// ---------------------------------------------------------------------------
+// Logo « Absolument G »
+// ---------------------------------------------------------------------------
+.gala-logo {
+    font-family: $gala-font-script;
+    font-size: 46px;
+    line-height: 1;
+    color: $gala-ivory;
+    white-space: nowrap;
 
-    a {
-        display: table-cell;
-        text-align: center;
-        vertical-align: middle;
-        width: 85px;
-        height: 75px;
-        color: rgba(var(--v-theme-on-primary), 0.9);
-        text-decoration: none;
-        cursor: pointer;
-        border-right: 1px solid rgba(var(--v-theme-on-primary), 0.1);
+    &--small {
+        font-size: 36px;
+    }
+}
 
-        span {
-            font-size: 0.8em
-        }
+.gala-logo__g {
+    @include gala-gold-text;
+    font-weight: 700;
+    // Marge intérieure pour que background-clip ne coupe pas les boucles du G
+    display: inline-block;
+    padding: .08em .18em .14em .06em;
+    margin: -.08em -.18em -.14em -.06em;
+}
+
+// ---------------------------------------------------------------------------
+// Barre du haut
+// ---------------------------------------------------------------------------
+.gala-appbar {
+    background: $gala-appbar-bg !important;
+    border-bottom: 1px solid $gala-border-soft !important;
+    box-shadow: $gala-appbar-shadow !important;
+    color: $gala-ivory !important;
+
+    :deep(.v-toolbar__content) {
+        padding: 0 48px 0 25px;
+        gap: 12px;
     }
 
-    .router-link-active {
-        background: rgb(var(--v-theme-accent));
-        color: white !important;
+    &--mobile :deep(.v-toolbar__content) {
+        padding: 0 12px;
+    }
+}
+
+.gala-appbar__brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+    min-width: 0;
+}
+
+.gala-appbar__zaffa {
+    height: 58px;
+    width: auto;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6));
+}
+
+.gala-appbar__nav {
+    display: flex;
+    align-items: stretch;
+    height: 100%;
+    gap: 4px;
+}
+
+.gala-appbar__link {
+    @include gala-smallcaps(15px, .24em);
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    color: $gala-silver;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color .2s ease;
+
+    &:hover {
+        color: $gala-gold-light;
+    }
+
+    &.is-active {
+        color: $gala-gold;
+        @include gala-active-underline(14px);
+    }
+}
+
+// Sous 1200 px, la barre se resserre pour que les 5 rubriques tiennent
+@media (max-width: 1199.98px) {
+    .gala-appbar__link {
+        font-size: 13px;
+        letter-spacing: .16em;
+        padding: 0 9px;
+    }
+    .gala-logo:not(.gala-logo--small) {
+        font-size: 40px;
+    }
+    .gala-appbar__username {
+        display: none;
+    }
+}
+
+.gala-appbar__user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: none;
+    border: none;
+    color: $gala-ivory;
+    cursor: pointer;
+    padding: 0;
+}
+
+.gala-appbar__avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid $gala-gold;
+    box-shadow: 0 0 8px rgba(226, 192, 107, .35);
+    overflow: hidden;
+    flex: 0 0 auto;
+    background: $gala-field-bg;
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+.gala-appbar__username {
+    font-family: $gala-font-serif;
+    font-style: italic;
+    font-weight: 500;
+    font-size: 21px;
+    color: $gala-ivory;
+    text-transform: capitalize;
+}
+
+.gala-appbar__burger {
+    flex: 0 0 auto;
+}
+
+// ---------------------------------------------------------------------------
+// Tiroir (téléphone)
+// ---------------------------------------------------------------------------
+.gala-drawer {
+    background: $gala-drawer-bg !important;
+    border-right: 1px solid $gala-border !important;
+    color: $gala-ivory !important;
+}
+
+.gala-drawer__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 16px 14px;
+    border-bottom: 1px solid $gala-border-soft;
+}
+
+.gala-drawer__zaffa {
+    height: 52px;
+    width: auto;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6));
+}
+
+.gala-drawer__nav {
+    padding: 10px 0;
+}
+
+.gala-drawer__row {
+    display: flex;
+    align-items: stretch;
+}
+
+.gala-drawer__item {
+    @include gala-smallcaps(14px, .2em);
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 18px;
+    color: $gala-silver;
+    text-decoration: none;
+    border-left: 2px solid transparent;
+
+    .v-icon {
+        width: 20px;
+        color: $gala-muted;
+    }
+
+    &.is-active {
+        color: $gala-gold;
+        border-left-color: $gala-gold;
+        background: linear-gradient(90deg, rgba(226, 192, 107, .16), transparent 85%);
 
         .v-icon {
-            color: white;
+            color: $gala-gold;
         }
     }
 }
 
-.menuItem {
-    border-bottom: 1px solid rgba(var(--v-theme-on-primary), 0.1);
+.gala-drawer__toggle {
+    width: 48px;
+    background: none;
+    border: none;
+    color: $gala-gold;
+    cursor: pointer;
 }
 
-.menuItem:hover {
-    background: rgba(var(--v-theme-on-primary), 0.15);
+.gala-drawer__sub {
+    padding: 2px 0 8px;
+}
+
+.gala-drawer__subitem {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 18px 9px 52px;
+    font-family: $gala-font-serif;
+    font-size: 16px;
+    font-weight: 500;
+    font-variant-numeric: lining-nums;
+    color: $gala-silver-2;
+    text-decoration: none;
+
+    .v-icon {
+        width: 16px;
+        color: $gala-muted;
+    }
+
+    &.is-active {
+        color: $gala-gold;
+
+        .v-icon {
+            color: $gala-gold;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Menu utilisateur
+// ---------------------------------------------------------------------------
+.gala-user-menu {
+    min-width: 220px;
+
+    :deep(.v-list-item-title) {
+        font-family: $gala-font-serif;
+        font-size: 17px;
+        font-weight: 500;
+    }
+
+    :deep(.v-icon) {
+        color: $gala-gold;
+    }
 }
 
 .unreadNotification {
@@ -623,11 +815,6 @@ export default {
     color: rgb(var(--v-theme-accent));
     cursor: pointer;
 }
-
-.theme--light.v-icon {
-    color: rgba(var(--v-theme-on-surface), 0.54);
-}
-
 
 .gallery {
     position: fixed;
@@ -738,9 +925,6 @@ export default {
     color: #fff;
 }
 
-.app-avatar {
-    height: 40px;
-}
 
 .app-menu-icon {
     width: 38px;
@@ -748,27 +932,10 @@ export default {
     text-align: center;
 }
 
-.app-menu-label {
-    display: inline-block;
-    line-height: 1.1em;
-}
 
-.app-sidebar-list {
-    background: none;
-}
-
-.app-version-item {
-    position: absolute;
-    bottom: 0;
-    border-top: 1px solid rgba(var(--v-theme-on-primary), 0.1);
-}
 
 .app-content {
     min-height: 100%;
-
-    &--with-sidebar {
-        margin-left: 85px;
-    }
 }
 
 .app-error-detail {
