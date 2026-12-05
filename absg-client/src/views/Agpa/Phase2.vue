@@ -1,144 +1,90 @@
 <template>
-  <section id="content">
+  <section class="phase2">
     <PhaseHeader
       :phase="2"
       with-help
       @help="help.displayed = true; help.page = 3"
     />
-    <div :class="{ stickyHeader: $vuetify.display.lgAndUp, stickyHeaderSmall: !$vuetify.display.lgAndUp }">
-      <v-row class="phase2-header__row">
-        <v-spacer />
+    <CategoryBar
+      :items="catItems"
+      :model-value="category ? category.categoryId : null"
+      :subtitle="catSubtitle"
+      :disabled="isLoading"
+      :loading="isLoading"
+      @prev="gotoNextCat(-1)"
+      @next="gotoNextCat(1)"
+      @select="gotoCat"
+    />
 
-        <v-tooltip bottom>
-          <template #activator="{ props }">
-            <v-btn
-              icon
-              size="small"
-              :disabled="isLoading"
-              class="phase2-header__nav-btn"
-              v-bind="props"
-              @click="gotoNextCat(-1)"
-            >
-              <v-icon>fas fa-chevron-left</v-icon>
-            </v-btn>
-          </template>
-          <span>Catégorie précédente</span>
-        </v-tooltip>
+    <div class="p2">
+      <!-- Légende et résumé chiffré -->
+      <div class="p2__legend">
+        <span class="p2__legend-item p2__legend-item--ok">
+          <span class="p2__dot" />Conforme <b>{{ statusCounts.ok }}</b>
+        </span>
+        <span class="p2__legend-item p2__legend-item--warn">
+          <span class="p2__dot" />En discussion <b>{{ statusCounts.warn }}</b>
+        </span>
+        <span class="p2__legend-item p2__legend-item--ko">
+          <span class="p2__dot" />Refusée <b>{{ statusCounts.ko }}</b>
+        </span>
+      </div>
 
-        <v-menu
-          v-if="agpaMeta && category"
-        >
-          <template #activator="{ props }">
-            <v-btn
-              v-bind="props"
-              variant="text"
-              class="text-grey"
-            >
-              {{ agpaMeta.categories[category.categoryId].title }}
-            </v-btn>
-          </template>
-          <v-list>
-            <v-list-item
-              v-for="catIdx in agpaMeta.categoriesOrders"
-              :key="catIdx"
-              @click="gotoCat(agpaMeta.categories[catIdx].categoryId)"
-            >
-              <v-list-item-title>{{ agpaMeta.categories[catIdx].title }}</v-list-item-title>
-            </v-list-item>
-          </v-list>
-        </v-menu>
-
-        <v-tooltip bottom>
-          <template #activator="{ props }">
-            <v-btn
-              icon
-              size="small"
-              :disabled="isLoading"
-              class="phase2-header__nav-btn"
-              v-bind="props"
-              @click="gotoNextCat(1)"
-            >
-              <v-icon>fas fa-chevron-right</v-icon>
-            </v-btn>
-          </template>
-          <span>Catégorie suivante</span>
-        </v-tooltip>
-
-        <v-spacer />
-      </v-row>
-      <v-progress-linear
-        v-if="isLoading"
-        color="accent"
-        indeterminate
-        class="phase2-header__progress"
-      />
-    </div>
-
-    <v-container fluid>
-      <v-row
-        row
-        wrap
-      >
-        <v-col
+      <div class="p2__grid">
+        <article
           v-for="(photo, index) in photosGalery"
           :key="photo.id"
-          class="phase2-photo-col"
+          class="p2-photo"
+          :class="`p2-photo--${photoStatus(photo)}`"
         >
-          <div>
-            <div class="phase2-photo__container">
-              <div class="phase2-photo__cell">
-                <img
-                  class="thumb"
-                  :src="photo.thumb"
-                  @click="photosGalleryDisplay(index)"
-                >
-              </div>
-            </div>
-            <div />
-            <v-card
-              class="card phase2-photo__card"
+          <div class="p2-photo__frame">
+            <img
+              class="p2-photo__img"
+              :src="photo.thumb"
+              :alt="photo.title"
+              @click="photosGalleryDisplay(index)"
             >
-              <div class="thumb-title phase2-photo__title">
-                {{ photo.title }}
-              </div>
-              <div class="phase2-photo__action-wrap">
-                <v-tooltip bottom>
-                  <template #activator="{ props }">
-                    <v-btn
-                      icon
-                      size="small"
-                      :disabled="isLoading"
-                      class="phase2-photo__action-btn"
-                      v-bind="props"
-                      @click="displayPhotoDiscussion(photo)"
-                    >
-                      <v-icon
-                        v-if="photo.error && photo.error.status !== 'accepted'"
-                        :color="photo.error.status === 'refused' ? 'error' : 'warning'"
-                      >
-                        fas fa-exclamation-circle
-                      </v-icon>
-                      <v-icon v-else>
-                        fas fa-question-circle
-                      </v-icon>
-                    </v-btn>
-                  </template>
-                  <span>Discussion sur la photo</span>
-                </v-tooltip>
-              </div>
-            </v-card>
+            <span
+              v-if="photoStatus(photo) !== 'ok'"
+              class="p2-photo__badge"
+            >
+              <v-icon size="11">{{ photoStatus(photo) === 'ko' ? 'fas fa-ban' : 'fas fa-comment-dots' }}</v-icon>
+              {{ photoStatus(photo) === 'ko' ? 'Refusée' : 'En discussion' }}
+            </span>
           </div>
-        </v-col>
-      </v-row>
-    </v-container>
+          <div class="p2-photo__footer">
+            <div class="p2-photo__title">
+              {{ photo.title }}
+            </div>
+            <button
+              type="button"
+              class="gala-icon-btn p2-photo__talk"
+              :disabled="isLoading"
+              title="Discussion sur la photo"
+              aria-label="Discussion sur la photo"
+              @click="displayPhotoDiscussion(photo)"
+            >
+              <v-icon size="14">
+                far fa-comments
+              </v-icon>
+              <span
+                v-if="messageCount(photo) > 0"
+                class="p2-photo__count"
+              >{{ messageCount(photo) }}</span>
+            </button>
+          </div>
+        </article>
+      </div>
+    </div>
 
     <!-- Aide -->
     <v-dialog
       v-model="help.displayed"
       width="800px"
+      class="gala-dialog-blur"
     >
       <v-card>
-        <v-card-title class="bg-grey-lighten-4">
+        <v-card-title class="p2-dialog__title">
           <v-icon start>
             far fa-question-circle
           </v-icon>
@@ -162,9 +108,10 @@
     <v-dialog
       v-model="photoDiscussion.displayed"
       width="800px"
+      class="gala-dialog-blur"
     >
       <v-card v-if="photoDiscussion.photo">
-        <v-card-title class="bg-grey-lighten-4">
+        <v-card-title class="p2-dialog__title">
           Commentaires sur la photo
           <v-spacer />
           <template v-if="!isAdmin">
@@ -259,9 +206,10 @@
     <v-dialog
       v-model="photoDiscussion.deleteConfirmation"
       width="500px"
+      class="gala-dialog-blur"
     >
       <v-card v-if="photoDiscussion.photo">
-        <v-card-title class="bg-grey-lighten-4">
+        <v-card-title class="p2-dialog__title">
           Supprimer la photo ?
         </v-card-title>
         <p class="phase2-dialog__confirm-text">
@@ -299,9 +247,11 @@ import store from '../../stores/helpers';
 import Help from './components/Help.vue';
 
 import PhaseHeader from './components/PhaseHeader.vue';
+import CategoryBar from './components/CategoryBar.vue';
 export default {
     components: {
         PhaseHeader,
+        CategoryBar,
         Help
     },
     store,
@@ -331,10 +281,32 @@ export default {
             deleteConfirmation: false
         }
     }),
-    computed: { ...mapState([
-        'agpaMeta',
-        'user'
-    ])},
+    computed: {
+        ...mapState([
+            'agpaMeta',
+            'user'
+        ]),
+        catItems() {
+            if (!this.agpaMeta) {
+                return [];
+            }
+            return this.agpaMeta.categoriesOrders.map(id => ({ id, title: this.agpaMeta.categories[id].title }));
+        },
+        catSubtitle() {
+            if (!this.agpaMeta || !this.category) {
+                return "";
+            }
+            const n = this.agpaMeta.categoriesOrders.indexOf(this.category.categoryId) + 1;
+            return `Catégorie ${n} / ${this.agpaMeta.categoriesOrders.length} · ${this.photosGalery.length} photos`;
+        },
+        statusCounts() {
+            const counts = { ok: 0, warn: 0, ko: 0 };
+            for (const photo of this.photosGalery) {
+                counts[this.photoStatus(photo)] += 1;
+            }
+            return counts;
+        }
+    },
     watch: {
         $route() {
             this.initView();
@@ -352,6 +324,16 @@ export default {
         }
     },
     methods: {
+        // Statut d'affichage : conforme (ok), en discussion (warn), refusée (ko)
+        photoStatus(photo) {
+            if (!photo.error || photo.error.status === 'accepted') {
+                return 'ok';
+            }
+            return photo.error.status === 'refused' ? 'ko' : 'warn';
+        },
+        messageCount(photo) {
+            return photo.error && Array.isArray(photo.error.messages) ? photo.error.messages.length : 0;
+        },
         initView() {
             // Fin de la phase 2
             this.end = format(new Date(this.agpaMeta.boudaries[1].endDate), "dd MMM 'à' HH'h'mm", {locale: fr})
@@ -371,7 +353,7 @@ export default {
             axios.get(`/api/agpa/p2`).then(response => {
                 this.current = parseAxiosResponse(response);
                 if (this.current) {
-                    this.category = this.current.categories.find(c => c.categoryId === this.catId);
+                    this.category = this.current.categories.find(c => c && c.categoryId === this.catId);
                     for (let photo of this.category.photos) {
                         this.photosGalery.push(photo);
                     }
@@ -479,164 +461,257 @@ export default {
 
 
 <style lang="scss" scoped>
-@use '../../themes/global.scss' as *;
-@use '../../themes/agpa.scss' as *;
+@use '@/themes/gala' as *;
 
-#content {
-    text-align: center;
+.p2 {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 32px 48px;
 }
 
-.phase-left-header {
-    margin: -5px 0 -10px 0;
-    cursor: pointer;
+// --- Légende -----------------------------------------------------------------
+.p2__legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 26px;
+    margin-bottom: 20px;
+    font-size: 14px;
+    color: $gala-silver;
+    font-variant-numeric: lining-nums;
 
-    h2 {
-        font-size: 20px;
-        line-height: 20px;
-        text-align: left;
-    }
-    p {
-        text-align: left;
-        font-size: 15px;
-        line-height: 20px;
-        opacity: 0.5;
-        margin: 0;
-    }
-}
-.phase-right-header {
-    margin: -5px 0 -10px 0;
-    opacity: 0.5;
-    cursor: pointer;
-
-    h2 {
-        font-size: 20px;
-        line-height: 20px;
-        text-align: right;
-    }
-    p {
-        text-align: right;
-        font-size: 15px;
-        line-height: 20px;
-        margin: 0;
+    b {
+        margin-left: 4px;
+        color: $gala-ivory;
     }
 }
 
-.thumb {
-    background: rgb(var(--v-theme-surface));
-    padding: 1px;
-    box-shadow: 0px 2px 4px -1px rgba(0,0,0,0.2), 0px 4px 5px 0px rgba(0,0,0,0.14), 0px 1px 10px 0px rgba(0,0,0,0.12);
-    cursor: pointer;
+.p2__legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
 }
 
-// ============================================
-// Header bar
-// ============================================
-.phase2-header__row {
-    padding: 15px;
+.p2__dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+
+    .p2__legend-item--ok & { background: $gala-ok; }
+    .p2__legend-item--warn & { background: $gala-warn; }
+    .p2__legend-item--ko & { background: $gala-ko; }
 }
 
-.phase2-header__help-icon {
-    margin-top: -10px;
-    font-size: 30px;
+// --- Grille ------------------------------------------------------------------
+.p2__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 20px;
 }
 
-.phase2-header__nav-btn {
-    margin-top: 3px;
+.p2-photo {
+    @include gala-card;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
 }
 
-.phase2-header__progress {
+.p2-photo__frame {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 3px;
+    overflow: hidden;
+    background: $gala-photo-bg;
+}
+
+.p2-photo__img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    cursor: zoom-in;
+    transition: filter .2s ease;
+}
+
+.p2-photo__badge {
     position: absolute;
-    bottom: -5px;
-    left: 0;
-    right: 0;
-    height: 5px;
+    top: 8px;
+    left: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    @include gala-smallcaps(11px, .14em);
+    font-weight: 600;
+    color: $gala-btn-text;
 }
 
-// ============================================
-// Photo grid
-// ============================================
-.phase2-photo-col {
-    min-width: 250px;
-    width: 15%;
-    margin: 15px;
+.p2-photo__footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 4px 2px;
 }
 
-.phase2-photo__container {
-    width: 250px;
-    height: 250px;
-    margin: auto;
+.p2-photo__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: $gala-font-serif;
+    font-style: italic;
+    font-weight: 500;
+    font-size: 18px;
+    line-height: 1.2;
+    color: $gala-ivory;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.phase2-photo__cell {
-    width: 250px;
-    height: 250px;
-    display: table-cell;
-    text-align: center;
-    vertical-align: middle;
+.p2-photo__talk {
+    position: relative;
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
 }
 
-.phase2-photo__card {
-    margin-bottom: 50px;
-}
-
-.phase2-photo__title {
-    text-align: center;
-}
-
-.phase2-photo__action-wrap {
+.p2-photo__count {
     position: absolute;
-    bottom: -17px;
-    left: 0;
-    right: 0;
-    height: 30px;
+    top: -6px;
+    right: -6px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: $gala-gold-btn-gradient;
+    color: $gala-btn-text;
+    font-family: $gala-font-sans;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
 }
 
-.phase2-photo__action-btn {
-    opacity: 1;
-    background: rgb(var(--v-theme-surface));
+// Photo en discussion
+.p2-photo--warn {
+    border-color: $gala-warn;
+    box-shadow: $gala-card-shadow, 0 0 10px rgba(240, 166, 74, .45);
+
+    .p2-photo__badge {
+        background: $gala-warn;
+    }
 }
 
-// ============================================
-// Discussion dialog
-// ============================================
-.phase2-dialog__status-select {
-    height: 50px;
-    margin-left: 10px;
-    width: 150px;
+// Photo refusée
+.p2-photo--ko {
+    border-color: $gala-ko;
+    box-shadow: $gala-card-shadow, 0 0 10px rgba(255, 138, 141, .4);
+
+    .p2-photo__img {
+        filter: grayscale(1) brightness(.75);
+    }
+
+    .p2-photo__badge {
+        background: $gala-ko;
+    }
+}
+
+// --- Dialogues ---------------------------------------------------------------
+.p2-dialog__title {
+    @include gala-smallcaps(14px, .22em);
+    color: $gala-gold;
+    border-bottom: 1px solid rgba(226, 192, 107, .25);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .phase2-dialog__hint {
-    opacity: 0.5;
-    padding: 0 24px;
+    margin: 12px 20px 0;
+    font-size: 14px;
+    color: $gala-silver;
 }
 
 .phase2-dialog__layout {
     display: flex;
-    margin: 0 24px;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 16px 20px 0;
 }
 
 .phase2-dialog__photo-side {
-    flex: 1 1 auto;
-}
-
-.phase2-dialog__photo-center {
+    flex: 0 0 220px;
+    max-width: 100%;
     text-align: center;
-    margin-top: 10px;
 }
 
 .phase2-dialog__thumb {
-    margin: auto;
+    max-width: 100%;
+    border: 1px solid rgba(226, 192, 107, .3);
 }
 
 .phase2-dialog__photo-title {
-    margin: 10px;
+    margin-top: 8px;
+    font-family: $gala-font-serif;
+    font-style: italic;
+    font-size: 18px;
 }
 
 .phase2-dialog__discussion-side {
-    flex: 1 1 auto;
+    flex: 1 1 260px;
+    min-width: 0;
+    text-align: left;
+}
+
+.phase2-dialog__status-select {
+    max-width: 260px;
 }
 
 .phase2-dialog__confirm-text {
-    padding: 0 24px;
+    padding: 16px 20px 0;
+}
+
+// ---------------------------------------------------------------------------
+// Téléphone : 2 colonnes
+// ---------------------------------------------------------------------------
+@include gala-mobile {
+    .p2 {
+        padding: 0 10px 32px;
+    }
+
+    .p2__legend {
+        gap: 8px 16px;
+        font-size: 13px;
+    }
+
+    .p2__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .p2-photo {
+        padding: 5px;
+    }
+
+    .p2-photo__title {
+        font-size: 15px;
+    }
+
+    .p2-photo__talk {
+        width: 32px;
+        height: 32px;
+        min-width: 32px;
+    }
+
+    .p2-photo__badge {
+        top: 5px;
+        left: 5px;
+        padding: 2px 7px;
+        font-size: 9.5px;
+    }
 }
 </style>
