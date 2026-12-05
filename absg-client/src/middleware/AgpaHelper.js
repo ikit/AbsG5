@@ -9,3 +9,15 @@ export function agpaPhotoToGalleryPhoto(photo) {
         rank: photo.ranking,
     };
 }
+
+/**
+ * Convertit un angle d'aperçu (CSS, sens horaire, multiple de 90, éventuellement
+ * négatif ou cumulé) en angle attendu par le serveur pour le champ `rotation`.
+ * Le serveur utilise Jimp, dont `rotate()` tourne dans le sens anti-horaire.
+ * @param {number} cssDegrees angle de l'aperçu
+ * @returns {number} 0, 90, 180 ou 270
+ */
+export function previewRotationToServer(cssDegrees) {
+    const clockwise = ((Math.round(cssDegrees / 90) * 90) % 360 + 360) % 360;
+    return (360 - clockwise) % 360;
+}
