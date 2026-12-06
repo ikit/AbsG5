@@ -9,7 +9,7 @@
   >
     <FamilyBook
       v-if="currentView === 'book'"
-      :show-view-toggle="isAdmin"
+      show-view-toggle
       @close="show = false"
       @update:view="currentView = $event"
       @select="$emit('select-person', $event)"
@@ -25,7 +25,7 @@
         </span>
         <div class="gallery__heading">
           <div class="gallery__kicker">
-            A.G.P.A. <span class="admin-tag">Admin</span>
+            A.G.P.A.
           </div>
           <h2 class="gallery__title">
             Galerie des badges
@@ -60,7 +60,7 @@
             :aria-pressed="false"
             @click="currentView = 'book'"
           >
-            Livre de famille
+            Grimoire familial
           </button>
         </div>
         <v-text-field
@@ -205,16 +205,15 @@ function normalize(text) {
 }
 
 // Galerie des badges, en deux vues :
-// - « Tous les badges » (admin) : chaque badge, sa condition et qui l'a obtenu ;
-// - « Livre de famille » (tous) : les membres d'une famille par génération, avec leur titre principal.
+// - « Tous les badges » : chaque badge, sa condition et qui l'a obtenu ;
+// - « Grimoire familial » : les membres d'une famille par génération, avec leur titre principal.
 export default {
     name: 'BadgesAdminGallery',
     components: { BadgeCard, FamilyBook },
     props: {
         modelValue: { type: Boolean, default: false },
-        // Vue affichée à l'ouverture : 'all' (tous les badges) ou 'book' (livre de famille)
-        view: { type: String, default: 'all' },
-        isAdmin: { type: Boolean, default: false }
+        // Vue affichée à l'ouverture : 'all' (tous les badges) ou 'book' (grimoire familial)
+        view: { type: String, default: 'all' }
     },
     emits: ['update:modelValue', 'select-person'],
     data: () => ({
@@ -268,8 +267,7 @@ export default {
         modelValue: {
             immediate: true,
             handler(open) {
-                // La vue « Tous les badges » est réservée aux admins
-                if (open) this.currentView = this.isAdmin ? this.view : 'book';
+                if (open) this.currentView = this.view;
                 this.loadIfNeeded();
             }
         },
@@ -279,7 +277,7 @@ export default {
     },
     methods: {
         loadIfNeeded() {
-            if (this.modelValue && this.currentView === 'all' && this.isAdmin && !this.loaded && !this.loading) this.load();
+            if (this.modelValue && this.currentView === 'all' && !this.loaded && !this.loading) this.load();
         },
         async load() {
             this.loading = true;
@@ -481,20 +479,6 @@ export default {
         position: relative;
         z-index: 1;
     }
-}
-
-.admin-tag {
-    display: inline-flex;
-    align-items: center;
-    height: 18px;
-    padding: 0 7px;
-    border-radius: 999px;
-    background: $gala-gold-btn-gradient;
-    color: $gala-btn-text;
-    font-family: $gala-font-sans;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .1em;
 }
 
 @include gala-mobile {

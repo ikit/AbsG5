@@ -25,22 +25,21 @@
           v-if="!readonly"
           type="button"
           class="success-dialog__gallery-btn"
-          aria-label="Livre de famille"
+          aria-label="Grimoire familial"
           @click="$emit('open-book')"
         >
           <i class="fas fa-book-open" />
-          <span class="success-dialog__gallery-label">Livre de famille</span>
+          <span class="success-dialog__gallery-label">Grimoire familial</span>
         </button>
         <button
-          v-if="isAdmin && !readonly"
+          v-if="!readonly"
           type="button"
           class="success-dialog__gallery-btn"
-          aria-label="Galerie des badges (admin)"
+          aria-label="Galerie des badges"
           @click="$emit('open-gallery')"
         >
-          <i class="fas fa-images" />
+          <i class="fas fa-th" />
           <span class="success-dialog__gallery-label">Galerie des badges</span>
-          <span class="admin-tag">Admin</span>
         </button>
         <button
           type="button"
@@ -300,7 +299,6 @@ export default {
         years: { type: Array, default: () => [] },
         // Dernière année de la période affichée à l'ouverture
         initialYearTo: { type: Number, default: null },
-        isAdmin: { type: Boolean, default: false },
         title: { type: String, default: 'Mes succès' },
         // Succès d'une autre personne, ouverts depuis le livre de famille : sans accès aux galeries
         readonly: { type: Boolean, default: false }
@@ -504,21 +502,6 @@ export default {
         color: $gala-silver;
         line-height: 1.35;
     }
-}
-
-.admin-tag {
-    display: inline-flex;
-    align-items: center;
-    height: 18px;
-    padding: 0 7px;
-    border-radius: 999px;
-    background: $gala-gold-btn-gradient;
-    color: $gala-btn-text;
-    font-family: $gala-font-sans;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .1em;
-    text-transform: uppercase;
 }
 
 // ---------------------------------------------------------------------------
