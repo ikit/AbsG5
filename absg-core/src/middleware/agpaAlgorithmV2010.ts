@@ -1,5 +1,5 @@
 import { AgpaPhoto, AgpaVote, AgpaAwardType } from "../entities";
-import { palmaresPoints } from "./agpaPalmaresHelper";
+import { palmaresPoints } from "./agpaPalmaresPoints";
 import { getRepository } from "./database";
 
 /**
@@ -41,7 +41,7 @@ function deliverAwardsPhotos(pIds: number[], catId: number, ctx: any) {
         if (p && ctx.users[p.userId]) {
             const award = p.awards.find(a => a.categoryId === catId);
             if (award) {
-                ctx.users[p.userId].palmares += palmaresPoints(award.award);
+                ctx.users[p.userId].palmares += palmaresPoints(award.award, ctx.year);
             }
         }
     }
@@ -62,7 +62,7 @@ function deliverAwardsPhotographes(pIds: number[], ctx: any) {
     // On met à jour le palmarès (de l'édition) des auteurs
     for (let idx = 0; idx < 3; idx++) {
         if (ctx.users[pIds[idx]]) {
-            ctx.users[pIds[idx]].palmares += palmaresPoints(ctx.users[pIds[idx]].award);
+            ctx.users[pIds[idx]].palmares += palmaresPoints(ctx.users[pIds[idx]].award, ctx.year);
         }
     }
 }
@@ -352,7 +352,7 @@ export async function p4AgpaAttribution(ctx: any) {
     for (const p of raw) {
         // On ne prend en compte que les palmarès des utilisateurs qui ont participés cette année
         if (p.userId in ctx.users) {
-            ctx.users[p.userId].formerPalmares += palmaresPoints(p.award);
+            ctx.users[p.userId].formerPalmares += palmaresPoints(p.award, p.year);
         }
     }
 
@@ -523,7 +523,7 @@ export async function p4DiamondAttribution(ctx: any) {
         // On en profite pour compte l'agpa du meilleur photographe
         if (ctx.users[userId].award) {
             ctx.users[userId].awards.push({ categoryId: -1, award: ctx.users[userId].award });
-            ctx.users[userId].palmares += palmaresPoints(ctx.users[userId].award);
+            ctx.users[userId].palmares += palmaresPoints(ctx.users[userId].award, ctx.year);
         }
     }
 
@@ -533,7 +533,7 @@ export async function p4DiamondAttribution(ctx: any) {
         if (Array.isArray(photo.awards)) {
             for (const a of photo.awards) {
                 ctx.users[photo.userId].awards.push(a);
-                ctx.users[photo.userId].palmares += palmaresPoints(a.award);
+                ctx.users[photo.userId].palmares += palmaresPoints(a.award, ctx.year);
             }
         }
     }

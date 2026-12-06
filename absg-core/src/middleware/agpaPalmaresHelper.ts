@@ -1,4 +1,4 @@
-import { AgpaPhoto, AgpaAwardType } from "../entities";
+import { AgpaPhoto } from "../entities";
 import { getRepository } from "./database";
 import { checkValidYear, getMaxArchiveEdition } from "./agpaCommonHelpers";
 import { AgpaPalmares } from "./model/AgpaPalmares";
@@ -65,27 +65,6 @@ import { AgpaPalmares } from "./model/AgpaPalmares";
 // 		return $menu;
 //     }
 // }
-
-/**
- * Retourne le nombre de point palmares correspondant à une récompense
- * @param award, le type de l'award (lice, bronze, argent, or, diamant)
- * @return la valeur en point
- */
-export function palmaresPoints(award: AgpaAwardType) {
-    switch (award) {
-        case AgpaAwardType.diamond:
-            return 6;
-        case AgpaAwardType.gold:
-            return 4;
-        case AgpaAwardType.sylver:
-            return 3;
-        case AgpaAwardType.bronze:
-            return 2;
-        case AgpaAwardType.nominated:
-            return 1;
-    }
-    return 0;
-}
 
 /**
  * Récupère l'ensemble des données palmares pour une période demandé

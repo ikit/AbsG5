@@ -17,6 +17,7 @@ import {
     monitoringStatsV2026
 } from "../middleware/agpaAlgorithmV2026";
 import { palmaresData } from "../middleware/agpaPalmaresHelper";
+import { palmaresPoints, palmaresPointsSql } from "../middleware/agpaPalmaresPoints";
 import { ceremonyData } from "../middleware/agpaCeremonyHelper";
 import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, badgeTitlesFor, rankedBadges, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
 import { EditionExtras } from "../middleware/agpaExtraBadgesHelper";
@@ -48,9 +49,26 @@ class AgpaService {
      * Initialisation du service
      */
     initService() {
-        // Rien à faire
         this.photoRepo = getRepository(AgpaPhoto);
         this.catRepo = getRepository(AgpaCategory);
+        // TODO : à supprimer une fois la colonne agpa_award.points livrée et remplie en prod
+        this.ensureAwardPoints().catch(err => logger.error(`Remplissage des points de palmarès impossible : ${err}`));
+    }
+
+    /**
+     * Crée la colonne agpa_award.points si besoin et remplit les récompenses qui n'ont pas encore de points,
+     * avec le barème de leur édition. Les lignes déjà remplies ne sont jamais modifiées.
+     * TODO : migration temporaire, à supprimer après la livraison en prod
+     */
+    async ensureAwardPoints() {
+        await this.catRepo.query(`ALTER TABLE agpa_award ADD COLUMN IF NOT EXISTS points integer`);
+        const result = await this.catRepo.query(
+            `UPDATE agpa_award SET points = ${palmaresPointsSql()} WHERE points IS NULL`
+        );
+        const updated = Array.isArray(result) ? result[1] : result?.rowCount;
+        if (updated) {
+            logger.info(`Points de palmarès enregistrés pour ${updated} récompenses`);
+        }
     }
 
     /**
@@ -863,13 +881,13 @@ class AgpaService {
             let sql = [];
             for (const a of awards) {
                 if (a.categoryId === -1) {
-                    sql.push(`(${currentYear}, ${a.categoryId}, ${a.userId}, NULL, '${a.award}', '${algorithm}')`);
+                    sql.push(`(${currentYear}, ${a.categoryId}, ${a.userId}, NULL, '${a.award}', '${algorithm}', ${palmaresPoints(a.award, currentYear)})`);
                 } else {
-                    sql.push(`(${currentYear}, ${a.categoryId}, ${a.userId}, ${a.photoId}, '${a.award}', '${algorithm}')`);
+                    sql.push(`(${currentYear}, ${a.categoryId}, ${a.userId}, ${a.photoId}, '${a.award}', '${algorithm}', ${palmaresPoints(a.award, currentYear)})`);
                 }
             }
             await this.catRepo.query(
-                `INSERT INTO agpa_award (year, "categoryId", "userId", "photoId", award, "algorithmVersion") VALUES ${sql.join(",")};`
+                `INSERT INTO agpa_award (year, "categoryId", "userId", "photoId", award, "algorithmVersion", points) VALUES ${sql.join(",")};`
             );
 
             // On met à jours les résultats pour les photos de l'édition (V2010 + V2026)
@@ -1853,13 +1871,13 @@ class AgpaService {
                     const sqlValues = [];
                     for (const a of awards) {
                         if (a.categoryId === -1) {
-                            sqlValues.push(`(${year}, ${a.categoryId}, ${a.userId}, NULL, '${a.award}', '${algorithm}')`);
+                            sqlValues.push(`(${year}, ${a.categoryId}, ${a.userId}, NULL, '${a.award}', '${algorithm}', ${palmaresPoints(a.award, year)})`);
                         } else {
-                            sqlValues.push(`(${year}, ${a.categoryId}, ${a.userId}, ${a.photoId}, '${a.award}', '${algorithm}')`);
+                            sqlValues.push(`(${year}, ${a.categoryId}, ${a.userId}, ${a.photoId}, '${a.award}', '${algorithm}', ${palmaresPoints(a.award, year)})`);
                         }
                     }
                     await this.catRepo.query(
-                        `INSERT INTO agpa_award (year, "categoryId", "userId", "photoId", award, "algorithmVersion") VALUES ${sqlValues.join(",")};`
+                        `INSERT INTO agpa_award (year, "categoryId", "userId", "photoId", award, "algorithmVersion", points) VALUES ${sqlValues.join(",")};`
                     );
                     awardsCreated = awards.length;
                     logger.info(`${awardsCreated} awards créés pour ${year} (algo ${algorithm})`);

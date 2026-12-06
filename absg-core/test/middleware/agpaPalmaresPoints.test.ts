@@ -1,27 +1,33 @@
-import { describe, it, expect, vi } from 'vitest';
-
-// Les entités TypeORM ne se chargent pas sans base : on ne garde que l'énumération utile
-vi.mock('../../src/entities', () => ({
-    AgpaPhoto: class {},
-    AgpaAwardType: { honor: 'honor', nominated: 'nominated', bronze: 'bronze', sylver: 'sylver', gold: 'gold', diamond: 'diamond' }
-}));
-vi.mock('../../src/middleware/database', () => ({ getRepository: vi.fn() }));
-vi.mock('../../src/middleware/agpaCommonHelpers', () => ({ checkValidYear: vi.fn(), getMaxArchiveEdition: vi.fn() }));
-vi.mock('../../src/middleware/model/AgpaPalmares', () => ({ AgpaPalmares: class {} }));
-
-import { palmaresPoints } from '../../src/middleware/agpaPalmaresHelper';
+import { describe, it, expect } from 'vitest';
+import { palmaresPoints, palmaresPointsSql, DIAMOND_SIX_POINTS_FROM } from '../../src/middleware/agpaPalmaresPoints';
 
 // Barème du règlement (section III. Palmarès)
 describe('palmaresPoints', () => {
     it('suit le barème du règlement', () => {
-        expect(palmaresPoints('diamond' as any)).toBe(6);
-        expect(palmaresPoints('gold' as any)).toBe(4);
-        expect(palmaresPoints('sylver' as any)).toBe(3);
-        expect(palmaresPoints('bronze' as any)).toBe(2);
-        expect(palmaresPoints('nominated' as any)).toBe(1);
+        expect(palmaresPoints('gold', 2026)).toBe(4);
+        expect(palmaresPoints('sylver', 2026)).toBe(3);
+        expect(palmaresPoints('bronze', 2026)).toBe(2);
+        expect(palmaresPoints('nominated', 2026)).toBe(1);
+        expect(palmaresPoints('honor', 2026)).toBe(0);
     });
 
-    it('ne donne aucun point pour un AGPA d\'honneur', () => {
-        expect(palmaresPoints('honor' as any)).toBe(0);
+    it('donne 6 points au diamant à partir de 2026 et 5 avant', () => {
+        expect(DIAMOND_SIX_POINTS_FROM).toBe(2026);
+        expect(palmaresPoints('diamond', 2025)).toBe(5);
+        expect(palmaresPoints('diamond', 2026)).toBe(6);
+        expect(palmaresPoints('diamond', 2030)).toBe(6);
+    });
+
+    it('ne donne rien pour une récompense inconnue', () => {
+        expect(palmaresPoints('platinum', 2026)).toBe(0);
+    });
+});
+
+describe('palmaresPointsSql', () => {
+    it('reprend le même barème en SQL', () => {
+        expect(palmaresPointsSql('a.award', 'a.year')).toBe(
+            "CASE a.award WHEN 'diamond' THEN (CASE WHEN a.year >= 2026 THEN 6 ELSE 5 END) " +
+            "WHEN 'gold' THEN 4 WHEN 'sylver' THEN 3 WHEN 'bronze' THEN 2 WHEN 'nominated' THEN 1 WHEN 'honor' THEN 0 ELSE 0 END"
+        );
     });
 });

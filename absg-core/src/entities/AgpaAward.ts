@@ -50,4 +50,11 @@ export class AgpaAward {
         comment: "Version de l'algorithme utilisé pour l'attribution de l'award"
     })
     algorithmVersion: AgpaAlgorithmVersion;
+
+    @Column({
+        type: "integer",
+        nullable: true,
+        comment: "Points de palmarès, fixés selon le barème de l'édition au moment de l'attribution"
+    })
+    points: number;
 }
