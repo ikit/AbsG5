@@ -196,7 +196,7 @@ export const BADGES_METADATA: BadgeMetadata[] = [
         badge: 'Le Solitaire',
         type: 'combo',
         timing: 'direct',
-        icon: 'fas fa-island-tropical',
+        icon: 'fas fa-umbrella-beach',
         description: 'Discret en tout point',
         condition: '< 20 pts donnés + < 20 pts reçus',
         color: '#607d8b'
@@ -205,7 +205,7 @@ export const BADGES_METADATA: BadgeMetadata[] = [
         badge: 'L\'Égoïste',
         type: 'combo',
         timing: 'direct',
-        icon: 'fas fa-user-crown',
+        icon: 'fas fa-sack-dollar',
         description: 'Je reçois plus que je ne donne',
         condition: 'Badge "Le Radin" + > 50 pts reçus',
         color: '#9c27b0',
@@ -215,7 +215,7 @@ export const BADGES_METADATA: BadgeMetadata[] = [
         badge: 'Le Robin des Bois',
         type: 'combo',
         timing: 'direct',
-        icon: 'fas fa-bow-arrow',
+        icon: 'fas fa-hand-holding-dollar',
         description: 'Généreux malgré l\'oubli',
         condition: '> 80 pts donnés + < 30 pts reçus',
         color: '#4caf50'
@@ -224,7 +224,7 @@ export const BADGES_METADATA: BadgeMetadata[] = [
         badge: 'L\'Influenceur',
         type: 'combo',
         timing: 'direct',
-        icon: 'fas fa-star-shooting',
+        icon: 'fas fa-bullhorn',
         description: 'Populaire et généreux',
         condition: 'Badge "La Star" + > 60 pts donnés',
         color: '#ff9800',
@@ -313,7 +313,7 @@ export const BADGES_METADATA: BadgeMetadata[] = [
         badge: 'La Superstar',
         type: 'combo',
         timing: 'direct',
-        icon: 'fas fa-sparkles',
+        icon: 'fas fa-wand-magic-sparkles',
         description: 'Excellence en tout point',
         condition: '> 70 pts donnés + > 70 pts reçus + > 7 votants',
         color: '#ff6f00'
@@ -334,7 +334,7 @@ export const BADGES_METADATA: BadgeMetadata[] = [
         badge: 'La Fusée',
         type: 'combo',
         timing: 'progressive',
-        icon: 'fas fa-rocket-launch',
+        icon: 'fas fa-shuttle-space',
         description: 'Décollage spectaculaire',
         condition: 'Progression x3 minimum sur 3 ans',
         color: '#ff5722'
@@ -370,7 +370,7 @@ export const BADGES_METADATA: BadgeMetadata[] = [
         badge: 'La Révélation',
         type: 'combo',
         timing: 'progressive',
-        icon: 'fas fa-star-shooting',
+        icon: 'fas fa-sun',
         description: 'De l\'ombre à la lumière',
         condition: '0 pts année 1 + progression forte années 2-3',
         color: '#9c27b0'
@@ -397,7 +397,7 @@ export const BADGES_METADATA: BadgeMetadata[] = [
         badge: 'Le Phoenix',
         type: 'combo',
         timing: 'progressive',
-        icon: 'fas fa-phoenix-squadron',
+        icon: 'fab fa-phoenix-squadron',
         description: 'Renaît de ses cendres',
         condition: 'Chute > 50% puis remontée > 120% de l\'année 1',
         color: '#e91e63'

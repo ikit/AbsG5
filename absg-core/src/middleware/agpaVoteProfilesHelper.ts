@@ -885,7 +885,7 @@ function analyzeComboProfile(
         candidates.push({
             username,
             badge: 'Le Solitaire',
-            icon: 'fas fa-island-tropical',
+            icon: 'fas fa-umbrella-beach',
             description: 'Discret en tout point',
             color: '#607d8b',
             stats
@@ -897,7 +897,7 @@ function analyzeComboProfile(
         candidates.push({
             username,
             badge: 'L\'Égoïste',
-            icon: 'fas fa-user-crown',
+            icon: 'fas fa-sack-dollar',
             description: 'Je reçois plus que je ne donne',
             color: '#9c27b0',
             stats
@@ -909,7 +909,7 @@ function analyzeComboProfile(
         candidates.push({
             username,
             badge: 'Le Robin des Bois',
-            icon: 'fas fa-bow-arrow',
+            icon: 'fas fa-hand-holding-dollar',
             description: 'Généreux malgré l\'oubli',
             color: '#4caf50',
             stats
@@ -921,7 +921,7 @@ function analyzeComboProfile(
         candidates.push({
             username,
             badge: 'L\'Influenceur',
-            icon: 'fas fa-star-shooting',
+            icon: 'fas fa-bullhorn',
             description: 'Populaire et généreux',
             color: '#ff9800',
             stats
@@ -1000,7 +1000,7 @@ function analyzeComboProfile(
         candidates.push({
             username,
             badge: 'Le Couple Parfait',
-            icon: 'fas fa-rings-wedding',
+            icon: 'fas fa-ring',
             description: 'Amour inconditionnel et réciproque',
             color: '#e91e63',
             stats
@@ -1038,7 +1038,7 @@ function analyzeComboProfile(
             username,
             score: totalGiven + totalReceived,
             badge: 'La Superstar',
-            icon: 'fas fa-sparkles',
+            icon: 'fas fa-wand-magic-sparkles',
             description: 'Excellence en tout point',
             color: '#ff6f00',
             stats
@@ -1085,7 +1085,7 @@ function analyzeSlidingProfile(
         badges.push({
             username,
             badge: 'La Fusée',
-            icon: 'fas fa-rocket-launch',
+            icon: 'fas fa-shuttle-space',
             description: 'Décollage spectaculaire (x3)',
             color: '#ff5722',
             stats: {
@@ -1160,7 +1160,7 @@ function analyzeSlidingProfile(
         badges.push({
             username,
             badge: 'La Révélation',
-            icon: 'fas fa-star-shooting',
+            icon: 'fas fa-sun',
             description: 'De l\'ombre à la lumière',
             color: '#9c27b0',
             stats: {
@@ -1213,7 +1213,7 @@ function analyzeSlidingProfile(
         badges.push({
             username,
             badge: 'Le Phoenix',
-            icon: 'fas fa-phoenix-squadron',
+            icon: 'fab fa-phoenix-squadron',
             description: 'Renaît de ses cendres',
             color: '#e91e63',
             stats: {
