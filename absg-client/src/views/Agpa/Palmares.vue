@@ -1,413 +1,341 @@
 <template>
-  <div>
-    <v-container>
+  <div class="palmares-page">
+    <AgpaPageHeader
+      title="Palmarès"
+      subtitle="Mes A.G.P.A. · Récompenses et succès"
+    >
+      <template #bubble>
+        Nouveau ! Seules les <strong>3 dernières éditions</strong> comptent désormais : tout le monde a sa chance !
+      </template>
+      <template #intro>
+        <p>
+          Le classement se fait désormais sur une <strong>période glissante des 3 dernières éditions</strong>.
+          Le classement global, toutes éditions confondues, reste consultable.
+        </p>
+      </template>
+    </AgpaPageHeader>
+
+    <div class="palmares">
       <!-- Mode Debug Admin -->
-      <v-card
+      <section
         v-if="showDebugPanel"
         class="palmares-debug"
       >
-        <v-card-title class="palmares-debug__title">
-          <v-icon
-            start
-            color="white"
-          >
-            fas fa-user-secret
-          </v-icon>
-          Mode Debug Admin
-        </v-card-title>
-        <v-card-text class="palmares-debug__content">
-          <div class="palmares-debug__row">
-            <v-autocomplete
-              v-model="debugUserId"
-              :items="allUsers"
-              item-title="username"
-              item-value="id"
-              label="Voir le palmarès d'un utilisateur"
-              prepend-icon="fas fa-user"
-              clearable
-              density="comfortable"
-              class="palmares-debug__autocomplete"
-              @update:model-value="onDebugUserChange"
-            >
-              <template #item="{ props, item }">
-                <v-list-item
-                  v-bind="props"
-                  :title="item.raw.username"
-                  :subtitle="`${item.raw.rootFamily || 'Aucune famille'} - ID: ${item.raw.id}`"
-                >
-                  <template #prepend>
-                    <v-avatar size="32">
-                      <img
-                        :src="`/files/avatars/${String(item.raw.id).padStart(3, '0')}.png`"
-                        :alt="item.raw.username"
-                      >
-                    </v-avatar>
-                  </template>
-                </v-list-item>
-              </template>
-            </v-autocomplete>
-            <v-chip
-              v-if="debugUserId"
-              color="warning"
-              class="palmares-debug__chip"
-            >
-              Affichage: {{ debugUserName }}
-            </v-chip>
-            <v-btn
-              v-if="debugUserId"
-              icon="fas fa-times"
-              color="error"
-              size="small"
-              @click="clearDebugMode"
-            />
-          </div>
-        </v-card-text>
-      </v-card>
-
-      <!-- Barre de contrôles -->
-      <div class="palmares-toolbar bg-surface-variant">
-        <div class="palmares-toolbar-inner">
-          <v-icon
-            size="small"
-            class="palmares-toolbar-icon"
-          >
-            fas fa-sliders-h
-          </v-icon>
-
-          <!-- Sélecteur de période -->
-          <v-menu
-            v-model="showPeriodSlider"
-            :close-on-content-click="false"
-            location="bottom"
-          >
-            <template #activator="{ props }">
-              <v-btn
-                v-bind="props"
-                size="small"
-                variant="flat"
-                color="primary"
-                :disabled="palmaresMode !== 'sliding'"
-                class="palmares-period-btn"
-              >
-                <v-icon
-                  start
-                  size="small"
-                >
-                  fas fa-calendar-alt
-                </v-icon>
-                <template v-if="selectedSlidingPeriod">
-                  {{ selectedSlidingPeriod.from }} - {{ selectedSlidingPeriod.to }}
-                </template>
-                <template v-else>
-                  Période
-                </template>
-                <v-icon
-                  end
-                  size="x-small"
-                >
-                  fas fa-caret-down
-                </v-icon>
-              </v-btn>
-            </template>
-            <v-card class="palmares-period-card">
-              <div class="palmares-period-label">
-                Période glissante (3 ans)
-              </div>
-              <v-slider
-                v-model="sliderYearTo"
-                :min="sliderMin"
-                :max="sliderMax"
-                :step="1"
-                show-ticks="always"
-                thumb-label="always"
-                color="primary"
-                hide-details
-                @end="onSliderEnd"
-              >
-                <template #thumb-label="{ modelValue }">
-                  {{ modelValue - 2 }}-{{ modelValue }}
-                </template>
-              </v-slider>
-              <div class="palmares-period-range">
-                <span>{{ sliderMin - 2 }}</span>
-                <span>{{ sliderMax }}</span>
-              </div>
-            </v-card>
-          </v-menu>
-
-          <div class="palmares-toolbar-separator" />
-
-          <!-- Toggle mode -->
-          <v-btn-toggle
-            v-model="palmaresMode"
-            mandatory
-            density="comfortable"
-            class="palmares-toolbar-toggle"
-          >
-            <v-btn
-              value="global"
-              size="small"
-            >
-              <v-icon
-                start
-                size="small"
-              >
-                fas fa-globe
-              </v-icon>
-              Global
-            </v-btn>
-            <v-btn
-              value="sliding"
-              size="small"
-            >
-              <v-icon
-                start
-                size="small"
-              >
-                fas fa-chart-line
-              </v-icon>
-              Glissant
-            </v-btn>
-          </v-btn-toggle>
-
-          <v-spacer />
-
-          <!-- Export ZIP -->
-          <v-btn
-            size="small"
-            variant="tonal"
-            color="primary"
-            :loading="isDownloadingData"
-            class="palmares-period-btn"
-            @click="downloadAllData"
-          >
-            <v-icon
-              start
-              size="small"
-            >
-              fas fa-download
-            </v-icon>
-            Data
-          </v-btn>
+        <div class="palmares-debug__title">
+          <i class="fas fa-user-secret" />
+          Mode debug admin
         </div>
+        <div class="palmares-debug__row">
+          <v-autocomplete
+            v-model="debugUserId"
+            :items="allUsers"
+            item-title="username"
+            item-value="id"
+            label="Voir le palmarès d'un utilisateur"
+            prepend-inner-icon="fas fa-user"
+            variant="outlined"
+            clearable
+            hide-details
+            density="comfortable"
+            class="palmares-debug__autocomplete"
+            @update:model-value="onDebugUserChange"
+          >
+            <template #item="{ props, item }">
+              <v-list-item
+                v-bind="props"
+                :title="item.raw.username"
+                :subtitle="`${item.raw.rootFamily || 'Aucune famille'} - ID: ${item.raw.id}`"
+              >
+                <template #prepend>
+                  <v-avatar size="32">
+                    <img
+                      :src="`/files/avatars/${String(item.raw.id).padStart(3, '0')}.png`"
+                      :alt="item.raw.username"
+                    >
+                  </v-avatar>
+                </template>
+              </v-list-item>
+            </template>
+          </v-autocomplete>
+          <span
+            v-if="debugUserId"
+            class="palmares-pill palmares-debug__chip"
+          >
+            Affichage : {{ debugUserName }}
+          </span>
+          <button
+            v-if="debugUserId"
+            type="button"
+            class="gala-icon-btn"
+            aria-label="Quitter le mode debug"
+            @click="clearDebugMode"
+          >
+            <i class="fas fa-times" />
+          </button>
+        </div>
+      </section>
+
+      <!-- Barre d'outils -->
+      <div class="palmares-toolbar">
+        <div
+          class="palmares-seg"
+          role="group"
+          aria-label="Mode de classement"
+        >
+          <button
+            type="button"
+            :class="{ 'is-active': palmaresMode === 'sliding' }"
+            :aria-pressed="palmaresMode === 'sliding'"
+            @click="palmaresMode = 'sliding'"
+          >
+            <i class="fas fa-chart-line" />
+            Glissant
+          </button>
+          <button
+            type="button"
+            :class="{ 'is-active': palmaresMode === 'global' }"
+            :aria-pressed="palmaresMode === 'global'"
+            @click="palmaresMode = 'global'"
+          >
+            <i class="fas fa-globe" />
+            Global
+          </button>
+        </div>
+
+        <!-- Sélecteur de période -->
+        <v-menu
+          v-model="showPeriodSlider"
+          :close-on-content-click="false"
+          :disabled="palmaresMode !== 'sliding'"
+          location="bottom"
+        >
+          <template #activator="{ props }">
+            <button
+              v-bind="props"
+              type="button"
+              class="palmares-pill palmares-pill--button"
+              :disabled="palmaresMode !== 'sliding'"
+            >
+              <i class="fas fa-calendar-alt palmares-pill__icon" />
+              <template v-if="selectedSlidingPeriod">
+                {{ selectedSlidingPeriod.from }} – {{ selectedSlidingPeriod.to }}
+              </template>
+              <template v-else>
+                Période
+              </template>
+              <i class="fas fa-caret-down palmares-pill__caret" />
+            </button>
+          </template>
+          <v-card class="palmares-period-card">
+            <div class="palmares-period-label">
+              Période glissante (3 ans)
+            </div>
+            <v-slider
+              v-model="sliderYearTo"
+              :min="sliderMin"
+              :max="sliderMax"
+              :step="1"
+              show-ticks="always"
+              thumb-label="always"
+              color="#e2c06b"
+              hide-details
+              @end="onSliderEnd"
+            >
+              <template #thumb-label="{ modelValue }">
+                {{ modelValue - 2 }}-{{ modelValue }}
+              </template>
+            </v-slider>
+            <div class="palmares-period-range">
+              <span>{{ sliderMin - 2 }}</span>
+              <span>{{ sliderMax }}</span>
+            </div>
+          </v-card>
+        </v-menu>
+
+        <v-spacer />
+
+        <!-- Export ZIP -->
+        <v-btn
+          class="gala-btn--secondary palmares-toolbar__data"
+          :loading="isDownloadingData"
+          @click="downloadAllData"
+        >
+          <i class="fas fa-download palmares-toolbar__data-icon" />
+          Données
+        </v-btn>
       </div>
 
-      <!-- Palmarès et Badges côte à côte -->
-      <v-row class="palmares-cards">
+      <!-- Palmarès et Mes succès côte à côte -->
+      <div class="palmares-cards">
         <!-- Palmarès AGPA -->
-        <v-col
-          cols="12"
-          md="6"
+        <article
+          class="palmares-card"
+          role="button"
+          tabindex="0"
+          aria-label="Ouvrir le palmarès complet"
+          @click="showPalmaresDialog = true"
+          @keydown.enter.self="showPalmaresDialog = true"
         >
-          <v-card
-            class="palmares-card"
-            hover
-            @click="showPalmaresDialog = true"
+          <header class="palmares-card__head">
+            <i class="fas fa-trophy" />
+            Palmarès A.G.P.A.
+          </header>
+
+          <!-- Mini-diaporama des meilleures photos -->
+          <div
+            v-if="bestPhotos.length > 0"
+            class="palmares-slideshow"
           >
-            <v-card-title class="palmares-card__title palmares-card__title--palmares">
-              <v-icon
-                start
-                color="white"
+            <div
+              class="palmares-slideshow__frame"
+              @click.stop="openCurrentPhoto"
+            >
+              <transition
+                name="slideshow-fade"
+                mode="out-in"
               >
-                fas fa-trophy
-              </v-icon>
-              Palmarès AGPA
-            </v-card-title>
-            <v-card-text class="palmares-card__body">
-              <!-- Mini-diaporama des meilleures photos -->
-              <div
-                v-if="bestPhotos.length > 0"
-                class="palmares-slideshow"
-                @click.stop="openCurrentPhoto"
-              >
-                <transition
-                  name="slideshow-fade"
-                  mode="out-in"
+                <img
+                  :key="currentPhotoIndex"
+                  :src="`/files/agpa/${bestPhotos[currentPhotoIndex].year}/mini/${bestPhotos[currentPhotoIndex].filename}`"
+                  :alt="bestPhotos[currentPhotoIndex].title"
+                  class="palmares-slideshow__img"
                 >
-                  <div
-                    :key="currentPhotoIndex"
-                    class="palmares-slideshow__slide"
-                  >
-                    <img
-                      :src="`/files/agpa/${bestPhotos[currentPhotoIndex].year}/mini/${bestPhotos[currentPhotoIndex].filename}`"
-                      :alt="bestPhotos[currentPhotoIndex].title"
-                      class="palmares-slideshow__img"
-                    >
-                    <div class="palmares-slideshow__caption">
-                      <span class="palmares-slideshow__title">{{ bestPhotos[currentPhotoIndex].title }}</span>
-                      <span class="palmares-slideshow__sep">·</span>
-                      <span class="palmares-slideshow__year">{{ bestPhotos[currentPhotoIndex].year }}</span>
-                      <span
-                        class="palmares-slideshow__award"
-                        :class="`palmares-slideshow__award--${bestPhotos[currentPhotoIndex].award}`"
-                      >
-                        <i class="fas fa-circle" />
-                      </span>
-                    </div>
-                  </div>
-                </transition>
-              </div>
+              </transition>
+            </div>
+            <div class="palmares-slideshow__caption">
+              <span class="palmares-slideshow__title">{{ bestPhotos[currentPhotoIndex].title }}</span>
+              <span class="palmares-slideshow__year">{{ bestPhotos[currentPhotoIndex].year }}</span>
+              <span
+                class="award-pill"
+                :class="`award-pill--${bestPhotos[currentPhotoIndex].award}`"
+              />
+            </div>
+            <div
+              v-if="bestPhotos.length > 1"
+              class="palmares-slideshow__dots"
+            >
+              <button
+                v-for="(photo, index) in bestPhotos"
+                :key="`${photo.year}-${photo.filename}`"
+                type="button"
+                class="palmares-slideshow__dot"
+                :class="{ 'is-active': index === currentPhotoIndex }"
+                :aria-label="`Photo ${index + 1}`"
+                @click.stop="showPhoto(index)"
+              />
+            </div>
+          </div>
 
-              <!-- Label mode/période -->
-              <div class="palmares-card__mode-label">
-                <span v-if="palmaresMode === 'sliding' && slidingYearFrom && slidingYearTo">
-                  {{ slidingYearFrom }} - {{ slidingYearTo }}
-                </span>
-                <span v-else>
-                  Classement global
-                </span>
-              </div>
+          <!-- Libellé mode/période -->
+          <div class="palmares-card__label">
+            <template v-if="palmaresMode === 'sliding' && slidingYearFrom && slidingYearTo">
+              Glissant · {{ slidingYearFrom }} – {{ slidingYearTo }}
+            </template>
+            <template v-else>
+              Global · toutes éditions
+            </template>
+          </div>
 
-              <!-- Total points cumulés -->
-              <div class="palmares-card__points">
-                <template v-if="currentPoints > 0">
-                  <div class="palmares-card__points-value palmares-card__points-value--palmares">
-                    {{ currentPoints }}
-                  </div>
-                  <div class="palmares-card__points-label">
-                    point{{ currentPoints > 1 ? 's' : '' }} cumulé{{ currentPoints > 1 ? 's' : '' }}
-                  </div>
-                </template>
-                <template v-else>
-                  <div class="palmares-card__empty-icon">
-                    <i class="far fa-smile palmares-card__empty-smiley" />
-                  </div>
-                  <div class="palmares-card__empty-text">
-                    Ton heure viendra :)
-                  </div>
-                </template>
-              </div>
+          <!-- Total des points -->
+          <div
+            v-if="currentPoints > 0"
+            class="palmares-card__figure"
+          >
+            <span class="palmares-card__number">{{ currentPoints }}</span>
+            <span class="palmares-card__unit">
+              point{{ currentPoints > 1 ? 's' : '' }} {{ palmaresMode === 'sliding' ? 'sur 3 ans' : 'au total' }}
+            </span>
+          </div>
+          <div
+            v-else
+            class="palmares-card__empty"
+          >
+            <i class="far fa-smile" />
+            Ton heure viendra :)
+          </div>
 
-              <!-- Répartition des récompenses -->
-              <div class="palmares-awards">
-                <div class="palmares-awards__item">
-                  <i class="fas fa-circle palmares-awards__icon palmares-awards__icon--gold" />
-                  <span class="palmares-awards__count palmares-awards__count--gold">{{ currentAwards.gold }}</span>
-                </div>
-                <div class="palmares-awards__item">
-                  <i class="fas fa-circle palmares-awards__icon palmares-awards__icon--silver" />
-                  <span class="palmares-awards__count palmares-awards__count--silver">{{ currentAwards.sylver }}</span>
-                </div>
-                <div class="palmares-awards__item">
-                  <i class="fas fa-circle palmares-awards__icon palmares-awards__icon--bronze" />
-                  <span class="palmares-awards__count palmares-awards__count--bronze">{{ currentAwards.bronze }}</span>
-                </div>
-                <div class="palmares-awards__item">
-                  <i class="far fa-circle palmares-awards__icon palmares-awards__icon--nominated" />
-                  <span class="palmares-awards__count palmares-awards__count--nominated">{{ currentAwards.nominated }}</span>
-                </div>
-              </div>
+          <!-- Répartition des récompenses -->
+          <AwardBadges
+            :awards="currentAwards"
+            show-zero
+            large
+            class="palmares-card__awards"
+          />
 
-              <div class="palmares-card__cta">
-                Cliquez pour voir le palmarès complet
-              </div>
-            </v-card-text>
-          </v-card>
-        </v-col>
+          <span class="palmares-card__cta">Voir le palmarès complet →</span>
+        </article>
 
-        <!-- Mes Succès -->
-        <v-col
-          cols="12"
-          md="6"
+        <!-- Mes succès -->
+        <article
+          class="palmares-card"
+          role="button"
+          tabindex="0"
+          aria-label="Ouvrir mes succès"
+          @click="showBadgesDialog = true"
+          @keydown.enter.self="showBadgesDialog = true"
         >
-          <v-card
-            class="palmares-card"
-            hover
-            @click="showFamilyGalleryDialog = true"
-          >
-            <v-card-title class="palmares-card__title palmares-card__title--badges">
-              <v-icon
-                start
-                color="white"
+          <header class="palmares-card__head">
+            <i class="fas fa-award" />
+            Mes succès
+          </header>
+
+          <div class="palmares-card__label">
+            <template v-if="palmaresMode === 'sliding' && slidingYearFrom && slidingYearTo">
+              Glissant · {{ slidingYearFrom }} – {{ slidingYearTo }}
+            </template>
+            <template v-else>
+              3 dernières éditions
+            </template>
+          </div>
+
+          <div class="palmares-card__figure">
+            <span class="palmares-card__number">{{ totalActiveBadges }}</span>
+            <span class="palmares-card__unit">
+              badge{{ totalActiveBadges > 1 ? 's' : '' }} actif{{ totalActiveBadges > 1 ? 's' : '' }}
+            </span>
+          </div>
+
+          <!-- Top 3 des badges les plus rares -->
+          <template v-if="topRarestBadges.length > 0">
+            <div class="palmares-card__subhead">
+              Mes {{ topRarestBadges.length }} badge{{ topRarestBadges.length > 1 ? 's' : '' }} le{{ topRarestBadges.length > 1 ? 's' : '' }} plus rare{{ topRarestBadges.length > 1 ? 's' : '' }}
+            </div>
+            <ul class="palmares-rare">
+              <li
+                v-for="badgeData in topRarestBadges"
+                :key="badgeData.badge.badge"
+                class="palmares-rare__item"
+                :style="{ '--badge-color': badgeData.badge.color }"
               >
-                fas fa-award
-              </v-icon>
-              Mes Succès
-            </v-card-title>
-            <v-card-text class="palmares-card__body">
-              <!-- Total badges actifs -->
-              <div class="palmares-card__points">
-                <div class="palmares-card__mode-label">
-                  <span v-if="palmaresMode === 'sliding' && slidingYearFrom && slidingYearTo">
-                    {{ slidingYearFrom }} - {{ slidingYearTo }}
-                  </span>
-                  <span v-else>
-                    Tous les badges
-                  </span>
-                </div>
-                <div class="palmares-card__points-value palmares-card__points-value--badges">
-                  {{ totalActiveBadges }}
-                </div>
-                <div class="palmares-card__points-label">
-                  Badge{{ totalActiveBadges > 1 ? 's' : '' }} actif{{ totalActiveBadges > 1 ? 's' : '' }}
-                </div>
-              </div>
-
-              <!-- Top 3 badges les plus rares -->
-              <div
-                v-if="topRarestBadges.length > 0"
-                class="palmares-badge-previews"
-              >
-                <div
-                  v-for="badgeData in topRarestBadges"
-                  :key="badgeData.badge.badge"
-                  class="palmares-badge-preview"
-                  :style="{
-                    background: `linear-gradient(135deg, ${badgeData.badge.color}22 0%, ${badgeData.badge.color}11 100%)`,
-                    borderColor: badgeData.badge.color
-                  }"
-                  @click.stop="showBadgesDialog = true"
-                >
-                  <div class="palmares-badge-preview__row">
-                    <!-- Icône du badge -->
-                    <div class="palmares-badge-preview__icon-wrapper">
-                      <i
-                        :class="badgeData.badge.icon"
-                        class="palmares-badge-preview__icon"
-                        :style="{ color: badgeData.badge.color }"
-                      />
-                    </div>
-
-                    <!-- Infos du badge -->
-                    <div class="palmares-badge-preview__info">
-                      <div class="palmares-badge-preview__name">
-                        {{ badgeDisplayName(badgeData.badge.badge, badgeTitles) }}
-                      </div>
-                      <div class="palmares-badge-preview__description">
-                        {{ badgeData.badge.description }}
-                      </div>
-                    </div>
-
-                    <!-- Badge type chip -->
-                    <v-chip
-                      size="x-small"
-                      :color="getBadgeTypeColor(badgeData.badge.type)"
-                      variant="flat"
-                      class="palmares-badge-preview__chip"
-                    >
-                      {{ getBadgeTypeLabel(badgeData.badge.type) }}
-                    </v-chip>
+                <BadgeMedallion
+                  :icon="badgeData.badge.icon"
+                  :color="badgeData.badge.color"
+                  :size="46"
+                />
+                <div class="palmares-rare__info">
+                  <div class="palmares-rare__name">
+                    {{ badgeDisplayName(badgeData.badge.badge, badgeTitles) }}
+                  </div>
+                  <div class="palmares-rare__motto">
+                    {{ badgeData.badge.description }}
                   </div>
                 </div>
-              </div>
+                <BadgeTypePill :type="badgeData.badge.type" />
+              </li>
+            </ul>
+          </template>
+          <div
+            v-else
+            class="palmares-card__empty"
+          >
+            <i class="fas fa-trophy" />
+            Obtenez des badges en participant aux A.G.P.A. !
+          </div>
 
-              <!-- Si moins de 3 badges -->
-              <div
-                v-else
-                class="palmares-card__empty-placeholder"
-              >
-                <i class="fas fa-trophy palmares-card__empty-trophy" />
-                <div>Obtenez des badges en participant aux AGPA !</div>
-              </div>
-
-              <div class="palmares-card__cta">
-                Cliquez pour voir la galerie par famille
-              </div>
-            </v-card-text>
-          </v-card>
-        </v-col>
-      </v-row>
-    </v-container>
+          <span class="palmares-card__cta">Voir tous mes badges →</span>
+        </article>
+      </div>
+    </div>
 
     <!-- Dialog Palmarès Unifié -->
     <PalmaresDialog
@@ -695,356 +623,6 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
-
-    <!-- Dialog Galerie par Famille -->
-    <v-dialog
-      v-model="showFamilyGalleryDialog"
-      max-width="1200px"
-      scrollable
-    >
-      <v-card>
-        <v-card-title class="palmares-dialog-title palmares-dialog-title--badges">
-          <v-icon
-            start
-            color="white"
-          >
-            fas fa-users
-          </v-icon>
-          Galerie des Badges par Famille
-        </v-card-title>
-
-        <v-card-text class="palmares-dialog-content palmares-dialog-content--large">
-          <!-- Sélecteur de famille -->
-          <div class="palmares-family-selector">
-            <v-btn-toggle
-              v-model="selectedFamily"
-              mandatory
-              color="primary"
-              variant="outlined"
-              divided
-            >
-              <v-btn
-                value="gueudelot"
-                size="large"
-              >
-                <v-icon start>
-                  fas fa-users
-                </v-icon>
-                Gueudelot
-              </v-btn>
-              <v-btn
-                value="guyomard"
-                size="large"
-              >
-                <v-icon start>
-                  fas fa-users
-                </v-icon>
-                Guyomard
-              </v-btn>
-              <v-btn
-                value="guibert"
-                size="large"
-              >
-                <v-icon start>
-                  fas fa-users
-                </v-icon>
-                Guibert
-              </v-btn>
-            </v-btn-toggle>
-          </div>
-
-          <!-- Message de chargement -->
-          <div
-            v-if="loadingFamilyMembers"
-            class="palmares-empty-state"
-          >
-            <v-progress-circular
-              indeterminate
-              color="primary"
-              size="64"
-            />
-            <div class="palmares-empty-state__text palmares-empty-state__text--muted">
-              Chargement des membres de la famille...
-            </div>
-          </div>
-
-          <!-- Message si pas de membres -->
-          <div
-            v-else-if="!loadingFamilyMembers && familyMembers.length === 0"
-            class="palmares-empty-state"
-          >
-            <v-icon
-              size="64"
-              color="grey"
-            >
-              fas fa-user-slash
-            </v-icon>
-            <div class="palmares-empty-state__text">
-              Aucun membre actif trouvé pour cette famille
-            </div>
-            <div class="palmares-empty-state__subtext">
-              (Actif = ayant participé aux AGPA ces 3 dernières années)
-            </div>
-          </div>
-
-          <!-- Galerie des membres -->
-          <v-row v-else>
-            <v-col
-              v-for="member in familyMembers"
-              :key="member.userId"
-              cols="12"
-              sm="6"
-              md="4"
-              lg="3"
-            >
-              <v-card
-                class="member-card"
-                hover
-                elevation="2"
-                @click="showMemberDetails(member)"
-              >
-                <!-- Avatar -->
-                <div class="member-card__avatar-wrapper">
-                  <v-avatar
-                    size="120"
-                    class="member-card__avatar"
-                  >
-                    <img
-                      :src="`/files/avatars/${String(member.userId).padStart(3, '0')}.png`"
-                      :alt="member.username"
-                      @error="onAvatarError"
-                    >
-                  </v-avatar>
-                </div>
-
-                <!-- Nom d'utilisateur -->
-                <v-card-title class="member-card__title">
-                  {{ member.username }}
-                </v-card-title>
-
-                <!-- Badge principal (le plus rare) -->
-                <v-card-text
-                  v-if="member.mainBadge"
-                  class="member-card__badge-wrapper"
-                >
-                  <div class="member-card__main-badge">
-                    <div class="member-card__badge-icon-row">
-                      <i
-                        :class="member.mainBadge.icon"
-                        class="member-card__badge-icon"
-                        :style="{ color: member.mainBadge.color || '#ffffff' }"
-                      />
-                    </div>
-                    <div class="member-card__badge-name">
-                      {{ member.mainBadge.title || member.mainBadge.badge }}
-                    </div>
-                    <div class="member-card__badge-description">
-                      {{ member.mainBadge.description }}
-                    </div>
-                    <div class="member-card__badge-year">
-                      Édition {{ member.mainBadge.year }}
-                    </div>
-                  </div>
-                </v-card-text>
-
-                <!-- Si pas de badge -->
-                <v-card-text
-                  v-else
-                  class="member-card__badge-wrapper"
-                >
-                  <div class="member-card__no-badge">
-                    <i class="fas fa-medal member-card__no-badge-icon" />
-                    <div class="member-card__no-badge-text">
-                      Aucun badge obtenu
-                    </div>
-                  </div>
-                </v-card-text>
-
-                <!-- Nombre total de badges obtenus -->
-                <v-card-actions class="member-card__actions">
-                  <v-chip
-                    v-if="member.totalBadges > 0"
-                    color="primary"
-                    variant="tonal"
-                    size="small"
-                  >
-                    <v-icon
-                      start
-                      size="small"
-                    >
-                      fas fa-award
-                    </v-icon>
-                    {{ member.totalBadges }} badge{{ member.totalBadges > 1 ? 's' : '' }}
-                  </v-chip>
-                  <v-chip
-                    v-else
-                    color="grey"
-                    variant="tonal"
-                    size="small"
-                  >
-                    <v-icon
-                      start
-                      size="small"
-                    >
-                      fas fa-medal
-                    </v-icon>
-                    En attente
-                  </v-chip>
-                </v-card-actions>
-              </v-card>
-            </v-col>
-          </v-row>
-        </v-card-text>
-
-        <v-card-actions>
-          <v-spacer />
-          <v-btn
-            variant="text"
-            color="primary"
-            @click="showFamilyGalleryDialog = false"
-          >
-            Fermer
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
-    <!-- Dialog modale pour afficher tous les badges d'un membre -->
-    <v-dialog
-      v-model="memberDetailsDialog"
-      max-width="800"
-      scrollable
-    >
-      <v-card v-if="selectedMember">
-        <!-- En-tête avec avatar et nom -->
-        <v-card-title class="palmares-member-dialog__title">
-          <div class="palmares-member-dialog__header">
-            <v-avatar
-              size="80"
-              class="palmares-member-dialog__avatar"
-            >
-              <img
-                :src="`/files/avatars/${String(selectedMember.userId).padStart(3, '0')}.png`"
-                :alt="selectedMember.username"
-                @error="onAvatarError"
-              >
-            </v-avatar>
-            <div>
-              <div class="palmares-member-dialog__name">
-                {{ selectedMember.username }}
-              </div>
-              <div class="palmares-member-dialog__count">
-                <v-icon
-                  start
-                  color="white"
-                  size="small"
-                >
-                  fas fa-award
-                </v-icon>
-                {{ selectedMember.totalBadges }} badge{{ selectedMember.totalBadges > 1 ? 's' : '' }} obtenu{{ selectedMember.totalBadges > 1 ? 's' : '' }}
-              </div>
-            </div>
-          </div>
-        </v-card-title>
-
-        <!-- Corps avec la liste des badges -->
-        <v-card-text class="palmares-member-dialog__content">
-          <div v-if="selectedMember.allBadges && selectedMember.allBadges.length > 0">
-            <div
-              v-for="badge in selectedMember.allBadges"
-              :key="`${badge.badge}_${badge.year}_${badge.type}`"
-              class="palmares-member-dialog__badge-item"
-            >
-              <v-card
-                :style="{
-                  border: `2px solid ${badge.color || '#ccc'}`,
-                  background: `linear-gradient(135deg, ${badge.color || '#ccc'}22 0%, ${badge.color || '#ccc'}11 100%)`
-                }"
-                elevation="1"
-              >
-                <v-card-text class="palmares-member-dialog__badge-body">
-                  <div class="palmares-member-dialog__badge-row">
-                    <!-- Icône du badge -->
-                    <div class="palmares-member-dialog__badge-icon-wrapper">
-                      <i
-                        :class="badge.icon"
-                        class="palmares-member-dialog__badge-icon"
-                        :style="{ color: badge.color || 'inherit' }"
-                      />
-                    </div>
-
-                    <!-- Infos du badge -->
-                    <div class="palmares-member-dialog__badge-info">
-                      <div class="palmares-member-dialog__badge-name">
-                        {{ badge.title || badge.badge }}
-                      </div>
-                      <div class="palmares-member-dialog__badge-description">
-                        {{ badge.description }}
-                      </div>
-                      <div class="palmares-member-dialog__badge-chips">
-                        <v-chip
-                          size="small"
-                          :color="getBadgeTypeColor(badge.type)"
-                          variant="flat"
-                        >
-                          <v-icon
-                            start
-                            size="x-small"
-                          >
-                            {{ getBadgeTypeIcon(badge.type) }}
-                          </v-icon>
-                          {{ getBadgeTypeLabel(badge.type) }}
-                        </v-chip>
-                        <v-chip
-                          size="small"
-                          color="grey"
-                          variant="tonal"
-                        >
-                          <v-icon
-                            start
-                            size="x-small"
-                          >
-                            fas fa-calendar
-                          </v-icon>
-                          {{ badge.year }}
-                        </v-chip>
-                      </div>
-                    </div>
-                  </div>
-                </v-card-text>
-              </v-card>
-            </div>
-          </div>
-
-          <!-- Message si aucun badge -->
-          <div
-            v-else
-            class="palmares-empty-state"
-          >
-            <v-icon
-              size="64"
-              color="grey-lighten-2"
-            >
-              fas fa-medal
-            </v-icon>
-            <div class="palmares-empty-state__text">
-              Aucun badge obtenu sur les 3 dernières années
-            </div>
-          </div>
-        </v-card-text>
-
-        <!-- Actions -->
-        <v-card-actions class="palmares-member-dialog__actions">
-          <v-btn
-            color="primary"
-            variant="text"
-            @click="memberDetailsDialog = false"
-          >
-            Fermer
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
   </div>
 </template>
 
@@ -1055,12 +633,20 @@ import store, { mapState } from '../../stores/helpers';
 import { parseAxiosResponse, getPeopleAvatar } from '../../middleware/CommonHelper';
 import BadgeCard from '../../components/BadgeCard.vue';
 import PalmaresDialog from '../../components/PalmaresDialog.vue';
+import AwardBadges from '../../components/AwardBadges.vue';
+import BadgeMedallion from '../../components/badges/BadgeMedallion.vue';
+import BadgeTypePill from '../../components/badges/BadgeTypePill.vue';
+import AgpaPageHeader from './components/AgpaPageHeader.vue';
 import { getBadgesByType, badgeDisplayName } from '../../middleware/badgesMetadata';
 
 export default {
     name: 'Palmares',
     components: {
+        AgpaPageHeader,
+        AwardBadges,
         BadgeCard,
+        BadgeMedallion,
+        BadgeTypePill,
         PalmaresDialog
     },
     data: () => ({
@@ -1090,10 +676,10 @@ export default {
         palmaresTab: 'sliding',
         myGlobalRank: null,
         myGlobalAgpas: null,
-        myGlobalAwards: { gold: 0, sylver: 0, bronze: 0, nominated: 0 },
+        myGlobalAwards: { diamond: 0, gold: 0, sylver: 0, bronze: 0, nominated: 0 },
         mySlidingRank: null,
         mySlidingAgpas: null,
-        mySlidingAwards: { gold: 0, sylver: 0, bronze: 0, nominated: 0 },
+        mySlidingAwards: { diamond: 0, gold: 0, sylver: 0, bronze: 0, nominated: 0 },
         myRankChange: null,
         slidingYearFrom: null,
         slidingYearTo: null,
@@ -1105,13 +691,6 @@ export default {
         badgeTitles: {}, // Titres des badges accordés au sexe de la personne (nom masculin → titre affiché), fourni par l'API
         badgeRarity: {}, // Rang de mise en avant de chaque badge (plus petit = plus remarquable), fourni par l'API
         badgeFilter: 'all', // Filter for badges dialog: all, obtained, active, almostCombo, neverObtained
-        // Galerie par famille
-        showFamilyGalleryDialog: false,
-        selectedFamily: 'gueudelot',
-        familyMembers: [],
-        loadingFamilyMembers: false,
-        memberDetailsDialog: false,
-        selectedMember: null,
         // Barre de contrôles
         palmaresMode: 'sliding',
         selectedSlidingPeriod: null,
@@ -1373,16 +952,6 @@ export default {
         }
     },
     watch: {
-        selectedFamily() {
-            if (this.showFamilyGalleryDialog) {
-                this.loadFamilyMembers();
-            }
-        },
-        showFamilyGalleryDialog(newVal) {
-            if (newVal) {
-                this.loadFamilyMembers();
-            }
-        },
         palmaresMode() {
             if (this.initialized) this.reloadPalmaresData();
         },
@@ -1526,6 +1095,12 @@ export default {
             }
         },
 
+        // Affiche une photo du diaporama choisie par ses points de pagination
+        showPhoto(index) {
+            this.currentPhotoIndex = index;
+            this.startSlideshow();
+        },
+
         stopSlideshow() {
             if (this.slideshowTimer) {
                 clearInterval(this.slideshowTimer);
@@ -1596,6 +1171,7 @@ export default {
                 this.myGlobalAgpas = myEntry.totalPoints || 0;
                 this.myGlobalAwards = {
                     gold: myEntry.awards?.gold || 0,
+                    diamond: myEntry.awards?.diamond || 0,
                     sylver: myEntry.awards?.sylver || 0,
                     bronze: myEntry.awards?.bronze || 0,
                     nominated: myEntry.awards?.nominated || 0
@@ -1612,6 +1188,7 @@ export default {
                 this.mySlidingAgpas = myEntry.totalPoints || 0;
                 this.mySlidingAwards = {
                     gold: myEntry.awards?.gold || 0,
+                    diamond: myEntry.awards?.diamond || 0,
                     sylver: myEntry.awards?.sylver || 0,
                     bronze: myEntry.awards?.bronze || 0,
                     nominated: myEntry.awards?.nominated || 0
@@ -1969,6 +1546,7 @@ export default {
                 this.myGlobalAgpas = myEntry.totalPoints || 0;
                 this.myGlobalAwards = {
                     gold: myEntry.awards?.gold || 0,
+                    diamond: myEntry.awards?.diamond || 0,
                     sylver: myEntry.awards?.sylver || 0,
                     bronze: myEntry.awards?.bronze || 0,
                     nominated: myEntry.awards?.nominated || 0
@@ -1983,6 +1561,7 @@ export default {
                 this.mySlidingAgpas = myEntry.totalPoints || 0;
                 this.mySlidingAwards = {
                     gold: myEntry.awards?.gold || 0,
+                    diamond: myEntry.awards?.diamond || 0,
                     sylver: myEntry.awards?.sylver || 0,
                     bronze: myEntry.awards?.bronze || 0,
                     nominated: myEntry.awards?.nominated || 0
@@ -2030,62 +1609,6 @@ export default {
             }
 
             this.mySlidingBadges = slidingBadges;
-        },
-
-        // Méthodes pour la galerie par famille
-        async loadFamilyMembers() {
-            this.loadingFamilyMembers = true;
-            try {
-                const response = await axios.get(`/api/agpa/family-badges/${this.selectedFamily}`);
-                if (response.data.success) {
-                    this.familyMembers = response.data.members || [];
-                } else {
-                    console.error('Erreur lors du chargement des membres:', response.data);
-                    this.familyMembers = [];
-                }
-            } catch (error) {
-                console.error('Erreur lors du chargement des membres de la famille:', error);
-                this.familyMembers = [];
-            } finally {
-                this.loadingFamilyMembers = false;
-            }
-        },
-
-        showMemberDetails(member) {
-            this.selectedMember = member;
-            this.memberDetailsDialog = true;
-        },
-
-        onAvatarError(event) {
-            // Fallback to default avatar if image not found
-            event.target.src = '/files/avatars/default.png';
-        },
-
-        getBadgeTypeLabel(type) {
-            const labels = {
-                voter: 'Votant',
-                photographer: 'Photographe',
-                combo: 'Combo'
-            };
-            return labels[type] || type;
-        },
-
-        getBadgeTypeColor(type) {
-            const colors = {
-                voter: 'blue',
-                photographer: 'green',
-                combo: 'purple'
-            };
-            return colors[type] || 'grey';
-        },
-
-        getBadgeTypeIcon(type) {
-            const icons = {
-                voter: 'fas fa-vote-yea',
-                photographer: 'fas fa-camera',
-                combo: 'fas fa-star'
-            };
-            return icons[type] || 'fas fa-medal';
         },
 
         // Vérifie si un badge est actif pour la période sélectionnée
@@ -2162,38 +1685,122 @@ export default {
 <style lang="scss" scoped>
 @use '../../themes/global.scss' as *;
 @use '../../themes/agpa-tokens' as *;
+@use '@/themes/gala' as *;
 
 // ============================================
-// Gradients de page
+// Page
 // ============================================
-$gradient-palmares: linear-gradient(135deg, rgb(var(--v-theme-primary)) 0%, rgb(var(--v-theme-secondary)) 100%);
+.palmares-page {
+  padding-bottom: 48px;
+}
+
+.palmares {
+  max-width: 1136px;
+  margin: 18px auto 0;
+}
 
 // ============================================
-// Toolbar (existant)
+// Debug panel (admin)
+// ============================================
+.palmares-debug {
+  @include gala-card(false);
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  border-color: rgba(240, 166, 74, .6);
+
+  &__title {
+    @include gala-smallcaps(13px, .2em);
+    color: $gala-warn;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  &__autocomplete {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+}
+
+// ============================================
+// Barre d'outils
 // ============================================
 .palmares-toolbar {
-  border-radius: 12px;
-  padding: 12px 20px;
-  margin-bottom: 20px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.palmares-toolbar-inner {
   display: flex;
   align-items: center;
-  gap: 16px;
   flex-wrap: wrap;
+  gap: 12px 14px;
+  padding: 12px 16px;
+  margin-bottom: 22px;
+  border-radius: $gala-radius;
+  background: linear-gradient(180deg, #2a2b30, #222327);
+  border: 1px solid rgba(226, 192, 107, .28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 8px 20px rgba(0, 0, 0, .25);
+  position: relative;
+
+  // Filet doré en bas de la bande
+  &::after {
+    content: '';
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    bottom: -1px;
+    height: 1px;
+    background: $gala-gold-line;
+  }
+
+  &__data.v-btn {
+    height: 40px;
+    padding: 0 18px;
+    letter-spacing: .14em;
+  }
+
+  &__data-icon {
+    margin-right: 8px;
+    font-size: 13px;
+  }
 }
 
-.palmares-toolbar-icon {
-  color: rgb(var(--v-theme-on-surface));
-  opacity: 0.5;
+.palmares-seg {
+  @include gala-segmented(40px);
 }
 
-.palmares-period-btn {
-  text-transform: none;
-  font-weight: 600;
-  letter-spacing: 0;
+.palmares-pill {
+  @include gala-pill(40px);
+
+  &--button {
+    cursor: pointer;
+    transition: border-color .2s ease, box-shadow .2s ease;
+
+    &:hover:not(:disabled) {
+      border-color: $gala-border-strong;
+      box-shadow: 0 0 8px rgba(226, 192, 107, .3);
+    }
+
+    &:disabled {
+      opacity: .4;
+      cursor: default;
+    }
+  }
+
+  &__icon {
+    color: $gala-gold;
+    font-size: 13px;
+  }
+
+  &__caret {
+    color: $gala-gold;
+    font-size: 12px;
+    margin-left: 2px;
+  }
 }
 
 .palmares-period-card {
@@ -2201,244 +1808,248 @@ $gradient-palmares: linear-gradient(135deg, rgb(var(--v-theme-primary)) 0%, rgb(
   padding: 16px 24px 8px;
 
   :deep(.v-slider-thumb__label) {
-    color: white !important;
+    color: $gala-btn-text !important;
+    font-weight: 600;
   }
 }
 
 .palmares-period-label {
-  font-size: 0.85em;
-  opacity: 0.6;
-  margin-bottom: 4px;
+  @include gala-smallcaps(12px, .18em);
+  color: $gala-gold;
+  margin-bottom: 30px;
 }
 
 .palmares-period-range {
   display: flex;
   justify-content: space-between;
-  font-size: 0.75em;
-  opacity: 0.4;
+  font-size: .75em;
+  color: $gala-muted;
   margin-top: -4px;
   padding: 0 2px;
 }
 
-.palmares-toolbar-separator {
-  width: 1px;
-  height: 28px;
-  background: rgba(var(--v-theme-on-surface), 0.12);
-  flex-shrink: 0;
-}
-
-.palmares-toolbar-toggle {
-  :deep(.v-btn-group) {
-    background: transparent;
-  }
-
-  :deep(.v-btn) {
-    text-transform: none;
-    font-weight: 500;
-    letter-spacing: 0;
-    background: rgba(var(--v-theme-on-surface), 0.08) !important;
-    color: rgba(var(--v-theme-on-surface), 0.6) !important;
-  }
-
-  :deep(.v-btn--active) {
-    color: white !important;
-    background: rgb(var(--v-theme-primary)) !important;
-    font-weight: 700;
-  }
-}
-
 // ============================================
-// Debug panel
-// ============================================
-.palmares-debug {
-  margin-bottom: 20px;
-  border: 2px solid rgb(var(--v-theme-warning));
-
-  &__title {
-    background: rgb(var(--v-theme-warning));
-    color: white;
-    padding: 10px 20px;
-  }
-
-  &__content {
-    padding: 15px 20px;
-  }
-
-  &__row {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-  }
-
-  &__autocomplete {
-    flex: 1;
-  }
-
-  &__chip {
-    font-weight: bold;
-  }
-}
-
-// ============================================
-// Cartes Palmarès & Mes Succès
+// Cartes Palmarès & Mes succès
 // ============================================
 .palmares-cards {
-  margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
 }
 
 .palmares-card {
+  @include gala-card(false);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 0 24px 22px;
   cursor: pointer;
-  transition: transform 0.2s;
-  height: 100%;
+  text-align: center;
+  min-width: 0;
+  transition: box-shadow .25s ease, transform .25s ease, border-color .25s ease;
 
-  &__title {
-    color: white;
-
-    &--palmares {
-      background: $gradient-palmares;
-    }
-
-    &--badges {
-      background: $gradient-badges;
-    }
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    border-color: $gala-border-strong;
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .09),
+      0 18px 36px rgba(0, 0, 0, .4),
+      0 0 22px 3px rgba(226, 192, 107, .5);
   }
 
-  &__body {
-    padding: 30px;
-    text-align: center;
+  &__head {
+    @include gala-smallcaps(14px, .26em);
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 0 -24px;
+    padding: 14px 16px 12px;
+    color: $gala-gold;
+    border-bottom: 1px solid rgba(226, 192, 107, .25);
+    background: linear-gradient(180deg, rgba(226, 192, 107, .10), transparent);
   }
 
-  &__mode-label {
-    font-size: 0.85em;
-    color: rgba(var(--v-theme-on-surface), 0.5);
-    margin-bottom: 10px;
+  &__label {
+    @include gala-smallcaps(12px, .2em);
+    color: $gala-silver;
   }
 
-  &__points {
-    margin-bottom: 25px;
+  &__figure {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1;
   }
 
-  &__points-value {
-    font-size: 3em;
-    font-weight: bold;
-    margin-bottom: 5px;
-
-    &--palmares {
-      color: rgb(var(--v-theme-primary));
-    }
-
-    &--badges {
-      color: #fa709a;
-    }
+  &__number {
+    @include gala-gold-text;
+    font-family: $gala-font-serif;
+    font-weight: 700;
+    font-size: 76px;
+    line-height: 1;
+    font-variant-numeric: lining-nums;
+    padding: 0 .1em;
   }
 
-  &__points-label {
-    font-size: 0.9em;
-    color: rgba(var(--v-theme-on-surface), 0.5);
-  }
-
-  &__empty-icon {
-    font-size: 2.5em;
-    margin-bottom: 10px;
-  }
-
-  &__empty-smiley {
-    color: rgb(var(--v-theme-warning));
-  }
-
-  &__empty-text {
-    font-size: 1em;
-    color: rgba(var(--v-theme-on-surface), 0.5);
+  &__unit {
+    font-family: $gala-font-serif;
     font-style: italic;
+    font-size: 18px;
+    color: $gala-silver;
+    margin-top: 4px;
   }
 
-  &__empty-placeholder {
-    padding: 30px;
-    color: rgba(var(--v-theme-on-surface), 0.4);
+  &__subhead {
+    @include gala-smallcaps(12px, .2em);
+    color: $gala-gold;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    &::before,
+    &::after {
+      content: '';
+      flex: 1 1 auto;
+      height: 1px;
+      background: $gala-gold-line;
+    }
+  }
+
+  &__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 18px 0;
+    font-family: $gala-font-serif;
     font-style: italic;
+    font-size: 19px;
+    color: $gala-silver;
+
+    i {
+      font-size: 40px;
+      color: $gala-gold;
+      opacity: .7;
+    }
   }
 
-  &__empty-trophy {
-    font-size: 2em;
-    opacity: 0.3;
-    margin-bottom: 10px;
+  &__awards {
+    justify-content: center;
   }
 
   &__cta {
-    margin-top: 20px;
-    font-size: 0.9em;
-    color: rgba(var(--v-theme-on-surface), 0.4);
+    margin-top: auto;
+    padding-top: 6px;
+    font-family: $gala-font-serif;
     font-style: italic;
+    font-weight: 600;
+    font-size: 17px;
+    color: $gala-gold;
+    transition: color .2s ease;
+  }
+
+  &:hover &__cta {
+    color: $gala-gold-light;
   }
 }
 
 // ============================================
-// Mini-diaporama (10 meilleures photos)
+// Mini-diaporama des meilleures photos
 // ============================================
 .palmares-slideshow {
-  position: relative;
-  width: 100%;
-  height: 200px;
-  margin-bottom: 20px;
-  border-radius: 8px;
-  overflow: hidden;
-  background: #000;
-  cursor: pointer;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
 
-  &__slide {
-    position: absolute;
-    inset: 0;
+  &__frame {
+    position: relative;
+    height: 220px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: $gala-photo-bg;
+    border: 1px solid rgba(226, 192, 107, .3);
+    cursor: zoom-in;
   }
 
   &__img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     display: block;
   }
 
   &__caption {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    padding: 24px 12px 8px;
-    background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
-    color: #fff;
-    font-size: 0.85em;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
   }
 
   &__title {
+    font-family: $gala-font-serif;
+    font-style: italic;
     font-weight: 600;
-  }
-
-  &__sep {
-    opacity: 0.5;
+    font-size: 18px;
+    color: $gala-ivory;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
   }
 
   &__year {
-    opacity: 0.85;
+    font-size: 13px;
+    color: $gala-muted;
+    font-variant-numeric: lining-nums;
+    flex: 0 0 auto;
   }
 
-  &__award {
-    margin-left: 4px;
+  &__dots {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
 
-    &--diamond { color: #c3f1ff; }
-    &--gold { color: #ffd700; }
-    &--sylver { color: #c0c0c0; }
-    &--bronze { color: #cd7f32; }
-    &--nominated { color: rgba(255, 255, 255, 0.6); }
+  &__dot {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    position: relative;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      background: rgba(226, 192, 107, .3);
+      transition: background .2s ease, transform .2s ease;
+    }
+
+    &.is-active::before {
+      background: $gala-gold;
+      transform: scale(1.3);
+      box-shadow: 0 0 6px rgba(226, 192, 107, .6);
+    }
   }
 }
 
 .slideshow-fade-enter-active,
 .slideshow-fade-leave-active {
-  transition: opacity 0.6s ease;
+  transition: opacity .6s ease;
 }
 
 .slideshow-fade-enter-from,
@@ -2447,105 +2058,129 @@ $gradient-palmares: linear-gradient(135deg, rgb(var(--v-theme-primary)) 0%, rgb(
 }
 
 // ============================================
-// Répartition des récompenses
+// Badges les plus rares
 // ============================================
-.palmares-awards {
+.palmares-rare {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  align-self: stretch;
   display: flex;
-  justify-content: center;
-  gap: 20px;
-  flex-wrap: wrap;
-  margin-bottom: 15px;
+  flex-direction: column;
+  gap: 10px;
 
   &__item {
-    text-align: center;
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 5px;
-  }
-
-  &__icon {
-    font-size: 0.8em;
-
-    &--gold { color: $award-gold; }
-    &--silver { color: $award-silver; }
-    &--bronze { color: $award-bronze; }
-    &--nominated { color: $award-nominated; }
-  }
-
-  &__count {
-    font-size: 1.6em;
-    font-weight: bold;
-
-    &--gold { color: $award-gold; }
-    &--silver { color: $award-silver; }
-    &--bronze { color: $award-bronze; }
-    &--nominated { color: $award-nominated; }
-  }
-}
-
-// ============================================
-// Aperçu des badges (top 3 rarest)
-// ============================================
-.palmares-badge-previews {
-  margin-bottom: 15px;
-}
-
-.palmares-badge-preview {
-  margin-bottom: 10px;
-  padding: 12px;
-  border-radius: 8px;
-  border: 2px solid;
-  cursor: pointer;
-  transition: transform 0.2s;
-
-  &:hover {
-    transform: scale(1.02);
-  }
-
-  &__row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  &__icon-wrapper {
-    min-width: 50px;
-    height: 50px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    background: rgb(var(--v-theme-surface));
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  }
-
-  &__icon {
-    font-size: 1.5em;
+    gap: 14px;
+    padding: 8px 14px 8px 10px;
+    text-align: left;
+    border-radius: $gala-radius;
+    border: 1px solid color-mix(in srgb, var(--badge-color) 55%, transparent);
+    background:
+      radial-gradient(ellipse 60% 120% at 0% 50%, color-mix(in srgb, var(--badge-color) 22%, transparent), transparent 70%),
+      rgba(0, 0, 0, .18);
   }
 
   &__info {
-    flex: 1;
-    text-align: left;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   &__name {
-    font-weight: 600;
-    font-size: 0.95em;
-    color: rgba(var(--v-theme-on-surface), 0.87);
-    margin-bottom: 2px;
+    font-family: $gala-font-script;
+    font-weight: 700;
+    font-size: 30px;
+    line-height: 1;
+    color: color-mix(in srgb, var(--badge-color) 65%, white);
+    text-shadow: 0 0 10px color-mix(in srgb, var(--badge-color) 45%, transparent);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-bottom: 2px;
   }
 
-  &__description {
-    font-size: 0.75em;
-    color: rgba(var(--v-theme-on-surface), 0.5);
-  }
-
-  &__chip {
-    min-width: 70px;
+  &__motto {
+    font-family: $gala-font-serif;
+    font-style: italic;
+    font-size: 15px;
+    color: $gala-silver;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
+// ============================================
+// Téléphone
+// ============================================
+@include gala-mobile {
+  .palmares {
+    margin: 12px 16px 0;
+  }
+
+  .palmares-toolbar {
+    padding: 10px 12px;
+    gap: 10px;
+
+    .v-spacer {
+      display: none;
+    }
+  }
+
+  .palmares-seg {
+    flex: 1 1 100%;
+
+    > button {
+      flex: 1 1 50%;
+    }
+  }
+
+  .palmares-pill--button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .palmares-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .palmares-card {
+    padding: 0 16px 18px;
+
+    &__head {
+      margin: 0 -16px;
+    }
+
+    &__number {
+      font-size: 64px;
+    }
+  }
+
+  .palmares-slideshow__frame {
+    height: 190px;
+  }
+
+  .palmares-rare {
+    &__item {
+      gap: 10px;
+      padding: 8px 10px 8px 8px;
+    }
+
+    &__name {
+      font-size: 26px;
+    }
+
+    &__motto {
+      font-size: 14px;
+    }
+  }
+
+  .palmares-period-card {
+    min-width: 280px;
+  }
+}
 // ============================================
 // Dialogs communs
 // ============================================
@@ -2627,194 +2262,4 @@ $gradient-palmares: linear-gradient(135deg, rgb(var(--v-theme-primary)) 0%, rgb(
   }
 }
 
-// ============================================
-// Sélecteur de famille
-// ============================================
-.palmares-family-selector {
-  margin-bottom: 30px;
-  text-align: center;
-}
-
-// ============================================
-// Carte membre (galerie famille)
-// ============================================
-.member-card {
-  cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
-
-  &:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15) !important;
-  }
-
-  &__avatar-wrapper {
-    text-align: center;
-    padding: 20px 20px 10px;
-  }
-
-  &__avatar {
-    border: 4px solid rgba(var(--v-theme-on-surface), 0.08);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-  }
-
-  &__title {
-    text-align: center;
-    padding: 10px 15px;
-    font-size: 1.1em;
-  }
-
-  &__badge-wrapper {
-    text-align: center;
-    padding: 15px;
-  }
-
-  &__main-badge {
-    padding: 15px;
-    border-radius: 12px;
-    background: $gradient-palmares;
-    color: white;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  }
-
-  &__badge-icon-row {
-    margin-bottom: 8px;
-  }
-
-  &__badge-icon {
-    font-size: 2em;
-  }
-
-  &__badge-name {
-    font-weight: 600;
-    font-size: 0.95em;
-    margin-bottom: 4px;
-  }
-
-  &__badge-description {
-    font-size: 0.75em;
-    opacity: 0.9;
-  }
-
-  &__badge-year {
-    font-size: 0.7em;
-    opacity: 0.7;
-    margin-top: 6px;
-  }
-
-  &__no-badge {
-    padding: 15px;
-    border-radius: 12px;
-    background: rgba(var(--v-theme-on-surface), 0.05);
-    color: rgba(var(--v-theme-on-surface), 0.4);
-  }
-
-  &__no-badge-icon {
-    font-size: 2em;
-    opacity: 0.3;
-  }
-
-  &__no-badge-text {
-    font-size: 0.85em;
-    margin-top: 8px;
-  }
-
-  &__actions {
-    justify-content: center;
-    padding: 10px;
-  }
-}
-
-// ============================================
-// Dialog détails membre
-// ============================================
-.palmares-member-dialog {
-  &__title {
-    background: $gradient-palmares;
-    color: white;
-    padding: 25px;
-  }
-
-  &__header {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-  }
-
-  &__avatar {
-    border: 3px solid white;
-  }
-
-  &__name {
-    font-size: 1.5em;
-    font-weight: 600;
-  }
-
-  &__count {
-    font-size: 0.9em;
-    opacity: 0.9;
-    margin-top: 5px;
-  }
-
-  &__content {
-    padding: 25px;
-    max-height: 500px;
-  }
-
-  &__badge-item {
-    margin-bottom: 15px;
-  }
-
-  &__badge-body {
-    padding: 20px;
-  }
-
-  &__badge-row {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-  }
-
-  &__badge-icon-wrapper {
-    min-width: 60px;
-    height: 60px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    background: rgb(var(--v-theme-surface));
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  }
-
-  &__badge-icon {
-    font-size: 1.8em;
-  }
-
-  &__badge-info {
-    flex: 1;
-  }
-
-  &__badge-name {
-    font-weight: 600;
-    font-size: 1.1em;
-    margin-bottom: 5px;
-  }
-
-  &__badge-description {
-    color: rgba(var(--v-theme-on-surface), 0.5);
-    font-size: 0.9em;
-    margin-bottom: 8px;
-  }
-
-  &__badge-chips {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    flex-wrap: wrap;
-  }
-
-  &__actions {
-    padding: 15px 25px;
-    justify-content: flex-end;
-  }
-}
 </style>
