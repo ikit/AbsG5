@@ -26,27 +26,6 @@
     <!-- Filtres -->
     <div class="family-book__filters">
       <div
-        v-if="showViewToggle"
-        class="family-book__seg family-book__views"
-        role="group"
-        aria-label="Vue de la galerie"
-      >
-        <button
-          type="button"
-          :aria-pressed="false"
-          @click="$emit('update:view', 'all')"
-        >
-          Tous les badges
-        </button>
-        <button
-          type="button"
-          class="is-active"
-          :aria-pressed="true"
-        >
-          Grimoire familial
-        </button>
-      </div>
-      <div
         class="family-book__seg family-book__families"
         role="group"
         aria-label="Famille"
@@ -205,11 +184,7 @@ const cache = new Map();
 export default {
     name: 'FamilyBook',
     components: { FamilyPortrait },
-    props: {
-        // Affiche la bascule « Tous les badges / Grimoire familial »
-        showViewToggle: { type: Boolean, default: false }
-    },
-    emits: ['close', 'update:view', 'select'],
+    emits: ['close', 'select'],
     data: () => ({
         family: null,
         book: null,

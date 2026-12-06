@@ -69,3 +69,42 @@ export function splitBadgesForPeriod(history, metadata, from, to, rarity = {}) {
         total: metadata.length
     };
 }
+
+/**
+ * Période glissante qui se termine en `to`
+ * @param to dernière édition de la période, ou null pour toutes les éditions
+ * @return { from, to }, ou null
+ */
+export function slidingPeriod(to) {
+    return to ? { from: to - PERIOD_LENGTH + 1, to } : null;
+}
+
+/**
+ * Bornes du curseur de période d'après les obtentions de la galerie des badges
+ * @param holders { badge: [{ userId, years }] }
+ * @return { min, max } : dernière année de la première et de la dernière période possibles, ou null sans données
+ */
+export function holdersPeriodBounds(holders) {
+    const years = Object.values(holders || {}).flatMap(list => (list || []).flatMap(h => h.years || []));
+    if (!years.length) return null;
+    const first = Math.min(...years);
+    const last = Math.max(...years);
+    return { min: clampPeriod(first, first, last), max: last };
+}
+
+/**
+ * Ne garde, pour chaque badge, que les obtentions de la période : les années hors période
+ * sont retirées et les personnes qui n'en ont plus aucune disparaissent
+ * @param holders { badge: [{ userId, years }] }
+ * @param period { from, to }, ou null pour tout garder
+ */
+export function holdersInPeriod(holders, period) {
+    if (!period) return holders || {};
+    const result = {};
+    for (const [badge, list] of Object.entries(holders || {})) {
+        result[badge] = (list || [])
+            .map(h => ({ ...h, years: (h.years || []).filter(y => y >= period.from && y <= period.to) }))
+            .filter(h => h.years.length > 0);
+    }
+    return result;
+}

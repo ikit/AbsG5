@@ -475,6 +475,7 @@
     <BadgesAdminGallery
       v-model="showBadgesGallery"
       :view="badgesGalleryView"
+      :year-to="palmaresMode === 'sliding' ? slidingYearTo : null"
       @select-person="openPersonSuccess"
     />
 

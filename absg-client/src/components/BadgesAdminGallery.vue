@@ -9,9 +9,7 @@
   >
     <FamilyBook
       v-if="currentView === 'book'"
-      show-view-toggle
       @close="show = false"
-      @update:view="currentView = $event"
       @select="$emit('select-person', $event)"
     />
     <v-card
@@ -43,26 +41,6 @@
 
       <!-- Filtres -->
       <div class="gallery__filters">
-        <div
-          class="gallery__seg gallery__views"
-          role="group"
-          aria-label="Vue de la galerie"
-        >
-          <button
-            type="button"
-            class="is-active"
-            :aria-pressed="true"
-          >
-            Tous les badges
-          </button>
-          <button
-            type="button"
-            :aria-pressed="false"
-            @click="currentView = 'book'"
-          >
-            Grimoire familial
-          </button>
-        </div>
         <v-text-field
           v-model="search"
           prepend-inner-icon="fas fa-search"
@@ -75,6 +53,81 @@
           density="compact"
           class="gallery__field gallery__search"
         />
+        <div
+          class="gallery__seg"
+          role="group"
+          aria-label="Type de badge"
+        >
+          <button
+            v-for="option in typeOptions"
+            :key="option.value"
+            type="button"
+            :class="{ 'is-active': type === option.value }"
+            :aria-pressed="type === option.value"
+            @click="type = option.value"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+        <v-menu
+          v-model="showPeriod"
+          :close-on-content-click="false"
+          :disabled="!periodBounds"
+          location="bottom"
+        >
+          <template #activator="{ props }">
+            <button
+              v-bind="props"
+              type="button"
+              class="gallery__period"
+              :disabled="!periodBounds"
+            >
+              <i class="fas fa-calendar-alt gallery__period-icon" />
+              <template v-if="period">
+                {{ period.from }} – {{ period.to }}
+              </template>
+              <template v-else>
+                Toutes les éditions
+              </template>
+              <i class="fas fa-caret-down gallery__period-caret" />
+            </button>
+          </template>
+          <v-card
+            v-if="periodBounds"
+            class="gallery__period-card"
+          >
+            <div class="gallery__period-label">
+              Période glissante (3 ans)
+            </div>
+            <v-slider
+              :model-value="periodYearTo || periodBounds.max"
+              :min="periodBounds.min"
+              :max="periodBounds.max"
+              :step="1"
+              show-ticks="always"
+              thumb-label="always"
+              color="#e2c06b"
+              hide-details
+              @update:model-value="periodYearTo = $event"
+            >
+              <template #thumb-label="{ modelValue: thumbYear }">
+                {{ thumbYear - 2 }}-{{ thumbYear }}
+              </template>
+            </v-slider>
+            <div class="gallery__period-range">
+              <span>{{ periodBounds.min - 2 }}</span>
+              <span>{{ periodBounds.max }}</span>
+            </div>
+            <button
+              type="button"
+              class="gallery__period-all"
+              :class="{ 'is-active': !periodYearTo }"
+              @click="periodYearTo = null; showPeriod = false"
+            >
+              Toutes les éditions
+            </button>
+          </v-card>
+        </v-menu>
         <v-autocomplete
           v-model="personId"
           :items="people"
@@ -114,27 +167,17 @@
             </span>
           </template>
         </v-autocomplete>
-        <div
-          class="gallery__seg"
-          role="group"
-          aria-label="Type de badge"
-        >
-          <button
-            v-for="option in typeOptions"
-            :key="option.value"
-            type="button"
-            :class="{ 'is-active': type === option.value }"
-            :aria-pressed="type === option.value"
-            @click="type = option.value"
-          >
-            {{ option.label }}
-          </button>
-        </div>
       </div>
       <div class="gallery__count">
         {{ counts.total }} badge{{ counts.total > 1 ? 's' : '' }}
-        · {{ counts.obtained }} obtenu{{ counts.obtained > 1 ? 's' : '' }} au moins une fois
-        · {{ counts.never }} jamais obtenu{{ counts.never > 1 ? 's' : '' }}
+        <template v-if="period">
+          · {{ counts.obtained }} obtenu{{ counts.obtained > 1 ? 's' : '' }} de {{ period.from }} à {{ period.to }}
+          · {{ counts.never }} non obtenu{{ counts.never > 1 ? 's' : '' }} sur la période
+        </template>
+        <template v-else>
+          · {{ counts.obtained }} obtenu{{ counts.obtained > 1 ? 's' : '' }} au moins une fois
+          · {{ counts.never }} jamais obtenu{{ counts.never > 1 ? 's' : '' }}
+        </template>
       </div>
 
       <!-- Grille -->
@@ -169,7 +212,7 @@
             v-for="badge in filteredBadges"
             :key="badge.badge"
             :badge="badge"
-            :holders="holders[badge.badge] || []"
+            :holders="periodHolders[badge.badge] || []"
             :users="usersById"
             :feminine-titles="feminineTitles"
             :person-id="personId"
@@ -196,6 +239,7 @@ import BadgeCard from './BadgeCard.vue';
 import FamilyBook from './badges/FamilyBook.vue';
 import { BADGES_METADATA } from '../middleware/badgesMetadata';
 import { parseAxiosResponse } from '../middleware/CommonHelper';
+import { holdersInPeriod, holdersPeriodBounds, slidingPeriod } from '../middleware/badgesPeriod';
 
 const TYPE_ORDER = { voter: 0, photographer: 1, combo: 2 };
 
@@ -205,7 +249,8 @@ function normalize(text) {
 }
 
 // Galerie des badges, en deux vues :
-// - « Tous les badges » : chaque badge, sa condition et qui l'a obtenu ;
+// - « Tous les badges » : chaque badge, sa condition et qui l'a obtenu, sur toutes les éditions
+//   ou sur une période glissante de 3 ans ;
 // - « Grimoire familial » : les membres d'une famille par génération, avec leur titre principal.
 export default {
     name: 'BadgesAdminGallery',
@@ -213,7 +258,9 @@ export default {
     props: {
         modelValue: { type: Boolean, default: false },
         // Vue affichée à l'ouverture : 'all' (tous les badges) ou 'book' (grimoire familial)
-        view: { type: String, default: 'all' }
+        view: { type: String, default: 'all' },
+        // Période glissante à l'ouverture (dernière édition), ou null pour toutes les éditions
+        yearTo: { type: Number, default: null }
     },
     emits: ['update:modelValue', 'select-person'],
     data: () => ({
@@ -224,6 +271,8 @@ export default {
         search: '',
         personId: null,
         type: 'all',
+        periodYearTo: null,
+        showPeriod: false,
         people: [],
         holders: {},
         feminineTitles: {},
@@ -248,18 +297,28 @@ export default {
         allBadges() {
             return [...BADGES_METADATA].sort((a, b) => TYPE_ORDER[a.type] - TYPE_ORDER[b.type]);
         },
+        periodBounds() {
+            return holdersPeriodBounds(this.holders);
+        },
+        period() {
+            return slidingPeriod(this.periodYearTo);
+        },
+        // Obtentions de chaque badge sur la période choisie
+        periodHolders() {
+            return holdersInPeriod(this.holders, this.period);
+        },
         filteredBadges() {
             const words = normalize(this.search).split(/\s+/).filter(Boolean);
             return this.allBadges.filter(badge => {
                 if (this.type !== 'all' && badge.type !== this.type) return false;
-                if (this.personId && !(this.holders[badge.badge] || []).some(h => h.userId === this.personId)) return false;
+                if (this.personId && !(this.periodHolders[badge.badge] || []).some(h => h.userId === this.personId)) return false;
                 if (!words.length) return true;
                 const haystack = normalize([badge.badge, this.feminineTitles[badge.badge], badge.description, badge.condition].join(' '));
                 return words.every(word => haystack.includes(word));
             });
         },
         counts() {
-            const obtained = this.filteredBadges.filter(b => (this.holders[b.badge] || []).length).length;
+            const obtained = this.filteredBadges.filter(b => (this.periodHolders[b.badge] || []).length).length;
             return { total: this.filteredBadges.length, obtained, never: this.filteredBadges.length - obtained };
         }
     },
@@ -267,7 +326,10 @@ export default {
         modelValue: {
             immediate: true,
             handler(open) {
-                if (open) this.currentView = this.view;
+                if (open) {
+                    this.currentView = this.view;
+                    this.periodYearTo = this.yearTo;
+                }
                 this.loadIfNeeded();
             }
         },
@@ -433,8 +495,76 @@ export default {
         @include gala-segmented(40px);
     }
 
-    &__views {
-        flex: 0 0 auto;
+    &__period {
+        @include gala-pill(40px);
+        cursor: pointer;
+        white-space: nowrap;
+        transition: border-color .2s ease, box-shadow .2s ease;
+
+        &:hover:not(:disabled) {
+            border-color: $gala-border-strong;
+            box-shadow: 0 0 8px rgba(226, 192, 107, .3);
+        }
+
+        &:disabled {
+            opacity: .4;
+            cursor: default;
+        }
+    }
+
+    &__period-icon {
+        color: $gala-gold;
+        font-size: 13px;
+    }
+
+    &__period-caret {
+        color: $gala-gold;
+        font-size: 12px;
+        margin-left: 2px;
+    }
+
+    &__period-card {
+        min-width: 320px;
+        padding: 16px 24px 14px;
+
+        :deep(.v-slider-thumb__label) {
+            color: $gala-btn-text !important;
+            font-weight: 600;
+        }
+    }
+
+    &__period-label {
+        @include gala-smallcaps(12px, .18em);
+        color: $gala-gold;
+        margin-bottom: 30px;
+    }
+
+    &__period-range {
+        display: flex;
+        justify-content: space-between;
+        font-size: .75em;
+        color: $gala-muted;
+        margin-top: -4px;
+        padding: 0 2px;
+    }
+
+    &__period-all {
+        display: block;
+        width: 100%;
+        margin-top: 12px;
+        padding: 6px 0;
+        border: 1px solid $gala-border-soft;
+        border-radius: 999px;
+        background: none;
+        color: $gala-silver;
+        font-size: 13px;
+        cursor: pointer;
+
+        &:hover,
+        &.is-active {
+            border-color: $gala-gold;
+            color: $gala-gold;
+        }
     }
 
     &__count {
@@ -513,8 +643,10 @@ export default {
         }
 
         &__search,
-        &__person {
+        &__person,
+        &__period {
             flex: 1 1 100%;
+            justify-content: center;
         }
 
         &__seg {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { activeInPeriod, clampPeriod, splitBadgesForPeriod } from '@/middleware/badgesPeriod';
+import { activeInPeriod, clampPeriod, holdersInPeriod, holdersPeriodBounds, slidingPeriod, splitBadgesForPeriod } from '@/middleware/badgesPeriod';
 
 const metadata = [
     { badge: 'A', type: 'voter' },
@@ -58,5 +58,36 @@ describe('splitBadgesForPeriod', () => {
     it('trie les gagnés avant du plus récent au plus ancien', () => {
         const res = splitBadgesForPeriod(history, metadata, 2026, 2026);
         expect(res.before.map(e => e.badge.badge)).toEqual(['E', 'A', 'B']);
+    });
+});
+
+describe('galerie des badges : période glissante', () => {
+    const holders = {
+        Pionnier: [{ userId: 1, years: [2013, 2020, 2024] }, { userId: 2, years: [2014] }],
+        Mecene: [{ userId: 3, years: [2025] }],
+        Fantome: []
+    };
+
+    it('couvre les 3 éditions qui se terminent en `to`', () => {
+        expect(slidingPeriod(2025)).toEqual({ from: 2023, to: 2025 });
+        expect(slidingPeriod(null)).toBeNull();
+    });
+
+    it('borne le curseur de la 3e édition avec badges à la dernière', () => {
+        expect(holdersPeriodBounds(holders)).toEqual({ min: 2015, max: 2025 });
+        expect(holdersPeriodBounds({})).toBeNull();
+        expect(holdersPeriodBounds(null)).toBeNull();
+    });
+
+    it('ne garde que les années de la période et les personnes concernées', () => {
+        expect(holdersInPeriod(holders, { from: 2023, to: 2025 })).toEqual({
+            Pionnier: [{ userId: 1, years: [2024] }],
+            Mecene: [{ userId: 3, years: [2025] }],
+            Fantome: []
+        });
+    });
+
+    it('garde tout sans période', () => {
+        expect(holdersInPeriod(holders, null)).toBe(holders);
     });
 });
