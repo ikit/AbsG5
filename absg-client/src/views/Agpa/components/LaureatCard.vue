@@ -3,83 +3,71 @@
     :is="podium ? 'article' : 'router-link'"
     :to="podium ? undefined : to"
     class="laureat"
-    :class="{ 'laureat--detailed': podium }"
+    :style="{ '--cat-color': `var(--gala-cat-${categoryId}, #e2c06b)` }"
   >
-    <img
-      :src="`/img/agpa/cupesMaxi/c${categoryId}.png`"
-      alt=""
-      class="laureat__cup"
-    >
-    <component
-      :is="photoClickable ? 'button' : 'div'"
-      :type="photoClickable ? 'button' : undefined"
-      class="laureat__photo"
-      :class="{ 'is-clickable': photoClickable }"
-      :aria-label="photoClickable ? `Agrandir « ${photo.title} »` : undefined"
-      @click="photoClickable && $emit('open-photo', photo)"
-    >
+    <div class="laureat__media">
+      <component
+        :is="photoClickable ? 'button' : 'div'"
+        :type="photoClickable ? 'button' : undefined"
+        class="laureat__photo"
+        :class="{ 'is-clickable': photoClickable }"
+        :aria-label="photoClickable ? `Agrandir « ${photo.title} »` : undefined"
+        @click="photoClickable && $emit('open-photo', photo)"
+      >
+        <img
+          :src="`/files/agpa/${photo.year}/mini/${photo.filename}`"
+          :alt="photo.title"
+          loading="lazy"
+        >
+      </component>
+      <!-- La coupe chevauche le bas de la photo -->
       <img
-        :src="`/files/agpa/${photo.year}/mini/${photo.filename}`"
-        :alt="photo.title"
-        loading="lazy"
+        :src="`/img/agpa/cupesMaxi/c${categoryId}.png`"
+        alt=""
+        class="laureat__cup"
       >
-    </component>
+    </div>
+
     <div class="laureat__body">
-      <div
-        class="laureat__cat"
-        :class="`gala-cat-${categoryId}`"
-      >
-        {{ title }}
-      </div>
+      <b class="laureat__cat">{{ title }}</b>
+
+      <!-- Phase 5 : la photo lauréate et son auteur -->
       <template v-if="!podium">
-        <div class="laureat__title">
-          {{ photo.title }}
-        </div>
-        <div class="laureat__author">
-          {{ photo.username }}
-        </div>
+        <span class="laureat__title">{{ photo.title }}</span>
+        <small class="laureat__author">par {{ photo.username }}</small>
       </template>
 
-      <!-- Podium de la catégorie -->
-      <ol
-        v-if="podium && podium.length"
-        class="laureat__podium"
-      >
-        <li
-          v-for="(p, i) in podium"
-          :key="i"
-          class="laureat__step"
+      <!-- Archives : podium de la catégorie et lien vers toutes ses photos -->
+      <template v-else>
+        <ul
+          v-if="podium.length"
+          class="laureat__podium"
         >
-          <span
-            class="award-pill laureat__pill"
-            :class="`award-pill--${p.award}`"
-            :title="awardLabel(p.award)"
+          <li
+            v-for="(p, i) in podium"
+            :key="i"
+            class="laureat__step"
+          >
+            <span
+              class="award-pill laureat__pill"
+              :class="`award-pill--${p.award}`"
+              :title="awardLabel(p.award)"
+            />
+            <span class="laureat__step-title">{{ p.title }}</span>
+            <small class="laureat__step-author">{{ p.username }}</small>
+          </li>
+        </ul>
+
+        <router-link
+          :to="to"
+          class="laureat__more"
+        >
+          {{ countLabel }} <i
+            class="fas fa-arrow-right"
+            aria-hidden="true"
           />
-          <span class="laureat__step-title">{{ p.title }}</span>
-          <span class="laureat__step-author">{{ p.username }}</span>
-        </li>
-      </ol>
-
-      <div
-        v-if="myPhotos && myPhotos.length"
-        class="laureat__mine"
-      >
-        <i class="far fa-user" />
-        {{ myPhotos.length > 1 ? 'Mes photos' : 'Ma photo' }} :
-        <span
-          v-for="(t, i) in myPhotos"
-          :key="i"
-          class="laureat__mine-title"
-        >{{ t }}{{ i < myPhotos.length - 1 ? ', ' : '' }}</span>
-      </div>
-
-      <router-link
-        v-if="podium"
-        :to="to"
-        class="laureat__more"
-      >
-        {{ countLabel }} <span aria-hidden="true">→</span>
-      </router-link>
+        </router-link>
+      </template>
     </div>
   </component>
 </template>
@@ -94,9 +82,9 @@ const AWARD_LABELS = {
     honor: "Mention"
 };
 
-// Carte du lauréat d'une catégorie : coupe, photo, nom de la catégorie en script coloré.
-// - sans « podium » (phase 5) : toute la carte est un lien ;
-// - avec « podium » (archives) : podium des 3 premières photos, mes photos, et lien « Voir les N photos ».
+// Carte du lauréat d'une catégorie : photo, coupe, nom de la catégorie en script coloré.
+// - sans « podium » (phase 5) : titre et auteur de la photo, toute la carte est un lien ;
+// - avec « podium » (archives) : podium des 3 premières photos et lien « Voir les N photos ».
 export default {
     name: "LaureatCard",
     props: {
@@ -108,8 +96,6 @@ export default {
         // [{ award, title, username }]
         podium: { type: Array, default: null },
         countLabel: { type: String, default: "Voir les photos" },
-        // Titres des photos de l'utilisateur connecté dans la catégorie
-        myPhotos: { type: Array, default: null },
         // La photo ouvre la galerie (événement open-photo)
         photoClickable: { type: Boolean, default: false }
     },
@@ -126,26 +112,26 @@ export default {
 @use '@/themes/gala' as *;
 
 .laureat {
-    @include gala-card(true);
-    position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 6px;
+    border: 1px solid rgba(226, 192, 107, .4);
+    background: linear-gradient(165deg, #3a3c42, #2b2d32);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 10px rgba(226, 192, 107, .22), 0 12px 26px rgba(0, 0, 0, .3);
     color: $gala-ivory;
     text-decoration: none;
-    padding: 8px;
+    transition: box-shadow .2s ease;
+
+    &:hover {
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 12px 1px rgba(226, 192, 107, .4), 0 12px 26px rgba(0, 0, 0, .3);
+    }
 }
 
-// La coupe déborde du coin supérieur droit de la carte
-.laureat__cup {
-    position: absolute;
-    z-index: 2;
-    top: -22px;
-    right: -14px;
-    width: 64px;
-    height: auto;
-    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .6));
-    pointer-events: none;
+.laureat__media {
+    position: relative;
 }
 
 .laureat__photo {
@@ -155,7 +141,6 @@ export default {
     border: none;
     aspect-ratio: 4 / 3;
     background: $gala-photo-bg;
-    border-radius: 3px;
     overflow: hidden;
 
     img {
@@ -172,7 +157,7 @@ export default {
 
     &:focus-visible {
         outline: 1px solid $gala-gold;
-        outline-offset: 2px;
+        outline-offset: -2px;
     }
 }
 
@@ -180,47 +165,70 @@ export default {
     transform: scale(1.03);
 }
 
+.laureat__cup {
+    position: absolute;
+    z-index: 2;
+    right: 8px;
+    bottom: -18px;
+    width: 46px;
+    height: 46px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .6));
+    pointer-events: none;
+}
+
+// Légende, séparée de la photo par un filet à la couleur de la catégorie
 .laureat__body {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
-    padding: 10px 6px 6px;
+    gap: 3px;
     min-width: 0;
+    padding: 12px 14px 14px;
+    border-top: 2px solid var(--cat-color);
 }
 
 .laureat__cat {
     font-family: $gala-font-script;
     font-weight: 700;
-    font-size: 32px;
+    font-size: 30px;
     line-height: 1;
+    color: var(--cat-color);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    // Laisse la place à la coupe qui déborde sur le haut de la légende
+    padding-right: 40px;
 }
 
 .laureat__title {
     font-family: $gala-font-serif;
     font-style: italic;
-    font-weight: 600;
-    font-size: 19px;
-    line-height: 1.2;
-    margin-top: 4px;
+    font-weight: 500;
+    font-size: 16px;
+    line-height: 1.25;
+    color: $gala-ivory;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .laureat__author {
-    @include gala-smallcaps(11.5px, .2em);
+    font-size: 12px;
     color: $gala-muted;
-    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-// --- Podium -----------------------------------------------------------------
+// --- Podium (archives) ------------------------------------------------------
 .laureat__podium {
     list-style: none;
-    margin: 8px 0 10px;
+    margin: 9px 0 14px;
     padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
 }
 
 .laureat__step {
@@ -228,11 +236,12 @@ export default {
     align-items: center;
     gap: 8px;
     min-width: 0;
-    padding: 3px 0;
 }
 
 .laureat__pill {
-    flex: 0 0 auto;
+    flex: none;
+    width: 12px;
+    height: 12px;
 }
 
 .laureat__step-title {
@@ -240,9 +249,10 @@ export default {
     min-width: 0;
     font-family: $gala-font-serif;
     font-style: italic;
-    font-weight: 600;
-    font-size: 16px;
+    font-weight: 500;
+    font-size: 15px;
     line-height: 1.2;
+    color: $gala-ivory;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -251,92 +261,75 @@ export default {
 .laureat__step-author {
     flex: 0 1 auto;
     max-width: 45%;
-    @include gala-smallcaps(10.5px, .16em);
+    font-size: 11.5px;
     color: $gala-muted;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-.laureat__mine {
-    margin: -4px 0 10px;
-    font-size: 12.5px;
-    color: $gala-muted;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-
-    i {
-        color: $gala-gold;
-        font-size: 11px;
-        margin-right: 2px;
-    }
-}
-
-.laureat__mine-title {
-    font-family: $gala-font-serif;
-    font-style: italic;
-    color: $gala-silver;
 }
 
 .laureat__more {
-    @include gala-smallcaps(12px, .2em);
     // Collé en bas de la carte, même quand les podiums n'ont pas la même hauteur
     margin-top: auto;
     padding-top: 10px;
+    border-top: 1px solid rgba(226, 192, 107, .16);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: $gala-font-serif;
+    font-weight: 500;
+    font-size: 12px;
+    line-height: 1;
+    letter-spacing: .2em;
+    text-transform: uppercase;
     color: $gala-gold;
     text-decoration: none;
-    position: relative;
-    // Filet doré au-dessus du lien
-    border-top: 1px solid transparent;
-    border-image: $gala-gold-line 1;
+
+    i {
+        font-size: 10px;
+        transition: transform .2s ease;
+    }
 
     &:hover {
         color: $gala-gold-light;
-    }
-}
 
-@include gala-mobile {
-    .laureat {
-        padding: 6px;
-    }
-
-    .laureat__cup {
-        width: 48px;
-        top: -16px;
-        right: -8px;
-    }
-
-    .laureat__body {
-        padding: 8px 4px 4px;
-    }
-
-    .laureat__cat {
-        font-size: 26px;
-    }
-
-    .laureat__title {
-        font-size: 16px;
-    }
-
-    .laureat__author {
-        font-size: 10px;
-        letter-spacing: .14em;
+        i {
+            transform: translateX(3px);
+        }
     }
 }
 
 @include gala-phone {
+    .laureat__cup {
+        width: 36px;
+        height: 36px;
+        bottom: -14px;
+    }
+
+    .laureat__body {
+        padding: 10px;
+    }
+
+    .laureat__cat {
+        font-size: 24px;
+        padding-right: 30px;
+    }
+
+    .laureat__title {
+        font-size: 14px;
+    }
+
     .laureat__step-author {
         display: none;
     }
 
     .laureat__step-title {
-        font-size: 14px;
+        font-size: 13px;
     }
 
     .laureat__more {
         font-size: 10.5px;
-        letter-spacing: .14em;
+        letter-spacing: .12em;
     }
 }
 </style>

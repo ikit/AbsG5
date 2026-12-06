@@ -16,90 +16,106 @@
             <i class="fas fa-chevron-left" />
             <span class="ae-nav__back-label">Archives</span>
           </router-link>
+        </div>
+
+        <div class="ae-nav__year">
           <router-link
             v-if="prevYear"
             :to="`/agpa/archives/${prevYear}`"
-            class="ae-nav__step ae-nav__step--prev"
+            class="ae-nav__step"
+            :title="`Édition précédente (${prevYear})`"
             :aria-label="`Édition précédente : ${prevYear}`"
           >
-            <span class="ae-nav__round"><i class="fas fa-chevron-left" /></span>
-            <span class="ae-nav__step-text">
-              <span class="ae-nav__step-label">Précédente</span>
-              <span class="ae-nav__step-year">{{ prevYear }}</span>
-            </span>
+            <i class="fas fa-chevron-left" />
           </router-link>
-        </div>
+          <span
+            v-else
+            class="ae-nav__step ae-nav__step--ghost"
+            aria-hidden="true"
+          />
 
-        <v-menu
-          v-model="pickerOpen"
-          :target="isPhone ? navTarget : undefined"
-          location="bottom center"
-          :offset="8"
-          :close-on-content-click="false"
-          :content-class="isPhone ? 'ae-picker-overlay ae-picker-overlay--phone' : 'ae-picker-overlay'"
-        >
-          <template #activator="{ props }">
-            <button
-              v-bind="props"
-              type="button"
-              class="ae-nav__picker"
-              :class="{ 'is-open': pickerOpen }"
-              :aria-label="`Édition ${year} : aller à une autre édition`"
-            >
-              <span class="ae-nav__picker-kicker">Édition</span>
-              <span class="ae-nav__picker-year">{{ year }}</span>
-              <i class="fas fa-caret-down ae-nav__caret" />
-            </button>
-          </template>
+          <v-menu
+            v-model="pickerOpen"
+            :target="isPhone ? navTarget : undefined"
+            location="bottom center"
+            :offset="isPhone ? 10 : 12"
+            :close-on-content-click="false"
+            :content-class="isPhone ? 'ae-picker-overlay ae-picker-overlay--phone' : 'ae-picker-overlay'"
+          >
+            <template #activator="{ props }">
+              <button
+                v-bind="props"
+                type="button"
+                class="ae-nav__picker"
+                :class="{ 'is-open': pickerOpen }"
+                :aria-label="`Édition ${year} : aller à une autre édition`"
+              >
+                <span class="ae-nav__picker-kicker">Édition</span>
+                <span class="ae-nav__picker-year">{{ year }}</span>
+                <i class="fas fa-caret-down ae-nav__caret" />
+              </button>
+            </template>
 
-          <div class="ae-picker">
-            <div class="ae-picker__title">
-              Aller à l'édition
-            </div>
-            <div
-              v-for="group in yearGroups"
-              :key="group.decade"
-              class="ae-picker__group"
-            >
-              <div class="ae-picker__decade">
-                {{ group.decade }}s
-              </div>
-              <div class="ae-picker__years">
+            <div class="ae-picker">
+              <div class="ae-picker__title">
+                <span>Aller à l'édition</span>
                 <button
-                  v-for="y in group.years"
-                  :key="y.year"
                   type="button"
-                  class="ae-picker__year"
-                  :class="{ 'is-current': y.year === year, 'is-awarded': y.awarded }"
-                  :aria-current="y.year === year ? 'page' : undefined"
-                  @click="gotoYear(y.year)"
+                  class="ae-picker__close"
+                  aria-label="Fermer"
+                  @click="pickerOpen = false"
                 >
-                  {{ y.year }}
+                  <i class="fas fa-times" />
                 </button>
               </div>
+              <div
+                v-for="group in yearGroups"
+                :key="group.decade"
+                class="ae-picker__group"
+              >
+                <div class="ae-picker__decade">
+                  {{ group.decade }}s
+                </div>
+                <div class="ae-picker__years">
+                  <button
+                    v-for="y in group.years"
+                    :key="y.year"
+                    type="button"
+                    class="ae-picker__year"
+                    :class="{ 'is-current': y.year === year, 'is-awarded': y.awarded }"
+                    :aria-current="y.year === year ? 'page' : undefined"
+                    @click="gotoYear(y.year)"
+                  >
+                    {{ y.year }}
+                  </button>
+                </div>
+              </div>
+              <div
+                v-if="hasAwardedYears"
+                class="ae-picker__legend"
+              >
+                <span class="ae-picker__dot" /> j'y ai été primé
+              </div>
             </div>
-            <div
-              v-if="hasAwardedYears"
-              class="ae-picker__legend"
-            >
-              <span class="ae-picker__dot" /> j'y ai été primé
-            </div>
-          </div>
-        </v-menu>
+          </v-menu>
 
-        <div class="ae-nav__side ae-nav__side--right">
           <router-link
             v-if="nextYear"
             :to="`/agpa/archives/${nextYear}`"
-            class="ae-nav__step ae-nav__step--next"
+            class="ae-nav__step"
+            :title="`Édition suivante (${nextYear})`"
             :aria-label="`Édition suivante : ${nextYear}`"
           >
-            <span class="ae-nav__step-text">
-              <span class="ae-nav__step-label">Suivante</span>
-              <span class="ae-nav__step-year">{{ nextYear }}</span>
-            </span>
-            <span class="ae-nav__round"><i class="fas fa-chevron-right" /></span>
+            <i class="fas fa-chevron-right" />
           </router-link>
+          <span
+            v-else
+            class="ae-nav__step ae-nav__step--ghost"
+            aria-hidden="true"
+          />
+        </div>
+
+        <div class="ae-nav__side ae-nav__side--right">
           <div
             v-if="myAwardsHasMedals"
             class="ae-nav__mine"
@@ -214,7 +230,6 @@
             :title="w.title"
             :photo="w.photo"
             :podium="w.podium"
-            :my-photos="w.myPhotos"
             :count-label="`Voir les ${w.totalPhotos} photos`"
             :to="`/agpa/archives/${year}/${w.categoryId}`"
             photo-clickable
@@ -389,8 +404,7 @@ export default {
                             award: p.award || 'nominated',
                             title: p.title || 'Sans titre',
                             username: p.user ? p.user.username : p.username
-                        })),
-                        myPhotos: (cat.userPhotos || []).map(p => p.title || 'Sans titre')
+                        }))
                     };
                 })
                 .filter(w => w.photo);
@@ -563,37 +577,27 @@ export default {
     position: sticky;
     top: calc(var(--gala-appbar-h) + var(--gala-tabs-h));
     z-index: 5;
-    background: rgba(38, 39, 43, .96);
+    background: linear-gradient(180deg, rgba(38, 39, 43, .96), rgba(34, 35, 39, .92));
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-
-    // Filet doré en bas
-    &::after {
-        content: '';
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        height: 1px;
-        background: $gala-gold-line;
-    }
+    border-bottom: 1px solid rgba(226, 192, 107, .25);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, .25);
 }
 
 .ae-nav__inner {
     max-width: 1200px;
     margin: 0 auto;
-    padding: 8px 32px;
-    min-height: 64px;
+    padding: 12px 32px;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    gap: 16px;
+    gap: 14px;
 }
 
 .ae-nav__side {
     display: flex;
     align-items: center;
-    gap: 18px;
+    gap: 14px;
     min-width: 0;
 }
 
@@ -601,13 +605,25 @@ export default {
     justify-content: flex-end;
 }
 
+// Pilule « ‹ Archives »
 .ae-nav__back {
-    @include gala-pill(34px);
-    padding: 0 14px;
-    font-size: 15px;
-    color: $gala-silver;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 38px;
+    padding: 0 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(226, 192, 107, .45);
+    color: $gala-ivory;
     text-decoration: none;
-    transition: color .2s ease, box-shadow .2s ease;
+    font-family: $gala-font-serif;
+    font-weight: 500;
+    font-size: 13px;
+    line-height: 1;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: border-color .2s ease, box-shadow .2s ease;
 
     i {
         font-size: 11px;
@@ -615,90 +631,80 @@ export default {
     }
 
     &:hover {
-        color: $gala-gold-light;
+        border-color: $gala-gold;
+        box-shadow: 0 0 8px rgba(226, 192, 107, .3);
+    }
+}
+
+// Groupe central : ‹ · ÉDITION 2025 ▾ · ›
+.ae-nav__year {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+
+// Ronds précédente / suivante
+.ae-nav__step {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid rgba(226, 192, 107, .45);
+    color: $gala-gold;
+    font-size: 12px;
+    text-decoration: none;
+    transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+
+    &:hover {
+        border-color: $gala-gold;
+        background: rgba(226, 192, 107, .08);
         box-shadow: 0 0 8px rgba(226, 192, 107, .35);
     }
 }
 
-.ae-nav__step {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    color: $gala-silver;
-    text-decoration: none;
-    min-width: 0;
-
-    &:hover {
-        color: $gala-gold-light;
-
-        .ae-nav__round {
-            box-shadow: 0 0 10px rgba(226, 192, 107, .5);
-        }
-    }
-}
-
-.ae-nav__round {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: $gala-gold-btn-gradient;
-    color: $gala-btn-text;
-    font-size: 11px;
-    transition: box-shadow .2s ease;
-}
-
-.ae-nav__step-text {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.05;
-}
-
-.ae-nav__step--next .ae-nav__step-text {
-    align-items: flex-end;
-}
-
-.ae-nav__step-label {
-    @include gala-smallcaps(10.5px, .2em);
-    color: $gala-muted;
-}
-
-.ae-nav__step-year {
-    font-family: $gala-font-serif;
-    font-weight: 600;
-    font-size: 19px;
-    font-variant-numeric: lining-nums;
+// Emplacement vide aux extrémités : le sélecteur reste centré
+.ae-nav__step--ghost {
+    visibility: hidden;
 }
 
 .ae-nav__picker {
-    @include gala-pill(46px);
-    border-color: $gala-border;
-    padding: 0 18px;
-    gap: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    height: 48px;
+    padding: 0 20px 0 22px;
+    border-radius: 999px;
+    border: 1px solid rgba(226, 192, 107, .6);
+    background: rgba(226, 192, 107, .07);
+    box-shadow: 0 0 10px rgba(226, 192, 107, .18);
     cursor: pointer;
     transition: box-shadow .2s ease;
 
     &:hover,
     &.is-open {
-        box-shadow: 0 0 12px rgba(226, 192, 107, .45);
+        box-shadow: 0 0 12px 1px rgba(226, 192, 107, .4);
     }
 }
 
 .ae-nav__picker-kicker {
     @include gala-smallcaps(11px, .26em);
-    color: $gala-gold;
+    color: $gala-muted;
 }
 
 .ae-nav__picker-year {
-    @include gala-gold-text;
     font-family: $gala-font-serif;
     font-weight: 600;
-    font-size: 30px;
+    font-size: 32px;
     line-height: 1;
     font-variant-numeric: lining-nums;
+    font-feature-settings: 'lnum' 1;
+    background: linear-gradient(180deg, #fbe9b0, #e2c06b 55%, #a67c1f);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
 }
 
 .ae-nav__caret {
@@ -714,12 +720,12 @@ export default {
 .ae-nav__mine {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-width: 0;
 }
 
 .ae-nav__mine-label {
-    @include gala-smallcaps(10.5px, .2em);
+    @include gala-smallcaps(11px, .24em);
     color: $gala-muted;
     white-space: nowrap;
 }
@@ -794,9 +800,7 @@ export default {
     margin: 0 auto;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 34px 22px;
-    // Place pour les coupes qui débordent du haut des cartes
-    padding-top: 14px;
+    gap: 20px;
 }
 
 .ae-links {
@@ -827,7 +831,7 @@ export default {
 // Tablette : « Mon palmarès » et libellés « Précédente/Suivante » se resserrent
 @include gala-mobile {
     .ae-nav__inner {
-        padding: 8px 16px;
+        padding: 10px 16px;
     }
 
     .ae-nav__mine {
@@ -849,7 +853,7 @@ export default {
 
     .ae-winners {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 26px 12px;
+        gap: 16px 12px;
     }
 }
 
@@ -861,46 +865,47 @@ export default {
         background: transparent;
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
+        border-bottom: none;
+        box-shadow: none;
         padding: 6px 12px;
-
-        &::after {
-            display: none;
-        }
     }
 
     .ae-nav__inner {
-        min-height: 48px;
-        padding: 4px 6px;
+        padding: 6px 8px;
         gap: 6px;
-        border: 1px solid $gala-border;
+        border: 1px solid rgba(226, 192, 107, .25);
         border-radius: 999px;
-        background: rgba(38, 39, 43, .96);
+        background: linear-gradient(180deg, rgba(38, 39, 43, .96), rgba(34, 35, 39, .92));
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
-        box-shadow: 0 6px 16px rgba(0, 0, 0, .35), 0 0 10px rgba(226, 192, 107, .25);
-    }
-
-    .ae-nav__side {
-        gap: 6px;
+        box-shadow: 0 8px 18px rgba(0, 0, 0, .25);
     }
 
     .ae-nav__back {
-        width: 34px;
+        width: 36px;
+        height: 36px;
         padding: 0;
         justify-content: center;
+        letter-spacing: 0;
+
+        i {
+            font-size: 12px;
+        }
     }
 
     .ae-nav__back-label,
-    .ae-nav__step-text,
     .ae-nav__download {
         display: none;
     }
 
+    .ae-nav__year {
+        gap: 6px;
+    }
+
     .ae-nav__picker {
         height: 38px;
-        padding: 0 14px;
-        border: none;
-        background: transparent;
+        padding: 0 12px 0 14px;
+        gap: 8px;
     }
 
     .ae-nav__picker-kicker {
@@ -908,7 +913,7 @@ export default {
     }
 
     .ae-nav__picker-year {
-        font-size: 26px;
+        font-size: 24px;
     }
 
     .ae-stats {
@@ -952,39 +957,71 @@ export default {
 }
 
 .ae-picker {
-    @include gala-dialog;
-    padding: 14px 16px 12px;
-    min-width: 300px;
+    width: 460px;
+    max-width: calc(100vw - 24px);
+    padding: 16px 18px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(226, 192, 107, .55);
+    background: linear-gradient(165deg, #3a3c42, #2f3136 45%, #292b30);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09), 0 0 14px 1px rgba(226, 192, 107, .3), 0 24px 50px rgba(0, 0, 0, .6);
+    color: $gala-ivory;
 }
 
 .ae-picker-overlay--phone .ae-picker {
-    min-width: 0;
+    width: 100%;
+    max-width: none;
 }
 
 .ae-picker__title {
-    position: relative;
-    z-index: 1;
-    @include gala-smallcaps(12px, .24em);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    @include gala-smallcaps(12px, .26em);
     color: $gala-gold;
-    text-align: center;
-    margin-bottom: 8px;
 }
 
-.ae-picker__group {
-    position: relative;
-    z-index: 1;
-    & + & {
-        margin-top: 10px;
+.ae-picker__close {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border: none;
+    background: none;
+    color: $gala-muted;
+    font-size: 14px;
+    cursor: pointer;
+
+    &:hover {
+        color: $gala-ivory;
     }
 }
 
+// Une rangée par décennie : libellé à gauche, années en grille de 5
+.ae-picker__group {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 8px 0;
+    border-top: 1px solid rgba(226, 192, 107, .12);
+}
+
 .ae-picker__decade {
-    @include gala-smallcaps(11px, .2em);
+    flex: none;
+    width: 48px;
+    padding-top: 9px;
+    font-family: $gala-font-serif;
+    font-style: italic;
+    font-weight: 500;
+    font-size: 14px;
+    line-height: 1;
+    font-variant-numeric: lining-nums;
+    font-feature-settings: 'lnum' 1;
     color: $gala-muted;
-    margin-bottom: 4px;
 }
 
 .ae-picker__years {
+    flex: 1;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 6px;
@@ -992,21 +1029,23 @@ export default {
 
 .ae-picker__year {
     position: relative;
-    height: 34px;
+    height: 32px;
     border-radius: 6px;
-    border: 1px solid $gala-border-soft;
-    background: rgba(0, 0, 0, .18);
+    border: 1px solid rgba(226, 192, 107, .22);
+    background: transparent;
     color: $gala-ivory;
     font-family: $gala-font-serif;
     font-weight: 600;
-    font-size: 17px;
+    font-size: 16px;
+    line-height: 1;
     font-variant-numeric: lining-nums;
+    font-feature-settings: 'lnum' 1;
     cursor: pointer;
-    transition: box-shadow .2s ease, color .2s ease;
+    transition: border-color .2s ease, background .2s ease;
 
     &:hover {
-        color: $gala-gold-light;
-        box-shadow: 0 0 8px rgba(226, 192, 107, .4);
+        border-color: $gala-gold;
+        background: rgba(226, 192, 107, .08);
     }
 
     &:focus-visible {
@@ -1015,40 +1054,38 @@ export default {
     }
 
     &.is-current {
-        background: $gala-gold-btn-gradient;
-        border-color: $gala-gold-light;
-        color: $gala-btn-text;
-        box-shadow: 0 0 10px rgba(226, 192, 107, .45);
+        background: linear-gradient(180deg, #f6dc8e, #d4a73c);
+        border-color: transparent;
+        color: #1a1408;
     }
 
     // Point doré : l'utilisateur a été primé cette année-là
     &.is-awarded::after {
         content: '';
         position: absolute;
-        top: 3px;
-        right: 3px;
-        width: 6px;
-        height: 6px;
+        top: 4px;
+        right: 4px;
+        width: 5px;
+        height: 5px;
         border-radius: 50%;
         background: $gala-gold;
-        box-shadow: 0 0 4px rgba(226, 192, 107, .8);
     }
 
     &.is-current.is-awarded::after {
-        background: $gala-btn-text;
-        box-shadow: none;
+        background: #1a1408;
     }
 }
 
 .ae-picker__legend {
-    position: relative;
-    z-index: 1;
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-top: 10px;
-    font-size: 12px;
+    gap: 8px;
+    margin-top: 8px;
+    font-family: $gala-font-serif;
     font-style: italic;
+    font-weight: 500;
+    font-size: 13px;
+    line-height: 1;
     color: $gala-muted;
 }
 
@@ -1057,5 +1094,22 @@ export default {
     height: 6px;
     border-radius: 50%;
     background: $gala-gold;
+}
+
+// Téléphone : la décennie passe au-dessus de ses années
+@include gala-phone {
+    .ae-picker__group {
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .ae-picker__decade {
+        width: auto;
+        padding: 0;
+    }
+
+    .ae-picker__years {
+        width: 100%;
+    }
 }
 </style>

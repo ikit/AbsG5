@@ -3,35 +3,33 @@
     <!-- Meilleur photographe -->
     <article
       v-if="photographer"
-      class="gp-prize gp-prize--side gp-prize--photographer"
+      class="gp-prize gp-prize--photographer"
     >
-      <div class="gp-prize__kicker">
-        {{ categoryTitle(-1, "Meilleur photographe") }}
-      </div>
-      <img
-        :src="avatarUrl(photographer.userId)"
-        :alt="photographer.username"
-        class="gp-prize__avatar"
-      >
-      <div class="gp-prize__name">
-        {{ photographer.username }}
-      </div>
-      <div
-        v-if="photographer.points !== null && photographer.points !== undefined"
-        class="gp-prize__points"
-      >
-        <span class="gp-prize__points-value">{{ photographer.points }}</span> points
+      <p class="gp-prize__kicker">
+        <i class="fas fa-camera-retro" />{{ categoryTitle(-1, "Meilleur photographe") }}
+      </p>
+      <div class="gp-prize__who">
+        <img
+          :src="avatarUrl(photographer.userId)"
+          :alt="photographer.username"
+          class="gp-prize__avatar"
+        >
+        <b class="gp-prize__name">{{ photographer.username }}</b>
+        <small
+          v-if="photographer.points"
+          class="gp-prize__small"
+        >{{ photographer.points }} points</small>
       </div>
     </article>
 
     <!-- Meilleure photo -->
     <article
       v-if="photo"
-      class="gp-prize gp-prize--center"
+      class="gp-prize gp-prize--top"
     >
-      <div class="gp-prize__kicker">
-        {{ categoryTitle(-2, "Meilleure photo") }}
-      </div>
+      <p class="gp-prize__kicker">
+        <i class="fas fa-trophy" />{{ categoryTitle(-2, "Meilleure photo") }}
+      </p>
       <component
         :is="photoClickable ? 'button' : 'div'"
         :type="photoClickable ? 'button' : undefined"
@@ -45,33 +43,22 @@
           :alt="photo.title"
         >
       </component>
-      <div class="gp-prize__title">
-        {{ photo.title }}
-      </div>
-      <div class="gp-prize__meta">
-        <span class="gp-prize__author">{{ photo.username }}</span>
-        <span
-          v-if="photo.categoryId > 0"
-          class="gp-prize__cat"
-          :class="`gala-cat-${photo.categoryId}`"
-        >{{ categoryTitle(photo.categoryId) }}</span>
-      </div>
+      <b class="gp-prize__name">{{ photo.title }}</b>
+      <small class="gp-prize__small">{{ byLine(photo) }}</small>
     </article>
 
     <!-- Meilleur titre -->
     <article
       v-if="title"
-      class="gp-prize gp-prize--side gp-prize--title"
+      class="gp-prize gp-prize--title"
     >
-      <div class="gp-prize__kicker">
-        {{ categoryTitle(-3, "Meilleur titre") }}
-      </div>
-      <blockquote class="gp-prize__quote">
+      <p class="gp-prize__kicker">
+        <i class="fas fa-feather-alt" />{{ categoryTitle(-3, "Meilleur titre") }}
+      </p>
+      <p class="gp-prize__quote">
         «&nbsp;{{ title.title }}&nbsp;»
-      </blockquote>
-      <div class="gp-prize__name">
-        {{ title.username }}
-      </div>
+      </p>
+      <small class="gp-prize__small">{{ byLine(title) }}</small>
     </article>
   </section>
 </template>
@@ -86,7 +73,7 @@ export default {
         photographer: { type: Object, default: null },
         // { year, filename, title, username, categoryId }
         photo: { type: Object, default: null },
-        // { title, username }
+        // { title, username, categoryId }
         title: { type: Object, default: null },
         // Catégories de l'édition (id → { title }), pour les libellés
         categories: { type: Object, default: () => ({}) },
@@ -102,6 +89,16 @@ export default {
         photoUrl(photo) {
             return `/files/agpa/${photo.year}/mini/${photo.filename}`;
         },
+        // « par Auteur · Catégorie »
+        byLine(item) {
+            const parts = [];
+            if (item.username) parts.push(`par ${item.username}`);
+            if (item.categoryId > 0) {
+                const cat = this.categoryTitle(item.categoryId);
+                if (cat) parts.push(cat);
+            }
+            return parts.join(" · ");
+        },
         avatarUrl(userId) {
             return `/files/avatars/${String(userId).padStart(3, "0")}.png`;
         }
@@ -116,25 +113,31 @@ export default {
     max-width: 1136px;
     margin: 0 auto;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
     grid-template-areas: "left center right";
-    gap: 22px;
-    // Les cartes latérales s'étirent sur la même hauteur, plus basse que le centre
-    align-items: stretch;
+    gap: 24px;
+    // Cartes alignées en bas : la meilleure photo, plus haute, domine les deux autres
+    align-items: end;
 }
 
 .gp-prize {
-    @include gala-card(false);
     display: flex;
     flex-direction: column;
     align-items: center;
-    text-align: center;
-    padding: 24px 22px;
+    gap: 12px;
     min-width: 0;
+    text-align: center;
+    padding: 24px 20px;
+    border-radius: 8px;
+    border: 1px solid rgba(226, 192, 107, .45);
+    background: linear-gradient(165deg, #3a3c42 0%, #2f3136 45%, #292b30 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09), 0 0 10px rgba(226, 192, 107, .25), 0 14px 30px rgba(0, 0, 0, .32);
+    color: $gala-ivory;
 }
 
-.gp-prize--side {
-    margin-top: 56px;
+.gp-prize--photographer,
+.gp-prize--title {
+    min-height: 262px;
     justify-content: center;
 }
 
@@ -142,26 +145,36 @@ export default {
     grid-area: left;
 }
 
-.gp-prize--center {
-    @include gala-double-frame;
-    grid-area: center;
-    border-color: $gala-border-strong;
-    box-shadow: $gala-card-shadow, 0 0 26px rgba(226, 192, 107, .3);
-    padding: 26px 26px 24px;
-}
-
 .gp-prize--title {
     grid-area: right;
 }
 
-.gp-prize__kicker {
-    @include gala-smallcaps(13px, .24em);
-    color: $gala-gold;
-    margin-bottom: 16px;
+.gp-prize--top {
+    grid-area: center;
+    padding: 26px 22px 24px;
+    border-color: rgba(226, 192, 107, .8);
+    background:
+        radial-gradient(ellipse 80% 60% at 50% 0%, rgba(226, 192, 107, .18), transparent 70%),
+        linear-gradient(165deg, #3e4046, #2f3136);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 16px 2px rgba(226, 192, 107, .45), 0 18px 36px rgba(0, 0, 0, .35);
 }
 
-.gp-prize--center .gp-prize__kicker {
-    font-size: 15px;
+.gp-prize__kicker {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    @include gala-smallcaps(13px, .26em);
+    line-height: 16px;
+    color: $gala-gold;
+}
+
+.gp-prize__who {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
 }
 
 .gp-prize__avatar {
@@ -170,52 +183,40 @@ export default {
     border-radius: 50%;
     object-fit: cover;
     border: 2px solid $gala-gold;
-    box-shadow: 0 0 0 4px rgba(226, 192, 107, .18), 0 0 18px rgba(226, 192, 107, .4);
-    background: $gala-field-bg;
+    background: #2c2e33;
+    box-shadow: 0 0 16px rgba(226, 192, 107, .4);
 }
 
 .gp-prize__name {
     font-family: $gala-font-serif;
     font-weight: 600;
-    font-size: 26px;
+    font-size: 22px;
     line-height: 1.2;
     color: $gala-ivory;
-    margin-top: 14px;
     overflow-wrap: anywhere;
 }
 
-.gp-prize__points {
-    @include gala-smallcaps(12px, .2em);
+.gp-prize__small {
+    font-size: 12.5px;
     color: $gala-muted;
-    margin-top: 4px;
-}
-
-.gp-prize__points-value {
-    @include gala-gold-text;
-    font-family: $gala-font-serif;
-    font-weight: 600;
-    font-size: 30px;
-    letter-spacing: 0;
-    font-variant-numeric: lining-nums;
 }
 
 .gp-prize__photo {
-    position: relative;
-    z-index: 1;
     display: block;
     width: 100%;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 3 / 2;
     padding: 0;
-    background: $gala-photo-bg;
-    border: 1px solid $gala-border-soft;
+    border: none;
     border-radius: 4px;
     overflow: hidden;
+    background: $gala-photo-bg;
+    box-shadow: 0 0 0 1px rgba(226, 192, 107, .6), 0 10px 24px rgba(0, 0, 0, .45);
 
     img {
         display: block;
         width: 100%;
         height: 100%;
-        object-fit: contain;
+        object-fit: cover;
     }
 
     &.is-clickable {
@@ -228,46 +229,14 @@ export default {
     }
 }
 
-.gp-prize__title {
-    font-family: $gala-font-serif;
-    font-style: italic;
-    font-weight: 600;
-    font-size: 28px;
-    line-height: 1.2;
-    color: $gala-ivory;
-    margin-top: 16px;
-    overflow-wrap: anywhere;
-}
-
-.gp-prize__meta {
-    display: flex;
-    align-items: baseline;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-    margin-top: 4px;
-}
-
-.gp-prize__author {
-    @include gala-smallcaps(13px, .2em);
-    color: $gala-silver-2;
-}
-
-.gp-prize__cat {
-    font-family: $gala-font-script;
-    font-weight: 700;
-    font-size: 30px;
-    line-height: 1;
-}
-
 .gp-prize__quote {
+    margin: 6px 0 0;
     font-family: $gala-font-serif;
     font-style: italic;
     font-weight: 500;
-    font-size: 30px;
-    line-height: 1.25;
-    color: $gala-gold-light;
-    margin: 0;
+    font-size: 24px;
+    line-height: 1.3;
+    color: $gala-ivory;
     overflow-wrap: anywhere;
 }
 
@@ -286,30 +255,22 @@ export default {
         grid-template-areas:
             "center center"
             "left right";
-        gap: 12px;
+        gap: 14px;
+        align-items: stretch;
     }
 
     .gp-prize {
-        padding: 18px 12px;
+        padding: 18px 14px;
     }
 
-    .gp-prize--side {
-        margin-top: 0;
-        justify-content: flex-start;
-    }
-
-    .gp-prize--center {
-        padding: 18px 14px 16px;
+    .gp-prize--photographer,
+    .gp-prize--title {
+        min-height: 0;
     }
 
     .gp-prize__kicker {
-        font-size: 10.5px;
-        letter-spacing: .14em;
-        margin-bottom: 12px;
-    }
-
-    .gp-prize--center .gp-prize__kicker {
-        font-size: 12px;
+        font-size: 11px;
+        letter-spacing: .18em;
     }
 
     .gp-prize__avatar {
@@ -317,21 +278,12 @@ export default {
         height: 72px;
     }
 
-    .gp-prize__name {
-        font-size: 21px;
-        margin-top: 10px;
-    }
-
-    .gp-prize__title {
-        font-size: 24px;
-    }
-
     .gp-prize__quote {
-        font-size: 22px;
+        font-size: 20px;
     }
 }
 
-// Téléphone étroit : les cartes s'empilent, la meilleure photo en premier
+// Téléphone : les cartes s'empilent, la meilleure photo en premier
 @include gala-phone {
     .grands-prix {
         grid-template-columns: minmax(0, 1fr);

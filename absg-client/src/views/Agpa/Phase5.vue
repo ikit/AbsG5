@@ -243,9 +243,7 @@ export default {
     margin: 0 auto;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 34px 22px;
-    // Place pour les coupes qui débordent du haut des cartes
-    padding-top: 14px;
+    gap: 20px;
 }
 
 // ---------------------------------------------------------------------------
@@ -281,7 +279,7 @@ export default {
     .p5-winners {
         margin: 0 16px;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 26px 12px;
+        gap: 16px 12px;
     }
 
     .p5-links {
