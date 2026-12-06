@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { palmaresPoints, palmaresPointsSql, DIAMOND_SIX_POINTS_FROM } from '../../src/middleware/agpaPalmaresPoints';
+import { palmaresPoints, DIAMOND_SIX_POINTS_FROM } from '../../src/middleware/agpaPalmaresPoints';
 
 // Barème du règlement (section III. Palmarès)
 describe('palmaresPoints', () => {
@@ -20,14 +20,5 @@ describe('palmaresPoints', () => {
 
     it('ne donne rien pour une récompense inconnue', () => {
         expect(palmaresPoints('platinum', 2026)).toBe(0);
-    });
-});
-
-describe('palmaresPointsSql', () => {
-    it('reprend le même barème en SQL', () => {
-        expect(palmaresPointsSql('a.award', 'a.year')).toBe(
-            "CASE a.award WHEN 'diamond' THEN (CASE WHEN a.year >= 2026 THEN 6 ELSE 5 END) " +
-            "WHEN 'gold' THEN 4 WHEN 'sylver' THEN 3 WHEN 'bronze' THEN 2 WHEN 'nominated' THEN 1 WHEN 'honor' THEN 0 ELSE 0 END"
-        );
     });
 });

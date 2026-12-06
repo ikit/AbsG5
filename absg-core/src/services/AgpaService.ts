@@ -17,7 +17,7 @@ import {
     monitoringStatsV2026
 } from "../middleware/agpaAlgorithmV2026";
 import { palmaresData } from "../middleware/agpaPalmaresHelper";
-import { palmaresPoints, palmaresPointsSql } from "../middleware/agpaPalmaresPoints";
+import { palmaresPoints } from "../middleware/agpaPalmaresPoints";
 import { buildHonors } from "../middleware/agpaHonorsHelper";
 import { ceremonyData } from "../middleware/agpaCeremonyHelper";
 import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, badgeTitlesFor, rankedBadges, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
@@ -58,24 +58,6 @@ class AgpaService {
     initService() {
         this.photoRepo = getRepository(AgpaPhoto);
         this.catRepo = getRepository(AgpaCategory);
-        // TODO : à supprimer une fois la colonne agpa_award.points livrée et remplie en prod
-        this.ensureAwardPoints().catch(err => logger.error(`Remplissage des points de palmarès impossible : ${err}`));
-    }
-
-    /**
-     * Crée la colonne agpa_award.points si besoin et remplit les récompenses qui n'ont pas encore de points,
-     * avec le barème de leur édition. Les lignes déjà remplies ne sont jamais modifiées.
-     * TODO : migration temporaire, à supprimer après la livraison en prod
-     */
-    async ensureAwardPoints() {
-        await this.catRepo.query(`ALTER TABLE agpa_award ADD COLUMN IF NOT EXISTS points integer`);
-        const result = await this.catRepo.query(
-            `UPDATE agpa_award SET points = ${palmaresPointsSql()} WHERE points IS NULL`
-        );
-        const updated = Array.isArray(result) ? result[1] : result?.rowCount;
-        if (updated) {
-            logger.info(`Points de palmarès enregistrés pour ${updated} récompenses`);
-        }
     }
 
     /**

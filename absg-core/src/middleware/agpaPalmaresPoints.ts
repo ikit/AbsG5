@@ -26,15 +26,3 @@ export function palmaresPoints(award: string, year: number): number {
     }
     return POINTS[award] ?? 0;
 }
-
-/**
- * Le même barème en expression SQL, pour remplir agpa_award.points
- * @param awardColumn la colonne du type de récompense
- * @param yearColumn la colonne de l'année
- */
-export function palmaresPointsSql(awardColumn = "award", yearColumn = "year"): string {
-    const cases = Object.entries(POINTS)
-        .map(([award, points]) => `WHEN '${award}' THEN ${points}`)
-        .join(" ");
-    return `CASE ${awardColumn} WHEN 'diamond' THEN (CASE WHEN ${yearColumn} >= ${DIAMOND_SIX_POINTS_FROM} THEN 6 ELSE 5 END) ${cases} ELSE 0 END`;
-}
