@@ -12,6 +12,12 @@ export default defineConfig({
     globals: true,
     environment: 'happy-dom',
     setupFiles: ['./test/setup.js'],
+    // Vuetify importe ses feuilles de style : on laisse Vite les traiter (sinon Node refuse les .css)
+    server: {
+      deps: {
+        inline: ['vuetify'],
+      },
+    },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
