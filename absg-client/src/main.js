@@ -7,6 +7,7 @@ import pinia from './stores'
 import './registerServiceWorker'
 import 'roboto-fontface/css/roboto/roboto-fontface.css'
 import '@/themes/gala-global.scss'
+import '@/themes/gala-login.scss'
 
 const app = createApp(App)
 
