@@ -9,6 +9,10 @@ export const useAgpaStore = defineStore('agpa', {
     
     // Current edition data
     currentEdition: null,
+
+    // Archives (cache : sommaire et éditions déjà visitées, par année)
+    archivesSummary: null,
+    archiveEditions: {},
     
     // Loading states
     isLoading: false,
@@ -141,15 +145,37 @@ export const useAgpaStore = defineStore('agpa', {
     },
 
     /**
-     * Fetch archive edition data
+     * Sommaire des archives (une entrée par édition), mis en cache
+     * @param {Boolean} force - Ignore le cache
+     * @returns {Promise<Array>}
+     */
+    async fetchArchivesSummary(force = false) {
+      if (this.archivesSummary && !force) {
+        return this.archivesSummary
+      }
+      const response = await axios.get('/api/agpa/archives')
+      const data = parseAxiosResponse(response)
+      this.archivesSummary = Array.isArray(data) ? data : []
+      return this.archivesSummary
+    },
+
+    /**
+     * Fetch archive edition data (mis en cache par année)
      * @param {Number} year - Year to fetch
      * @returns {Promise<Object>} Archive edition data
      */
     async fetchArchiveEdition(year) {
+      if (this.archiveEditions[year]) {
+        return this.archiveEditions[year]
+      }
       this.isLoading = true
       try {
         const response = await axios.get(`/api/agpa/archives/${year}`)
-        return parseAxiosResponse(response)
+        const data = parseAxiosResponse(response)
+        if (data) {
+          this.archiveEditions[year] = data
+        }
+        return data
       } catch (error) {
         console.error(`Failed to fetch archive for year ${year}:`, error)
         throw error

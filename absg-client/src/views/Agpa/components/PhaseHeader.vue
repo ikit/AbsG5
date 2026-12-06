@@ -31,9 +31,10 @@
         </p>
       </div>
       <div class="phase-header__zaffa-box">
-        <div class="phase-header__bubble">
-          {{ current.bubble }}
-        </div>
+        <ZaffaBubble
+          class="phase-header__bubble"
+          :text="current.bubble"
+        />
         <img
           :src="zaffaSrc"
           alt=""
@@ -80,6 +81,7 @@
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { mapState } from '../../../stores/helpers';
+import ZaffaBubble from './ZaffaBubble.vue';
 
 // Noms, textes d'introduction et bulles de Zaffa pour chaque phase.
 // {end} = fin de la phase, {ceremony} = date de la cérémonie.
@@ -124,8 +126,9 @@ function formatDate(date, pattern) {
 }
 
 export default {
+    components: { ZaffaBubble },
     props: {
-        phase: { type: Number, required: true },
+        phase:{ type: Number, required: true },
         withHelp: { type: Boolean, default: false }
     },
     emits: ['help'],
@@ -268,35 +271,8 @@ export default {
     display: none;
 }
 
-.phase-header__bubble {
-    position: relative;
-    margin-top: 10px;
-    padding: 10px 16px;
+.phase-header__zaffa-box .phase-header__bubble {
     max-width: 200px;
-    background: $gala-ivory;
-    color: $gala-btn-text;
-    border: 1px solid $gala-gold;
-    border-radius: 14px;
-    font-family: $gala-font-serif;
-    font-style: italic;
-    font-weight: 600;
-    font-size: 18px;
-    line-height: 1.2;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
-
-    // Pointe de la bulle, vers Zaffa
-    &::after {
-        content: '';
-        position: absolute;
-        right: -8px;
-        top: 18px;
-        width: 14px;
-        height: 14px;
-        background: $gala-ivory;
-        border-right: 1px solid $gala-gold;
-        border-top: 1px solid $gala-gold;
-        transform: rotate(45deg);
-    }
 }
 
 // ---------------------------------------------------------------------------

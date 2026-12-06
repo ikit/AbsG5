@@ -72,7 +72,10 @@
               :disabled="mode !== 'sliding'"
             >
               <i class="fas fa-calendar-alt palmares-dialog__pill-icon" />
-              <span v-if="slidingYearFrom && slidingYearTo">
+              <span v-if="singleYear">
+                Édition {{ singleYear }}
+              </span>
+              <span v-else-if="slidingYearFrom && slidingYearTo">
                 {{ slidingYearFrom }} – {{ slidingYearTo }}
               </span>
               <span v-else>Période</span>
@@ -356,6 +359,11 @@ export default {
       type: Number,
       default: null
     },
+    // Classement d'une seule édition (le curseur ramène à une période glissante de 3 ans)
+    singleYear: {
+      type: Number,
+      default: null
+    },
     loading: {
       type: Boolean,
       default: false
@@ -468,7 +476,7 @@ export default {
     },
     applySliderYear(value) {
       clearTimeout(this._sliderTimer);
-      if (!value || value === this.slidingYearTo) return;
+      if (!value || (value === this.slidingYearTo && !this.singleYear)) return;
       this.$emit('update:slidingPeriod', { from: value - 2, to: value });
     },
     rankOf(item) {

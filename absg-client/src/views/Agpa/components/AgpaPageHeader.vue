@@ -3,11 +3,30 @@
     <div class="page-header__main">
       <div class="page-header__text">
         <h1 class="page-header__title">
-          {{ title }}
+          <slot name="title">
+            {{ title }}
+          </slot>
         </h1>
         <div class="page-header__row">
           <div
-            v-if="subtitle"
+            v-if="kicker || name"
+            class="page-header__heading"
+          >
+            <div
+              v-if="kicker"
+              class="page-header__kicker"
+            >
+              {{ kicker }}
+            </div>
+            <div
+              v-if="name"
+              class="page-header__name"
+            >
+              {{ name }}
+            </div>
+          </div>
+          <div
+            v-else-if="subtitle"
             class="page-header__subtitle"
           >
             {{ subtitle }}
@@ -26,12 +45,16 @@
         </div>
       </div>
       <div class="page-header__zaffa-box">
-        <div
-          v-if="$slots.bubble"
+        <ZaffaBubble
+          v-if="hasBubble"
           class="page-header__bubble"
+          :text="bubble"
         >
-          <slot name="bubble" />
-        </div>
+          <slot
+            v-if="$slots.bubble"
+            name="bubble"
+          />
+        </ZaffaBubble>
         <img
           :src="zaffa"
           alt=""
@@ -39,24 +62,43 @@
         >
       </div>
     </div>
-    <div
-      v-if="$slots.bubble"
+    <ZaffaBubble
+      v-if="hasBubble"
       class="page-header__bubble page-header__bubble--mobile"
+      :text="bubble"
+      mobile
     >
-      <slot name="bubble" />
-    </div>
+      <slot
+        v-if="$slots.bubble"
+        name="bubble"
+      />
+    </ZaffaBubble>
   </header>
 </template>
 
 <script>
-// En-tête des pages AGPA hors phases (Palmarès…) : même mise en page que PhaseHeader,
+import ZaffaBubble from './ZaffaBubble.vue';
+
+// En-tête des pages AGPA hors phases (Palmarès, Archives…) : même mise en page que PhaseHeader,
 // sans la frise des phases.
+// - titre : prop « title » ou slot « title » (ex. « A.G.P.A. » + année agrandie, classe page-header__year) ;
+// - sous-titre : « kicker » (petites capitales dorées) + « name » (serif ivoire), ou « subtitle » seul ;
+// - bulle de Zaffa : prop « bubble » (texte, **gras**) ou slot « bubble ».
 export default {
     name: "AgpaPageHeader",
+    components: { ZaffaBubble },
     props: {
-        title: { type: String, required: true },
+        title: { type: String, default: "" },
         subtitle: { type: String, default: "" },
+        kicker: { type: String, default: "" },
+        name: { type: String, default: "" },
+        bubble: { type: String, default: "" },
         zaffa: { type: String, default: "/img/zaffa/ceremonie.png" }
+    },
+    computed: {
+        hasBubble() {
+            return !!(this.bubble || this.$slots.bubble);
+        }
     }
 };
 </script>
@@ -143,40 +185,28 @@ export default {
     display: none;
 }
 
-.page-header__bubble {
-    position: relative;
-    margin-top: 10px;
-    padding: 10px 16px;
+.page-header__zaffa-box .page-header__bubble {
     max-width: 230px;
-    background: $gala-ivory;
-    color: $gala-btn-text;
-    border: 1px solid $gala-gold;
-    border-radius: 14px;
+}
+
+// Les chiffres de Tangerine sont petits : l'année est agrandie (slot « title »)
+.page-header__title :deep(.page-header__year) {
+    font-size: 1.6em;
+    line-height: 1;
+}
+
+.page-header__kicker {
+    @include gala-smallcaps(15px, .28em);
+    color: $gala-gold;
+}
+
+.page-header__name {
     font-family: $gala-font-serif;
-    font-style: italic;
     font-weight: 600;
-    font-size: 18px;
-    line-height: 1.2;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
-
-    :deep(strong) {
-        font-weight: 700;
-        color: $gala-gold-darker;
-    }
-
-    // Pointe de la bulle, vers Zaffa
-    &::after {
-        content: '';
-        position: absolute;
-        right: -8px;
-        top: 18px;
-        width: 14px;
-        height: 14px;
-        background: $gala-ivory;
-        border-right: 1px solid $gala-gold;
-        border-top: 1px solid $gala-gold;
-        transform: rotate(45deg);
-    }
+    font-size: 30px;
+    line-height: 1.15;
+    color: $gala-ivory;
+    font-variant-numeric: lining-nums;
 }
 
 .page-header__bubble--mobile {
@@ -214,19 +244,17 @@ export default {
         font-size: 14px;
     }
 
-    // Sur téléphone, la bulle passe sous le texte, pointe vers le haut (Zaffa)
+    .page-header__kicker {
+        font-size: 13px;
+        letter-spacing: .2em;
+    }
+
+    .page-header__name {
+        font-size: 24px;
+    }
+
     .page-header__bubble--mobile {
         display: block;
-        max-width: none;
-        margin: 14px 0 0;
-        font-size: 16px;
-
-        &::after {
-            right: 40px;
-            top: -8px;
-            border-right: none;
-            border-left: 1px solid $gala-gold;
-        }
     }
 }
 </style>

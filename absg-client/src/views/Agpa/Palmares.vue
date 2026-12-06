@@ -377,12 +377,13 @@
     <!-- Dialog Palmarès Unifié -->
     <PalmaresDialog
       v-model="showPalmaresDialog"
-      :sliding-palmares="slidingPalmares"
+      :sliding-palmares="editionYear ? editionPalmares : slidingPalmares"
       :global-palmares="palmares"
-      :sliding-year-from="slidingYearFrom"
-      :sliding-year-to="slidingYearTo"
+      :sliding-year-from="editionYear || slidingYearFrom"
+      :sliding-year-to="editionYear || slidingYearTo"
+      :single-year="editionYear"
       :loading="isLoading"
-      :initial-mode="palmaresMode"
+      :initial-mode="editionYear ? 'sliding' : palmaresMode"
       :slider-min="sliderMin"
       :slider-max="sliderMax"
       @update:sliding-period="onDialogPeriodChange"
@@ -552,6 +553,9 @@ export default {
         currentPhotoIndex: 0,
         slideshowTimer: null,
         showPalmaresDialog: false,
+        // Classement d'une seule édition (lien « Le classement {année} » des archives : ?year=)
+        editionYear: null,
+        editionPalmares: [],
         palmaresTab: 'sliding',
         myGlobalRank: null,
         myGlobalAgpas: null,
@@ -769,6 +773,19 @@ export default {
         }
     },
     watch: {
+        '$route.query.year'() {
+            this.openEditionFromQuery();
+        },
+        showPalmaresDialog(open) {
+            // À la fermeture, on quitte le classement de l'édition et on nettoie l'URL
+            if (!open && this.editionYear) {
+                this.editionYear = null;
+                this.editionPalmares = [];
+                const query = { ...this.$route.query };
+                delete query.year;
+                this.$router.replace({ query });
+            }
+        },
         palmaresMode() {
             if (this.initialized) this.reloadPalmaresData();
         },
@@ -785,6 +802,7 @@ export default {
             this.sliderYearTo = this.selectedSlidingPeriod.to;
         }
         this.initView();
+        this.openEditionFromQuery();
         this.loadAllUsers();
         this.checkDebugMode();
         this.setupKeyboardShortcut();
@@ -1071,7 +1089,28 @@ export default {
         },
 
         onDialogPeriodChange({ from, to }) {
+            // Le curseur ramène à la période glissante de 3 ans
+            this.editionYear = null;
+            this.editionPalmares = [];
             this.changeSlidingPeriod(from, to);
+        },
+
+        // Ouvre le classement d'une seule édition si l'URL porte ?year=AAAA
+        async openEditionFromQuery() {
+            const year = Number.parseInt(this.$route.query.year);
+            if (!year || year === this.editionYear) {
+                return;
+            }
+            try {
+                const response = await axios.get('/api/agpa/palmares/sliding', { params: { yearFrom: year, yearTo: year } });
+                const data = parseAxiosResponse(response);
+                const list = data && Array.isArray(data.palmares) ? data.palmares : [];
+                this.editionPalmares = list.map(e => ({ ...e, ...getPeopleAvatar(e) }));
+                this.editionYear = year;
+                this.showPalmaresDialog = true;
+            } catch (err) {
+                console.error(`Classement de l'édition ${year} non disponible :`, err);
+            }
         },
 
         async loadVoteProfiles(year) {

@@ -5,7 +5,7 @@ export function agpaPhotoToGalleryPhoto(photo) {
         url: `/files/agpa/${photo.year}/mini/${photo.filename}`,
         thumb: `/files/agpa/${photo.year}/mini/vignette_${photo.filename}`,
         title: photo.title,
-        username: photo.user.username,
+        username: photo.user ? photo.user.username : photo.username,
         rank: photo.ranking,
     };
 }

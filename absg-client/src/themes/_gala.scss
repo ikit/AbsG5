@@ -83,6 +83,13 @@ $gala-bp-desktop: 960px;
   @media (min-width: $gala-bp-desktop) { @content; }
 }
 
+// Téléphone (plus étroit que gala-mobile, qui couvre aussi les tablettes)
+$gala-bp-phone: 700px;
+
+@mixin gala-phone {
+  @media (max-width: #{$gala-bp-phone - 0.02px}) { @content; }
+}
+
 // ============================================================================
 // Mixins
 // ============================================================================
