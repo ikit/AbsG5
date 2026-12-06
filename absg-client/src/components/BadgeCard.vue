@@ -66,7 +66,7 @@
         class="badge-card__icon"
       />
       <div class="badge-card__title">
-        {{ badge.badge }}
+        {{ displayName(badge.badge) }}
       </div>
     </div>
 
@@ -95,7 +95,7 @@
           :class="['badge-card__requirement', getRequirementStatus(req) ? 'badge-card__requirement--met' : 'badge-card__requirement--unmet']"
         >
           <i :class="getRequirementStatus(req) ? 'fas fa-check-circle' : 'fas fa-times-circle'" />
-          {{ req }}
+          {{ displayName(req) }}
         </div>
       </div>
     </div>
@@ -122,6 +122,8 @@
 </template>
 
 <script>
+import { badgeDisplayName } from '../middleware/badgesMetadata';
+
 export default {
   name: 'BadgeCard',
   props: {
@@ -140,9 +142,18 @@ export default {
     progressionData: {
       type: Object,
       default: null
+    },
+    // Titres des badges accordés au sexe de la personne (nom masculin → titre affiché)
+    titles: {
+      type: Object,
+      default: () => ({})
     }
   },
   methods: {
+    displayName(badgeName) {
+      return badgeDisplayName(badgeName, this.titles);
+    },
+
     getBorderColor() {
       if (this.badgeStatus && this.badgeStatus.isActive) {
         return this.badge.color;

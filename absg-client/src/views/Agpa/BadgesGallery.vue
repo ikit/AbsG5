@@ -136,7 +136,7 @@
                       />
                     </div>
                     <div class="member-card__badge-name">
-                      {{ member.mainBadge.badge }}
+                      {{ member.mainBadge.title || member.mainBadge.badge }}
                     </div>
                     <div class="member-card__badge-desc">
                       {{ member.mainBadge.description }}
@@ -265,7 +265,7 @@
                     <!-- Infos du badge -->
                     <div class="badges-dialog__badge-info">
                       <div class="badges-dialog__badge-name">
-                        {{ badge.badge }}
+                        {{ badge.title || badge.badge }}
                       </div>
                       <div class="badges-dialog__badge-desc">
                         {{ badge.description }}

@@ -371,7 +371,7 @@
                     <!-- Infos du badge -->
                     <div class="palmares-badge-preview__info">
                       <div class="palmares-badge-preview__name">
-                        {{ badgeData.badge.badge }}
+                        {{ badgeDisplayName(badgeData.badge.badge, badgeTitles) }}
                       </div>
                       <div class="palmares-badge-preview__description">
                         {{ badgeData.badge.description }}
@@ -604,6 +604,7 @@
                   :badge="badge"
                   :badge-status="badgesHistory[badge.badge]"
                   :all-badges-status="badgesHistory"
+                  :titles="badgeTitles"
                 />
               </v-col>
             </v-row>
@@ -630,6 +631,7 @@
                   :badge="badge"
                   :badge-status="badgesHistory[badge.badge]"
                   :all-badges-status="badgesHistory"
+                  :titles="badgeTitles"
                 />
               </v-col>
             </v-row>
@@ -657,6 +659,7 @@
                   :badge="badge"
                   :badge-status="badgesHistory[badge.badge]"
                   :all-badges-status="badgesHistory"
+                  :titles="badgeTitles"
                   :progression-data="getProgressionData(badge)"
                 />
               </v-col>
@@ -833,7 +836,7 @@
                       />
                     </div>
                     <div class="member-card__badge-name">
-                      {{ member.mainBadge.badge }}
+                      {{ member.mainBadge.title || member.mainBadge.badge }}
                     </div>
                     <div class="member-card__badge-description">
                       {{ member.mainBadge.description }}
@@ -973,7 +976,7 @@
                     <!-- Infos du badge -->
                     <div class="palmares-member-dialog__badge-info">
                       <div class="palmares-member-dialog__badge-name">
-                        {{ badge.badge }}
+                        {{ badge.title || badge.badge }}
                       </div>
                       <div class="palmares-member-dialog__badge-description">
                         {{ badge.description }}
@@ -1052,7 +1055,7 @@ import store, { mapState } from '../../stores/helpers';
 import { parseAxiosResponse, getPeopleAvatar } from '../../middleware/CommonHelper';
 import BadgeCard from '../../components/BadgeCard.vue';
 import PalmaresDialog from '../../components/PalmaresDialog.vue';
-import { getBadgesByType } from '../../middleware/badgesMetadata';
+import { getBadgesByType, badgeDisplayName } from '../../middleware/badgesMetadata';
 
 export default {
     name: 'Palmares',
@@ -1099,6 +1102,7 @@ export default {
         voteProfiles: {},
         showBadgesDialog: false,
         badgesHistory: {}, // Will hold badge status for each badge from API
+        badgeTitles: {}, // Titres des badges accordés au sexe de la personne (nom masculin → titre affiché), fourni par l'API
         badgeRarity: {}, // Rang de mise en avant de chaque badge (plus petit = plus remarquable), fourni par l'API
         badgeFilter: 'all', // Filter for badges dialog: all, obtained, active, almostCombo, neverObtained
         // Galerie par famille
@@ -1404,6 +1408,7 @@ export default {
         this.stopSlideshow();
     },
     methods: {
+        badgeDisplayName,
         onSliderEnd(value) {
             this.selectedSlidingPeriod = { from: value - 2, to: value };
         },
@@ -1785,6 +1790,7 @@ export default {
                 if (data && data.badgeHistory) {
                     this.badgesHistory = data.badgeHistory;
                     this.badgeRarity = data.badgeRarity || {};
+                    this.badgeTitles = data.badgeTitles || {};
                 }
             } catch (err) {
                 console.error('Erreur chargement historique badges:', err);
@@ -1993,6 +1999,7 @@ export default {
                 if (data && data.badgeHistory) {
                     this.badgesHistory = data.badgeHistory;
                     this.badgeRarity = data.badgeRarity || {};
+                    this.badgeTitles = data.badgeTitles || {};
                 }
             } catch (error) {
                 console.error('Erreur lors du chargement de l\'historique des badges:', error);

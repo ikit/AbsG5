@@ -215,6 +215,15 @@ export function badgeTitle(badge: string, sex?: string) {
     return sex === 'female' ? FEMININE_BADGES[badge] ?? badge : badge;
 }
 
+/**
+ * Table des titres de badges accordés au sexe de la personne (nom masculin → titre affiché).
+ * Les badges absents de la table s'affichent tels quels.
+ * @param sex sexe de la personne ('female' pour le féminin)
+ */
+export function badgeTitlesFor(sex?: string): Record<string, string> {
+    return sex === 'female' ? { ...FEMININE_BADGES } : {};
+}
+
 /** Badges exceptionnels : une seule personne par édition */
 const EXCEPTIONAL_BADGES = ['Le Phénomène', 'La Star', 'Le Phénomène Total', 'La Superstar', 'Le Poète'];
 

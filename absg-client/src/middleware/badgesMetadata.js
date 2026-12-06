@@ -852,6 +852,15 @@ export function getBadgeMetadata(badgeName) {
 }
 
 /**
+ * Titre affiché d'un badge, accordé au sexe de la personne
+ * @param {string} badgeName nom du badge (forme masculine, qui sert d'identifiant)
+ * @param {Record<string, string>} titles table nom masculin → titre affiché, fournie par l'API (badgeTitles)
+ */
+export function badgeDisplayName(badgeName, titles) {
+    return titles?.[badgeName] ?? badgeName;
+}
+
+/**
  * Récupère tous les badges d'un type donné
  */
 export function getBadgesByType(type) {
