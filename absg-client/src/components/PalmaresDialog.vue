@@ -92,6 +92,7 @@
               thumb-label="always"
               color="#e2c06b"
               hide-details
+              @update:model-value="onSliderInput"
               @end="onSliderEnd"
             >
               <template #thumb-label="{ modelValue }">
@@ -328,6 +329,9 @@
 import AwardBadges from './AwardBadges.vue';
 import { mapState } from '../stores/helpers';
 
+// Délai avant d'appliquer une période choisie au clavier sur le curseur (ms)
+const SLIDER_APPLY_DELAY_MS = 400;
+
 export default {
   name: 'PalmaresDialog',
   components: { AwardBadges },
@@ -446,11 +450,25 @@ export default {
       }
     }
   },
+  beforeUnmount() {
+    clearTimeout(this._sliderTimer);
+  },
   methods: {
     close() {
       this.show = false;
     },
+    // Au clavier (flèches), le curseur ne déclenche pas « end » : on applique la période
+    // après un court délai sans nouveau mouvement, pour ne pas recharger à chaque cran
+    onSliderInput(value) {
+      clearTimeout(this._sliderTimer);
+      this._sliderTimer = setTimeout(() => this.applySliderYear(value), SLIDER_APPLY_DELAY_MS);
+    },
     onSliderEnd(value) {
+      this.applySliderYear(value);
+    },
+    applySliderYear(value) {
+      clearTimeout(this._sliderTimer);
+      if (!value || value === this.slidingYearTo) return;
       this.$emit('update:slidingPeriod', { from: value - 2, to: value });
     },
     rankOf(item) {

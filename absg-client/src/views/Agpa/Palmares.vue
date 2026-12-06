@@ -139,6 +139,7 @@
               thumb-label="always"
               color="#e2c06b"
               hide-details
+              @update:model-value="onSliderInput"
               @end="onSliderEnd"
             >
               <template #thumb-label="{ modelValue }">
@@ -511,6 +512,9 @@ import BadgeTypePill from '../../components/badges/BadgeTypePill.vue';
 import AgpaPageHeader from './components/AgpaPageHeader.vue';
 import { BADGES_METADATA, getBadgesByType, badgeDisplayName } from '../../middleware/badgesMetadata';
 
+// Délai avant d'appliquer une période choisie au clavier sur le curseur (ms)
+const SLIDER_APPLY_DELAY_MS = 400;
+
 export default {
     name: 'Palmares',
     components: {
@@ -787,10 +791,22 @@ export default {
     beforeUnmount() {
         this.removeKeyboardShortcut();
         this.stopSlideshow();
+        clearTimeout(this._sliderTimer);
     },
     methods: {
         badgeDisplayName,
+        // Au clavier (flèches), le curseur ne déclenche pas « end » : on applique la période
+        // après un court délai sans nouveau mouvement, pour ne pas recharger à chaque cran
+        onSliderInput(value) {
+            clearTimeout(this._sliderTimer);
+            this._sliderTimer = setTimeout(() => this.applySliderYear(value), SLIDER_APPLY_DELAY_MS);
+        },
         onSliderEnd(value) {
+            this.applySliderYear(value);
+        },
+        applySliderYear(value) {
+            clearTimeout(this._sliderTimer);
+            if (!value || this.selectedSlidingPeriod?.to === value) return;
             this.selectedSlidingPeriod = { from: value - 2, to: value };
         },
 
