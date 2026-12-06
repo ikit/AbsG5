@@ -1,7 +1,7 @@
 <template>
   <v-container fluid>
     <div class="version">
-      Règlement officiel des AGPA – Version du 5 janvier 2026
+      Règlement officiel des AGPA – Version du 6 décembre 2026
     </div>
 
     <v-expansion-panels class="rules-panels">
@@ -104,7 +104,13 @@
                   Ce nouvel algorithme vise à réduire l'impact du nombre de votants par famille et à favoriser les photos qui font consensus entre les trois branches de la famille;
                 </li>
                 <li>
-                  L'ancien algorithme (V2010) reste disponible à titre de comparaison historique.
+                  L'ancien algorithme (V2010) reste disponible à titre de comparaison historique;
+                </li>
+                <li>
+                  <strong>AGPA de diamant</strong> : dans chaque catégorie, l'AGPA de diamant récompense désormais la photo classée première par les trois familles (cf. II.5.f.). Un AGPA de diamant rapporte désormais 6 points au palmarès (au lieu de 5), y compris pour les éditions précédentes;
+                </li>
+                <li>
+                  <strong>Palmarès glissant</strong> : le classement principal ne prend plus en compte que les 3 dernières éditions. Le palmarès global, toutes éditions confondues, reste consultable (cf. III.).
                 </li>
               </ul>
             </dd>
@@ -338,8 +344,19 @@
           </table>
 
           <p>
+            Le score est arrondi à l'unité. Dans chaque catégorie, la photo la mieux classée obtient donc 100 et la moins bien classée 0.
+          </p>
+
+          <p>
             <strong>Règle de vote :</strong> Un participant ne peut pas voter pour ses propres photos.
             En revanche, les membres d'une même famille peuvent voter les uns pour les autres.
+          </p>
+
+          <p>
+            <strong>Votes pris en compte :</strong> le classement par famille utilise toutes les étoiles attribuées dans la catégorie
+            de la photo, y compris celles des jurés de moins de 12 ans et celles des jurés qui n'ont pas attribué le bon nombre de points
+            (cf. II.4.). Ces conditions de validité servent uniquement au décompte du nombre de votes reçus par chaque photo
+            (utilisé pour départager les ex-æquo et pour l'AGPA de diamant de la meilleure photo) et au vote du meilleur titre.
           </p>
 
           <p>
@@ -352,7 +369,7 @@
               <li>Présence ou non de titre (avantage à la photo titrée);</li>
               <li>Nombre total de photos de la catégorie (avantage à la photo provenant de la plus grande catégorie);</li>
               <li>Nombre total de votes reçus (avantage à la photo ayant reçu le plus de votes);</li>
-              <li>Palmarès de l'auteur sur les 3 éditions précédentes (avantage au plus faible palmarès);</li>
+              <li>Palmarès cumulé de l'auteur sur toutes les éditions précédentes (avantage au plus faible palmarès);</li>
               <li>Tirage au sort.</li>
             </ul>
           </p>
@@ -422,7 +439,7 @@
           </p>
           <p>
             Comme pour les étoiles, il y a certaines conditions à respecter pour que les votes "plumes" d'un juré soient pris en compte:<ul>
-              <li>Le juré doit avoir plus de 12 ans;</li>
+              <li>Le juré doit avoir 12 ans ou plus;</li>
               <li>Le juré doit avoir attribué au moins 5 plumes;</li>
               <li>Le juré doit avoir attribué au maximum 10 plumes.</li>
             </ul>
@@ -430,7 +447,7 @@
           <p>Ensuite les photos sont classées en fonction du nombre de plumes qu'elles totalisent.</p>
           <p>
             En cas d'exaequo, deux photos sont départagées par les critères suivant (par ordre d’application):<ul>
-              <li>Avantage à la photo ayant obtenu le plus petit score (voir section II.5.a. sur le calcul des points);</li>
+              <li>Avantage à la photo ayant obtenu le plus grand score (voir section II.5.a. sur le calcul des notes);</li>
               <li>Avantage à l'auteur ayant le moins bon palmarès sur l'édition en cours;</li>
               <li>Avantage à l'auteur ayant le moins bon palmarès cumulé sur les éditions précédantes;</li>
               <li>Tirage au sort.</li>
@@ -446,13 +463,15 @@
         </v-expansion-panel-title>
         <v-expansion-panel-text>
           <p>
-            L'AGPA de la meilleure photographie récompense les photos qui ont obtenues les plus grands scores toutes catégories confondues.
-            Le score dont le calcul est expliqué dans la section II.5.a. prend déjà en compte cette aspect là.
-            En effet, le score moyen pour chaque catégories étant de 10 000 points, on peut ainsi comparer toutes les photos, mêmes celles d'édition et de catégorie différentes.
+            L'AGPA de la meilleure photographie récompense les photos qui ont obtenu les plus grands scores toutes catégories confondues
+            (catégories spéciales meilleur titre et meilleur photographe exclues).
+            Le score calculé dans la section II.5.a. étant ramené sur 100 dans chaque catégorie, les photos de catégories différentes peuvent être comparées directement.
           </p>
           <p>
-            A noter que le calcul du score favorise les photos provenant de la catégorie ou il y a le plus de photo.
-            L'algorithme pour départager les exaequos est le même que celui présenté dans la section II.5.a. pour départager les photos au sein d'une même catégorie.
+            La première photo de chaque catégorie obtient généralement un score de 100 : les premières places se jouent donc le plus souvent
+            sur les critères de départage de la section II.5.a., dans cet ordre : présence d'un titre, taille de la catégorie
+            (avantage à la photo provenant de la catégorie qui compte le plus de photos), nombre de votes reçus,
+            palmarès cumulé de l'auteur sur les éditions précédentes (avantage au plus faible), puis tirage au sort.
           </p>
         </v-expansion-panel-text>
       </v-expansion-panel>
@@ -469,9 +488,9 @@
           </p>
           <p>
             En cas de notes équivalentes, deux photographes sont départagés par les critères suivants (par ordre d’application):<ul>
-              <li>Moyenne des photos du photographe pour l’édition en cours (avantage à la meilleure moyenne);</li>
+              <li>Score moyen de toutes les photos du photographe pour l’édition en cours (avantage à la meilleure moyenne);</li>
               <li>Note de la moins bonne photo (avantage à la meilleure des deux);</li>
-              <li>Palmarès de l’édition actuelle (hors catégorie spéciales), avantage au photographe possédant le meilleur palmarès;</li>
+              <li>Palmarès de l’édition actuelle (AGPA des catégories, du meilleur titre et de la meilleure photographie), avantage au photographe possédant le meilleur palmarès;</li>
               <li>Palmarès cumulé des éditions précédentes (avantage au candidat présentant le plus faible palmarès);</li>
               <li>Tirage au sort.</li>
             </ul>
@@ -488,7 +507,7 @@
           <p>
             Les enfants de moins de 12 ans qui participent à une édition en proposant des photos
             gagneront un AGPA d'honneur pour leur participation si jamais leurs photos ne remportent aucune récompense.
-            Cet AGPA est attribué à la photo ayant reçu le plus de vote, ou bien est tirée au hasard parmi ses photos.
+            Cet AGPA est attribué à sa photo ayant obtenu le meilleur score.
           </p>
           <p>Un AGPA d'honneur de donne aucun point de palmarès (c'est à dire aucun points pour le classement général, cf paragraphe III.).</p>
         </v-expansion-panel-text>
@@ -501,21 +520,20 @@
         </v-expansion-panel-title>
         <v-expansion-panel-text>
           <p>
-            Dans certains cas bien précis, les AGPA d’or peuvent se transformer en AGPA de diamant: <ul>
+            Dans certains cas bien précis, les AGPA d’or peuvent se transformer en AGPA de diamant (seulement dans les catégories qui comptent au moins trois photos): <ul>
               <li>
-                AGPA de diamant de la meilleure photo de sa catégorie attribué à la première photo si elle est classée rang 1 par les trois familles (Gueudelot, Guibert et Guyomard).
+                AGPA de diamant de la meilleure photo de sa catégorie attribué à la première photo si elle est classée rang 1 par chacune des trois familles (Gueudelot, Guibert et Guyomard).
+                Si l'une des trois familles n'a pas voté dans la catégorie, l'AGPA de diamant n'est pas possible pour cette catégorie.
               </li>
-              <li>AGPA de diamant du meilleur titre est attribué si la photo a reçu le plus de plumes dans chacune des trois familles (Gueudelot, Guibert et Guyomard).</li>
+              <li>AGPA de diamant du meilleur titre attribué à la première photo si elle a reçu plus de deux fois plus de plumes que la deuxième.</li>
               <li>
                 AGPA de diamant de la meilleure photo toutes catégories attribué à la meilleure photo si : <ul>
-                  <li>La photo est AGPA de diamant de sa catégorie et a reçu le maximum de votes possible (= nombre de jurés en âge de voter moins un).</li>
+                  <li>La photo est AGPA de diamant de sa catégorie et a reçu le maximum de votes possible (= nombre de jurés de 12 ans ou plus ayant voté dans sa catégorie, moins un).</li>
                 </ul>
               </li>
               <li>
-                AGPA de diamant du meilleur photographe attribué au premier photographe si :<ul>
-                  <li>Il est l’auteur des trois meilleures photos et la moyenne de ses quatre meilleures photos est de 80 ou plus ;</li>
-                  <li><b>OU</b> il totalise 33 points ou plus au palmarès de l’édition actuelle (avant transformation de l’AGPA d’or du meilleur photographe en AGPA de diamant).</li>
-                </ul>
+                AGPA de diamant du meilleur photographe attribué au premier photographe s’il est l’auteur des trois meilleures photos toutes catégories
+                et que la somme de leurs scores atteint 240 ou plus (soit une moyenne de 80 sur 100).
               </li>
             </ul>
           </p>
@@ -544,7 +562,7 @@
 
 
           <p>
-            Le total des points gagnés détermine le classement d’une photo dans sa catégorie (la photo gagnante est celle qui a obtenu le plus de points).
+            Le score de la photo (cf. II.5.a.) détermine son classement dans sa catégorie (la photo gagnante est celle qui a obtenu le meilleur score).
             Les cas particuliers (ex-æquo, comparaisons inter catégories) sont détaillés dans le paragraphe <i>II.5</i>.
           </p>
 
@@ -558,7 +576,7 @@
             <ul>
               <li>Les AGPA du meilleur titre <b>toutes catégories</b> (récompense les photos dont le titre à le plus eu de succès) ;</li>
               <li>Les AGPA de la meilleure photo <b>toutes catégories</b> (récompense les photos ayant obtenues les plus grands scores parmi l'ensemble des photos postées) ;</li>
-              <li>Les AGPA du meilleur <b>photographe</b> (récompense les photographes dont les six meilleures photos totalisent le plus grand score).</li>
+              <li>Les AGPA du meilleur <b>photographe</b> (récompense les photographes dont les huit meilleures photos totalisent le plus grand score).</li>
             </ul>
           </p>
         </v-expansion-panel-text>
@@ -586,6 +604,13 @@
               </tbody>
             </table>
           </v-card>
+          <p>
+            Un AGPA d'honneur ne rapporte aucun point.
+          </p>
+          <p>
+            <strong>Depuis 2026</strong>, le palmarès principal est un <strong>palmarès glissant</strong> : il ne compte que les points obtenus
+            lors des 3 dernières éditions terminées, avec le même barème. Le palmarès global, toutes éditions confondues, reste consultable.
+          </p>
         </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>

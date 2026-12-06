@@ -74,7 +74,7 @@ import { AgpaPalmares } from "./model/AgpaPalmares";
 export function palmaresPoints(award: AgpaAwardType) {
     switch (award) {
         case AgpaAwardType.diamond:
-            return 5;
+            return 6;
         case AgpaAwardType.gold:
             return 4;
         case AgpaAwardType.sylver:
