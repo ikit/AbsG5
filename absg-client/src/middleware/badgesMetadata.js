@@ -830,7 +830,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-link',
         description: 'Un couple de talent',
-        condition: 'Vous et votre conjoint recevez chacun au moins autant de points qu\'un photographe typique de l\'édition (médiane des points reçus).',
+        condition: 'Vous et votre conjoint recevez chacun au moins autant de points qu\'un photographe typique de l\'édition (médiane des points reçus). Le badge revient aux deux, en plus de vos autres badges.',
         color: '#e91e63'
     },
     {

@@ -2,7 +2,7 @@ import { AgpaUserBadge, BadgeType, BadgeTiming, User } from "../entities";
 import { getRepository } from "../middleware/database";
 import { agpaService } from "./AgpaService";
 import { logger } from "../middleware/logger";
-import { BADGES_FIRST_YEAR } from "../middleware/agpaVoteProfilesHelper";
+import { BADGES_FIRST_YEAR, profileBadges } from "../middleware/agpaVoteProfilesHelper";
 
 /**
  * Service dédié à la gestion et au calcul des badges AGPA
@@ -75,41 +75,15 @@ class AgpaBadgeService {
 
                     processedUsers++;
 
-                    // Badge Votant
-                    if (userProfiles.voterProfile) {
+                    // Badges votant, photographe, combo et couple
+                    for (const { profile, type } of profileBadges(userProfiles)) {
                         await this.createBadge(
                             user,
                             year,
-                            userProfiles.voterProfile.badge,
-                            BadgeType.voter,
+                            profile.badge,
+                            BadgeType[type],
                             BadgeTiming.direct,
-                            userProfiles.voterProfile.stats
-                        );
-                        createdCount++;
-                    }
-
-                    // Badge Photographe
-                    if (userProfiles.photographerProfile) {
-                        await this.createBadge(
-                            user,
-                            year,
-                            userProfiles.photographerProfile.badge,
-                            BadgeType.photographer,
-                            BadgeTiming.direct,
-                            userProfiles.photographerProfile.stats
-                        );
-                        createdCount++;
-                    }
-
-                    // Badge Combo
-                    if (userProfiles.comboProfile) {
-                        await this.createBadge(
-                            user,
-                            year,
-                            userProfiles.comboProfile.badge,
-                            BadgeType.combo,
-                            BadgeTiming.direct,
-                            userProfiles.comboProfile.stats
+                            profile.stats
                         );
                         createdCount++;
                     }

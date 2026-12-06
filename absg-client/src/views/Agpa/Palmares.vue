@@ -1115,6 +1115,7 @@ export default {
             if (userProfiles.voterProfile) allBadges.push(userProfiles.voterProfile);
             if (userProfiles.photographerProfile) allBadges.push(userProfiles.photographerProfile);
             if (userProfiles.comboProfile) allBadges.push(userProfiles.comboProfile);
+            if (userProfiles.coupleProfile) allBadges.push(userProfiles.coupleProfile);
 
             // Total possible: 11 voter + 9 photographer + 14 combo = 34 badges
             const totalPossible = 34;

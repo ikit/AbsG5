@@ -385,6 +385,27 @@ export function photographerExtras(u: string, X: ExtrasContext): ExtraBadge[] {
     return result;
 }
 
+/** Badge de couple : attribué aux deux conjoints, en plus de leurs autres badges (cf. coupleBadges) */
+export const COUPLE_BADGE = 'L\'Inséparable';
+
+/**
+ * Couples de talent de l'édition : les deux conjoints ont envoyé des photos et reçu chacun au moins
+ * le nombre médian de points. Le badge revient aux deux, sans quota, et ne prend la place d'aucun autre.
+ * @return les identifiants des personnes concernées (toujours par paires)
+ */
+export function coupleBadges(X: ExtrasContext): Set<string> {
+    const result = new Set<string>();
+    const talented = (id: string) => !!X.photoCountByUser[id] && (X.received[id] || 0) >= X.ctx.medianReceived;
+    for (const u of Object.keys(X.users)) {
+        const spouse = X.users[u]?.spouse;
+        if (spouse && spouse !== u && X.users[spouse] && talented(u) && talented(spouse)) {
+            result.add(u);
+            result.add(spouse);
+        }
+    }
+    return result;
+}
+
 /** Badges complémentaires combinant vote et photos, ou la famille */
 export function comboExtras(u: string, X: ExtrasContext): ExtraBadge[] {
     const user = X.users[u];
@@ -397,11 +418,6 @@ export function comboExtras(u: string, X: ExtrasContext): ExtraBadge[] {
     const fav = favorite(u);
     if (fav && fav !== u && favorite(fav) === u) {
         result.push({ badge: 'Le Complice' });
-    }
-    const spouse = user?.spouse;
-    if (spouse && X.photoCountByUser[u] && X.photoCountByUser[spouse]
-        && (X.received[u] || 0) >= X.ctx.medianReceived && (X.received[spouse] || 0) >= X.ctx.medianReceived) {
-        result.push({ badge: 'L\'Inséparable' });
     }
     const participatingChildren = (user?.children ?? []).filter(c => X.users[c]);
     if (participatingChildren.some(c => (X.users[c].children ?? []).some(g => X.users[g]))) {

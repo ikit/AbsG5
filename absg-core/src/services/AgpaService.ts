@@ -20,7 +20,7 @@ import { palmaresData } from "../middleware/agpaPalmaresHelper";
 import { palmaresPoints } from "../middleware/agpaPalmaresPoints";
 import { buildHonors } from "../middleware/agpaHonorsHelper";
 import { ceremonyData } from "../middleware/agpaCeremonyHelper";
-import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, badgeTitlesFor, rankedBadges, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
+import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, badgeTitlesFor, profileBadges, rankedBadges, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
 import { EditionExtras } from "../middleware/agpaExtraBadgesHelper";
 import { groupBadgesHolders } from "../middleware/agpaBadgesHoldersHelper";
 import { buildFamilyBook, FAMILY_BOOK_FAMILIES, hasLeftFamily, honoraryTitleOf, yearOf } from "../middleware/familyBookHelper";
@@ -1556,54 +1556,16 @@ class AgpaService {
             if (profiles && profiles[userId]) {
                 const userProfiles = profiles[userId];
 
-                // Traiter le badge votant
-                if (userProfiles.voterProfile) {
-                    const badgeName = userProfiles.voterProfile.badge;
+                // Badges votant, photographe, combo et couple
+                for (const { profile, type } of profileBadges(userProfiles)) {
+                    const badgeName = profile.badge;
                     if (!badgeHistory[badgeName]) {
                         badgeHistory[badgeName] = {
                             badge: badgeName,
                             years: [],
                             isActive: false,
                             everObtained: false,
-                            type: 'voter'
-                        };
-                    }
-                    badgeHistory[badgeName].years.push(year);
-                    badgeHistory[badgeName].everObtained = true;
-                    if (last3Years.includes(year)) {
-                        badgeHistory[badgeName].isActive = true;
-                    }
-                }
-
-                // Traiter le badge photographe
-                if (userProfiles.photographerProfile) {
-                    const badgeName = userProfiles.photographerProfile.badge;
-                    if (!badgeHistory[badgeName]) {
-                        badgeHistory[badgeName] = {
-                            badge: badgeName,
-                            years: [],
-                            isActive: false,
-                            everObtained: false,
-                            type: 'photographer'
-                        };
-                    }
-                    badgeHistory[badgeName].years.push(year);
-                    badgeHistory[badgeName].everObtained = true;
-                    if (last3Years.includes(year)) {
-                        badgeHistory[badgeName].isActive = true;
-                    }
-                }
-
-                // Traiter le badge combo
-                if (userProfiles.comboProfile) {
-                    const badgeName = userProfiles.comboProfile.badge;
-                    if (!badgeHistory[badgeName]) {
-                        badgeHistory[badgeName] = {
-                            badge: badgeName,
-                            years: [],
-                            isActive: false,
-                            everObtained: false,
-                            type: 'combo'
+                            type
                         };
                     }
                     badgeHistory[badgeName].years.push(year);
@@ -1704,40 +1666,16 @@ class AgpaService {
                     hasParticipated = true;
                     const userProfiles = profiles[user.id];
 
-                    // Collecter tous les badges de cette année
-                    if (userProfiles.voterProfile) {
+                    // Collecter tous les badges de cette année (votant, photographe, combo et couple)
+                    for (const { profile, type } of profileBadges(userProfiles)) {
                         allBadges.push({
-                            badge: userProfiles.voterProfile.badge,
-                            title: badgeTitle(userProfiles.voterProfile.badge, sex),
-                            type: 'voter',
+                            badge: profile.badge,
+                            title: badgeTitle(profile.badge, sex),
+                            type,
                             year,
-                            icon: userProfiles.voterProfile.icon,
-                            description: userProfiles.voterProfile.description,
-                            color: userProfiles.voterProfile.color
-                        });
-                    }
-
-                    if (userProfiles.photographerProfile) {
-                        allBadges.push({
-                            badge: userProfiles.photographerProfile.badge,
-                            title: badgeTitle(userProfiles.photographerProfile.badge, sex),
-                            type: 'photographer',
-                            year,
-                            icon: userProfiles.photographerProfile.icon,
-                            description: userProfiles.photographerProfile.description,
-                            color: userProfiles.photographerProfile.color
-                        });
-                    }
-
-                    if (userProfiles.comboProfile) {
-                        allBadges.push({
-                            badge: userProfiles.comboProfile.badge,
-                            title: badgeTitle(userProfiles.comboProfile.badge, sex),
-                            type: 'combo',
-                            year,
-                            icon: userProfiles.comboProfile.icon,
-                            description: userProfiles.comboProfile.description,
-                            color: userProfiles.comboProfile.color
+                            icon: profile.icon,
+                            description: profile.description,
+                            color: profile.color
                         });
                     }
                 }

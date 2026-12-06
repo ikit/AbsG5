@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildExtrasContext, photographerExtras, voterExtras, comboExtras, EditionExtras } from '../../src/middleware/agpaExtraBadgesHelper';
-import { assignBadges, badgeTitle, buildEditionContext, mainBadge, pickDistinctBadges, UserData, VoteData } from '../../src/middleware/agpaVoteProfilesHelper';
+import { buildExtrasContext, photographerExtras, voterExtras, comboExtras, COUPLE_BADGE, coupleBadges, EditionExtras } from '../../src/middleware/agpaExtraBadgesHelper';
+import { analyzeVoteProfiles, assignBadges, badgeTitle, buildEditionContext, mainBadge, pickDistinctBadges, UserData, VoteData } from '../../src/middleware/agpaVoteProfilesHelper';
 
 const names = (list: { badge: string }[]) => list.map(b => b.badge);
 
@@ -138,5 +138,35 @@ describe('mainBadge', () => {
     it('sinon garde l\'ordre combo > photographe > votant', () => {
         expect(mainBadge({ voterProfile: profile('Le Radin'), photographerProfile: profile('Le Discret'), comboProfile: null })?.badge)
             .toBe('Le Discret');
+    });
+});
+
+describe("L'Inséparable, badge de couple", () => {
+    const tuples = votes.map(v => [v.from, v.to, v.weight, v.categoryId, v.photoId] as [string, string, number, number, string]);
+
+    it("revient aux deux conjoints quand chacun reçoit au moins la médiane des points", () => {
+        expect([...coupleBadges(X)].sort()).toEqual(['1', '2']);
+    });
+
+    it("ne prend pas la place du badge combo : il s'ajoute", () => {
+        const profiles = analyzeVoteProfiles(tuples, users, photoCountByUser, {}, extras);
+        for (const id of ['1', '2']) {
+            expect(profiles[id].coupleProfile?.badge).toBe(COUPLE_BADGE);
+            expect(profiles[id].comboProfile?.badge).not.toBe(COUPLE_BADGE);
+        }
+        expect(profiles['3'].coupleProfile).toBeNull();
+        expect(names(comboExtras('1', X))).not.toContain(COUPLE_BADGE);
+    });
+
+    it("revient aux deux même si un seul a déclaré l'autre comme conjoint", () => {
+        const oneSided = { ...users, '2': { ...users['2'], spouse: undefined } };
+        const ctx2 = buildEditionContext(votes);
+        expect([...coupleBadges(buildExtrasContext(votes, oneSided, photoCountByUser, ctx2, extras))].sort()).toEqual(['1', '2']);
+    });
+
+    it("n'est donné à personne si l'un des deux n'a pas de photo", () => {
+        const counts = { ...photoCountByUser, '2': 0 };
+        const ctx2 = buildEditionContext(votes);
+        expect(coupleBadges(buildExtrasContext(votes, users, counts, ctx2, extras)).size).toBe(0);
     });
 });

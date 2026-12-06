@@ -2,7 +2,7 @@
  * Helper pour analyser les profils de votes et attribuer des badges amusants aux photographes
  */
 import {
-    buildExtrasContext, comboExtras, EditionExtras, EXTRA_BADGES, ExtraBadge, isTop, median,
+    buildExtrasContext, comboExtras, COUPLE_BADGE, coupleBadges, EditionExtras, EXTRA_BADGES, ExtraBadge, isTop, median,
     photographerExtras, UNLIMITED_BADGES, voterExtras
 } from "./agpaExtraBadgesHelper";
 
@@ -255,8 +255,7 @@ export function rankedBadges(
 ) {
     if (!p) return [];
     // Tri stable : à rang égal, l'ordre combo > photographe > votant est conservé
-    const ranked = [p.comboProfile, p.photographerProfile, p.voterProfile]
-        .filter(Boolean)
+    const ranked = profileBadges(p).map(b => b.profile)
         .sort((a, b) => badgeRarityRank(a.badge, frequency) - badgeRarityRank(b.badge, frequency));
     if (ranked.length > 1 && previousStreak(ranked[0].badge) % 2 === 1) {
         [ranked[0], ranked[1]] = [ranked[1], ranked[0]];
@@ -308,6 +307,22 @@ export interface UserProfiles {
     voterProfile: VoterProfile | null;
     photographerProfile: PhotographerProfile | null;
     comboProfile: ComboProfile | null;
+    /** Badge de couple (L'Inséparable), donné aux deux conjoints en plus de leur badge combo */
+    coupleProfile?: ComboProfile | null;
+}
+
+/**
+ * Tous les badges d'une personne pour une édition, avec leur type
+ * (dans l'ordre combo, photographe, votant, couple)
+ */
+export function profileBadges(p: UserProfiles | undefined): Array<{ profile: VoterProfile | PhotographerProfile | ComboProfile; type: 'voter' | 'photographer' | 'combo' }> {
+    if (!p) return [];
+    return [
+        { profile: p.comboProfile, type: 'combo' as const },
+        { profile: p.photographerProfile, type: 'photographer' as const },
+        { profile: p.voterProfile, type: 'voter' as const },
+        { profile: p.coupleProfile, type: 'combo' as const }
+    ].filter(b => !!b.profile);
 }
 
 export interface YearData {
@@ -1606,12 +1621,18 @@ export function analyzeVoteProfiles(
         holders[best.c.badge] = (holders[best.c.badge] || 0) + 1;
     });
 
+    // 4. Badge de couple : aux deux conjoints, en plus du reste (il ne prend la place d'aucun badge)
+    const couples = coupleBadges(X);
+
     const profiles: Record<string, UserProfiles> = {};
     Object.keys(users).forEach(username => {
         profiles[username] = {
             voterProfile: voters[username] ?? null,
             photographerProfile: photographers[username] ?? null,
-            comboProfile: combos[username] ?? null
+            comboProfile: combos[username] ?? null,
+            coupleProfile: couples.has(username)
+                ? toProfiles<ComboProfile>(username, [{ badge: COUPLE_BADGE }])[0]
+                : null
         };
     });
     return profiles;
