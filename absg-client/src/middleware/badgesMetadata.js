@@ -193,7 +193,7 @@ export const BADGES_METADATA = [
         badge: 'Le Solitaire',
         type: 'combo',
         timing: 'direct',
-        icon: 'fas fa-island-tropical',
+        icon: 'fas fa-umbrella-beach',
         description: 'Discret en tout point',
         condition: 'Donne peu de points : à peine plus de la moitié au maximum (55 %) des points d\'un votant typique de l\'édition (médiane des votes). En reçoit peu aussi : moins de la moitié des points d\'un photographe typique de l\'édition (médiane des points reçus).',
         color: '#607d8b'
@@ -202,7 +202,7 @@ export const BADGES_METADATA = [
         badge: 'L\'Égoïste',
         type: 'combo',
         timing: 'direct',
-        icon: 'fas fa-user-crown',
+        icon: 'fas fa-sack-dollar',
         description: 'Je reçois plus que je ne donne',
         condition: 'A le badge « Le Radin » mais reçoit beaucoup de points : plus d\'une fois et quart (125 %) les points d\'un photographe typique de l\'édition (médiane des points reçus).',
         color: '#9c27b0',
@@ -212,7 +212,7 @@ export const BADGES_METADATA = [
         badge: 'Le Robin des Bois',
         type: 'combo',
         timing: 'direct',
-        icon: 'fas fa-bow-arrow',
+        icon: 'fas fa-hand-holding-dollar',
         description: 'Généreux malgré l\'oubli',
         condition: 'Fait partie des 25 % de votants les plus généreux, mais reçoit moins des trois quarts des points d\'un photographe typique de l\'édition (médiane des points reçus).',
         color: '#4caf50'
@@ -221,7 +221,7 @@ export const BADGES_METADATA = [
         badge: 'L\'Influenceur',
         type: 'combo',
         timing: 'direct',
-        icon: 'fas fa-star-shooting',
+        icon: 'fas fa-bullhorn',
         description: 'Populaire et généreux',
         condition: 'A le badge « La Star » et fait partie de la moitié des votants les plus généreux.',
         color: '#ff9800',
@@ -281,7 +281,7 @@ export const BADGES_METADATA = [
         badge: 'Le Couple Parfait',
         type: 'combo',
         timing: 'direct',
-        icon: 'fas fa-rings-wedding',
+        icon: 'fas fa-ring',
         description: 'Amour inconditionnel et réciproque',
         condition: 'Vous et votre conjoint avez donné 2 points à toutes les photos de l\'autre.',
         color: '#e91e63',
@@ -310,7 +310,7 @@ export const BADGES_METADATA = [
         badge: 'La Superstar',
         type: 'combo',
         timing: 'direct',
-        icon: 'fas fa-sparkles',
+        icon: 'fas fa-wand-magic-sparkles',
         description: 'Excellence en tout point',
         condition: 'Fait partie des 25 % qui donnent le plus de points et des 25 % qui en reçoivent le plus. Une seule personne par édition.',
         color: '#ff6f00'
@@ -331,7 +331,7 @@ export const BADGES_METADATA = [
         badge: 'La Fusée',
         type: 'combo',
         timing: 'progressive',
-        icon: 'fas fa-rocket-launch',
+        icon: 'fas fa-shuttle-space',
         description: 'Décollage spectaculaire',
         condition: 'Ses points ont au moins triplé en 3 ans.',
         color: '#ff5722'
@@ -367,7 +367,7 @@ export const BADGES_METADATA = [
         badge: 'La Révélation',
         type: 'combo',
         timing: 'progressive',
-        icon: 'fas fa-star-shooting',
+        icon: 'fas fa-sun',
         description: 'De l\'ombre à la lumière',
         condition: 'Aucun point la première année, puis une forte progression les deux années suivantes.',
         color: '#9c27b0'
@@ -394,7 +394,7 @@ export const BADGES_METADATA = [
         badge: 'Le Phoenix',
         type: 'combo',
         timing: 'progressive',
-        icon: 'fas fa-phoenix-squadron',
+        icon: 'fab fa-phoenix-squadron',
         description: 'Renaît de ses cendres',
         condition: 'Ses points chutent de plus de moitié, puis remontent au-delà de 120 % du niveau de la première année.',
         color: '#e91e63'
@@ -849,6 +849,15 @@ export const BADGES_METADATA = [
  */
 export function getBadgeMetadata(badgeName) {
     return BADGES_METADATA.find(b => b.badge === badgeName);
+}
+
+/**
+ * Titre affiché d'un badge, accordé au sexe de la personne
+ * @param {string} badgeName nom du badge (forme masculine, qui sert d'identifiant)
+ * @param {Record<string, string>} titles table nom masculin → titre affiché, fournie par l'API (badgeTitles)
+ */
+export function badgeDisplayName(badgeName, titles) {
+    return titles?.[badgeName] ?? badgeName;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { analyzeVoteProfiles, assignBadges, badgeTitle, UserData } from '../../src/middleware/agpaVoteProfilesHelper';
+import { analyzeVoteProfiles, assignBadges, badgeTitle, badgeTitlesFor, UserData } from '../../src/middleware/agpaVoteProfilesHelper';
 
 const badge = (name: string, score?: number) => ({ badge: name, score });
 
@@ -79,5 +79,18 @@ describe('badgeTitle', () => {
     it('garde les titres identiques au féminin', () => {
         expect(badgeTitle('La Star', 'female')).toBe('La Star');
         expect(badgeTitle('Le Clan', 'female')).toBe('Le Clan');
+    });
+});
+
+describe('badgeTitlesFor', () => {
+    it('donne la table des titres au féminin pour les participantes', () => {
+        const titles = badgeTitlesFor('female');
+        expect(titles['Le Curieux']).toBe('La Curieuse');
+        expect(titles['La Star']).toBeUndefined();
+    });
+
+    it('est vide pour les participants', () => {
+        expect(badgeTitlesFor('male')).toEqual({});
+        expect(badgeTitlesFor()).toEqual({});
     });
 });

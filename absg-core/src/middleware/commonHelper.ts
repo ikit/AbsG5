@@ -48,8 +48,11 @@ export function decodeBase64Image(dataString) {
  * @param webPath Si renseigné: va y enregistrer l'image optimisé pour affichage plein écran (1080p) 2000x2000px
  * @param originalPath Si renseigné: va y enregistrer l'image original sans modification
  * @param rotation Rotation à appliquer en degrés (0, 90, 180, 270, etc.)
+ * @param thumbMinSide Si renseigné: la vignette est réduite pour que son plus petit côté fasse cette taille
+ *                     (sans jamais agrandir), au lieu de tenir dans 200x200px. Utile pour les vignettes
+ *                     affichées en grand avec object-fit: cover.
  */
-export async function saveImage(file, thumbPath, webPath, originalPath, rotation = 0) {
+export async function saveImage(file, thumbPath, webPath, originalPath, rotation = 0, thumbMinSide?: number) {
     const img = await Jimp.read(file);
 
     // Apply rotation if specified
@@ -72,7 +75,14 @@ export async function saveImage(file, thumbPath, webPath, originalPath, rotation
         // On crée le répertoire si besoin
         fs.mkdirSync(path.dirname(thumbPath), { recursive: true });
         const thumbImg = img.clone();
-        thumbImg.scaleToFit(200, 200);
+        if (thumbMinSide) {
+            const scale = thumbMinSide / Math.min(thumbImg.bitmap.width, thumbImg.bitmap.height);
+            if (scale < 1) {
+                thumbImg.scale(scale);
+            }
+        } else {
+            thumbImg.scaleToFit(200, 200);
+        }
         thumbImg.quality(85);
         await thumbImg.writeAsync(thumbPath);
     }

@@ -196,3 +196,107 @@ $gala-bp-desktop: 960px;
     pointer-events: none;
   }
 }
+
+// Pastille anthracite à filet doré (champs, sélecteurs, boutons secondaires compacts)
+@mixin gala-pill($height: 40px) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: $height;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid $gala-border-soft;
+  background: linear-gradient(180deg, #26272b, #1c1d21);
+  color: $gala-ivory;
+  font-family: $gala-font-serif;
+  font-weight: 600;
+  font-size: 16px;
+  font-variant-numeric: lining-nums;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+
+// Bascule segmentée en pastille : à poser sur le conteneur, les options sont des boutons
+// enfants ; l'option active (.is-active ou [aria-pressed=true]) passe en dégradé or.
+@mixin gala-segmented($height: 38px) {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid $gala-border-soft;
+  background: #1a1b1f;
+  max-width: 100%;
+
+  > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: $height - 8px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: $gala-silver;
+    font-family: $gala-font-serif;
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: .06em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color .2s ease, background .2s ease, box-shadow .2s ease;
+
+    &:hover { color: $gala-gold-light; }
+    &:focus-visible { outline: 1px solid $gala-gold; outline-offset: 1px; }
+
+    &.is-active {
+      background: $gala-gold-btn-gradient;
+      color: $gala-btn-text;
+      box-shadow: 0 0 8px rgba(226, 192, 107, .35);
+    }
+  }
+}
+
+// Carte de dialogue gala : fond en dégradé, bordure or, double filet, halo doré
+@mixin gala-dialog {
+  background: linear-gradient(170deg, #34363c 0%, #2a2c31 40%, #212226 100%) !important;
+  border: 1px solid $gala-border-strong !important;
+  border-radius: 10px !important;
+  color: $gala-ivory !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 26px rgba(226, 192, 107, .28) !important;
+  @include gala-double-frame(6px, .25);
+}
+
+// En-tête de dialogue : icône dans un rond doré, sur-titre, titre en Tangerine, bouton fermer
+@mixin gala-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 22px 12px;
+  border-bottom: 1px solid rgba(226, 192, 107, .22);
+  position: relative;
+  z-index: 1;
+}
+
+// Médaillon de badge, vif : disque en dégradé radial de la couleur, liseré clair, halo
+// La couleur est passée par la propriété CSS --badge-color.
+@mixin gala-medallion($size: 56px) {
+  width: $size;
+  height: $size;
+  min-width: $size;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: $size * .44;
+  color: color-mix(in srgb, var(--badge-color) 70%, white);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--badge-color) 80%, white);
+  background:
+    radial-gradient(circle at 50% 12%, rgba(255, 255, 255, .28) 0%, transparent 38%),
+    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--badge-color) 58%, #18191c) 0%, color-mix(in srgb, var(--badge-color) 30%, #0c0d0f) 100%);
+  border: 2px solid color-mix(in srgb, var(--badge-color) 55%, white);
+  box-shadow:
+    0 0 16px 1px color-mix(in srgb, var(--badge-color) 65%, transparent),
+    inset 0 -4px 8px rgba(0, 0, 0, .35);
+}

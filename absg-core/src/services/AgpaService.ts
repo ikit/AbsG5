@@ -18,8 +18,9 @@ import {
 } from "../middleware/agpaAlgorithmV2026";
 import { palmaresData } from "../middleware/agpaPalmaresHelper";
 import { ceremonyData } from "../middleware/agpaCeremonyHelper";
-import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, rankedBadges, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
+import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, badgeTitlesFor, rankedBadges, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
 import { EditionExtras } from "../middleware/agpaExtraBadgesHelper";
+import { groupBadgesHolders } from "../middleware/agpaBadgesHoldersHelper";
 import { logger } from "../middleware/logger";
 import { Equal } from "typeorm";
 import { getRepository } from "../middleware/database";
@@ -28,6 +29,10 @@ import * as path from "path";
 import * as fs from "fs";
 import { websocketService, WSMessageType } from "./WebsocketService";
 import { agpaBadgeService } from "./AgpaBadgeService";
+
+// Petit côté des vignettes AGPA : elles sont affichées en object-fit: cover dans des cases
+// d'environ 300px, il faut donc ~600px pour rester nettes sur écran haute densité.
+const AGPA_THUMB_MIN_SIDE = 600;
 
 /**
  * Type d'algorithme de calcul des scores AGPA
@@ -925,7 +930,7 @@ class AgpaService {
             const raw = path.join(process.env.PATH_FILES, `agpa/${photo.year}/${photo.filename}`);
             // express-fileupload with useTempFiles uses 'tempFilePath', otherwise 'data' or 'buffer'
             const imageSource = image.tempFilePath || image.data || image.buffer;
-            await saveImage(imageSource, thumb, web, raw, rotation);
+            await saveImage(imageSource, thumb, web, raw, rotation, AGPA_THUMB_MIN_SIDE);
         } else if (rotation !== 0 && photoId) {
             // Rotation without new image: rotate existing files
             const raw = path.join(process.env.PATH_FILES, `agpa/${photo.year}/${photo.filename}`);
@@ -934,7 +939,7 @@ class AgpaService {
 
             // Read existing original and re-save with rotation
             if (fs.existsSync(raw)) {
-                await saveImage(raw, thumb, web, raw, rotation);
+                await saveImage(raw, thumb, web, raw, rotation, AGPA_THUMB_MIN_SIDE);
             }
         }
 
@@ -1226,6 +1231,25 @@ class AgpaService {
     }
 
     /**
+     * Qui a obtenu chaque badge, et en quelles années, toutes personnes confondues (table agpa_user_badge).
+     * Réservé à la galerie admin des badges.
+     */
+    async getBadgesHolders() {
+        const rows = await this.catRepo.query(`
+            SELECT b."userId", b.year, b."badgeName", u.username, p.sex
+            FROM agpa_user_badge b
+            INNER JOIN public."user" u ON u.id = b."userId"
+            LEFT JOIN person p ON u."personId" = p.id
+            WHERE b.year >= ${BADGES_FIRST_YEAR}
+        `);
+        return {
+            ...groupBadgesHolders(rows),
+            // Titres féminins des badges (nom masculin → titre), pour la recherche et l'affichage
+            feminineTitles: badgeTitlesFor("female")
+        };
+    }
+
+    /**
      * Badges stockés de chaque utilisateur pour les éditions précédant `year` (table agpa_user_badge)
      * @return userId -> année -> noms des badges
      */
@@ -1431,130 +1455,7 @@ class AgpaService {
      * @param user l'utilisateur concerné
      */
     async getMyBadgesHistory(user: User) {
-        const maxYear = getMaxArchiveEdition();
-
-        // On va chercher les badges pour toutes les années depuis BADGES_FIRST_YEAR
-        const allYears = [];
-        for (let year = BADGES_FIRST_YEAR; year <= maxYear; year++) {
-            allYears.push(year);
-        }
-
-        const badgeHistory: Record<string, {
-            badge: string;
-            years: number[];
-            isActive: boolean; // Obtenu au moins une fois sur les 3 dernières éditions
-            everObtained: boolean; // Obtenu au moins une fois toutes éditions confondues
-            type: 'voter' | 'photographer' | 'combo';
-        }> = {};
-
-        const last3Years = [maxYear - 2, maxYear - 1, maxYear].filter(y => y >= 2006);
-
-        // Récupérer les profils de vote pour toutes les années
-        for (const year of allYears) {
-            const profiles = await this.getVoteProfiles(year);
-
-            if (profiles && profiles[user.id]) {
-                const userProfiles = profiles[user.id];
-
-                // Traiter le badge votant
-                if (userProfiles.voterProfile) {
-                    const badgeName = userProfiles.voterProfile.badge;
-                    if (!badgeHistory[badgeName]) {
-                        badgeHistory[badgeName] = {
-                            badge: badgeName,
-                            years: [],
-                            isActive: false,
-                            everObtained: false,
-                            type: 'voter'
-                        };
-                    }
-                    badgeHistory[badgeName].years.push(year);
-                    badgeHistory[badgeName].everObtained = true;
-                    if (last3Years.includes(year)) {
-                        badgeHistory[badgeName].isActive = true;
-                    }
-                }
-
-                // Traiter le badge photographe
-                if (userProfiles.photographerProfile) {
-                    const badgeName = userProfiles.photographerProfile.badge;
-                    if (!badgeHistory[badgeName]) {
-                        badgeHistory[badgeName] = {
-                            badge: badgeName,
-                            years: [],
-                            isActive: false,
-                            everObtained: false,
-                            type: 'photographer'
-                        };
-                    }
-                    badgeHistory[badgeName].years.push(year);
-                    badgeHistory[badgeName].everObtained = true;
-                    if (last3Years.includes(year)) {
-                        badgeHistory[badgeName].isActive = true;
-                    }
-                }
-
-                // Traiter le badge combo
-                if (userProfiles.comboProfile) {
-                    const badgeName = userProfiles.comboProfile.badge;
-                    if (!badgeHistory[badgeName]) {
-                        badgeHistory[badgeName] = {
-                            badge: badgeName,
-                            years: [],
-                            isActive: false,
-                            everObtained: false,
-                            type: 'combo'
-                        };
-                    }
-                    badgeHistory[badgeName].years.push(year);
-                    badgeHistory[badgeName].everObtained = true;
-                    if (last3Years.includes(year)) {
-                        badgeHistory[badgeName].isActive = true;
-                    }
-                }
-            }
-        }
-
-        // Récupérer aussi les badges de progression (basés sur 3 ans)
-        // On va analyser toutes les fenêtres glissantes de 3 ans
-        for (let endYear = BADGES_FIRST_YEAR + 2; endYear <= maxYear; endYear++) {
-            const slidingBadges = await this.getSlidingBadges(endYear);
-
-            if (slidingBadges && slidingBadges[user.id]) {
-                const userBadges = slidingBadges[user.id];
-
-                userBadges.forEach(badge => {
-                    const badgeName = badge.badge;
-
-                    // On considère que le badge est obtenu l'année de fin de la fenêtre
-                    if (!badgeHistory[badgeName]) {
-                        badgeHistory[badgeName] = {
-                            badge: badgeName,
-                            years: [],
-                            isActive: false,
-                            everObtained: false,
-                            type: 'combo' // Les badges de progression sont dans la catégorie combo
-                        };
-                    }
-
-                    // Éviter les doublons d'années
-                    if (!badgeHistory[badgeName].years.includes(endYear)) {
-                        badgeHistory[badgeName].years.push(endYear);
-                        badgeHistory[badgeName].everObtained = true;
-                        if (last3Years.includes(endYear)) {
-                            badgeHistory[badgeName].isActive = true;
-                        }
-                    }
-                });
-            }
-        }
-
-        return {
-            badgeHistory,
-            badgeRarity: await this.getBadgeRarity(Object.keys(badgeHistory)),
-            last3Years,
-            allYears
-        };
+        return this.getBadgesHistoryForUser(user.id);
     }
 
     /**
@@ -1678,8 +1579,12 @@ class AgpaService {
             }
         }
 
+        // Titres des badges accordés au sexe de la personne (ex : « La Curieuse »)
+        const owner = await getRepository(User).findOne({ where: { id: Equal(userId) }, relations: ["person"] });
+
         return {
             badgeHistory,
+            badgeTitles: badgeTitlesFor(owner?.person?.sex as unknown as string),
             badgeRarity: await this.getBadgeRarity(Object.keys(badgeHistory)),
             last3Years,
             allYears
@@ -1704,7 +1609,7 @@ class AgpaService {
                 .innerJoin('user.person', 'person')
                 .where('LOWER(person.rootFamily) = LOWER(:family)', { family })
                 .andWhere('user.isActive = :isActive', { isActive: true })
-                .select(['user.id', 'user.username', 'person.rootFamily'])
+                .select(['user.id', 'user.username', 'person.rootFamily', 'person.sex'])
                 .getMany();
 
             // Pour chaque utilisateur, récupérer ses badges récents
@@ -1715,6 +1620,7 @@ class AgpaService {
                 // Vérifier si l'utilisateur a participé aux AGPA ces 3 dernières années
                 let hasParticipated = false;
                 const allBadges = [];
+                const sex = user.person?.sex as unknown as string;
 
                 for (const year of last3Years) {
                     const profiles = await this.getVoteProfiles(year);
@@ -1727,6 +1633,7 @@ class AgpaService {
                         if (userProfiles.voterProfile) {
                             allBadges.push({
                                 badge: userProfiles.voterProfile.badge,
+                                title: badgeTitle(userProfiles.voterProfile.badge, sex),
                                 type: 'voter',
                                 year,
                                 icon: userProfiles.voterProfile.icon,
@@ -1738,6 +1645,7 @@ class AgpaService {
                         if (userProfiles.photographerProfile) {
                             allBadges.push({
                                 badge: userProfiles.photographerProfile.badge,
+                                title: badgeTitle(userProfiles.photographerProfile.badge, sex),
                                 type: 'photographer',
                                 year,
                                 icon: userProfiles.photographerProfile.icon,
@@ -1749,6 +1657,7 @@ class AgpaService {
                         if (userProfiles.comboProfile) {
                             allBadges.push({
                                 badge: userProfiles.comboProfile.badge,
+                                title: badgeTitle(userProfiles.comboProfile.badge, sex),
                                 type: 'combo',
                                 year,
                                 icon: userProfiles.comboProfile.icon,
