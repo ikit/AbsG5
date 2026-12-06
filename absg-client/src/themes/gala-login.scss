@@ -64,6 +64,52 @@
     transform: translateX(-68%);
 }
 
+// Phylactère de Zaffa, à droite de sa tête, la pointe vers sa bouche
+.gala-login__bubble {
+    position: absolute;
+    bottom: calc(100% - 10px);
+    left: calc(50% + 68px);
+    width: 160px;
+    margin: 0;
+    padding: 9px 13px;
+    background: $gala-ivory;
+    color: $gala-btn-text;
+    border: 1px solid $gala-gold;
+    border-radius: 14px;
+    font-family: $gala-font-serif;
+    font-style: italic;
+    font-weight: 600;
+    font-size: 16px;
+    line-height: 1.2;
+    text-align: left;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .45);
+    z-index: 2;
+
+    &::after {
+        content: '';
+        position: absolute;
+        left: -8px;
+        bottom: 16px;
+        width: 14px;
+        height: 14px;
+        background: $gala-ivory;
+        border-left: 1px solid $gala-gold;
+        border-bottom: 1px solid $gala-gold;
+        transform: rotate(45deg);
+    }
+}
+
+// Écran plus étroit que la carte : la bulle tient entre la tête de Zaffa et le bord de la carte
+@media (max-width: 460px) {
+    .gala-login__bubble {
+        left: calc(50% + 62px);
+        right: -6px;
+        width: auto;
+        padding: 7px 10px;
+        font-size: 13px;
+    }
+}
+
 .gala-login__title {
     font-family: $gala-font-script;
     font-weight: 400;

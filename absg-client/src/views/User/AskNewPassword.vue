@@ -10,6 +10,9 @@
         alt=""
         class="gala-login__zaffa gala-login__zaffa--forgotten"
       >
+      <p class="gala-login__bubble">
+        Alors comme ça on a oublié ses papiers&nbsp;?
+      </p>
       <h1 class="gala-login__title">
         Absolument <span class="gala-login__g">G</span>
       </h1>
