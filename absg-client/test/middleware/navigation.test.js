@@ -21,7 +21,7 @@ describe('navigation', () => {
     expect(isNavActive(tab('edition'), '/agpa/edition')).toBe(true)
     expect(isNavActive(tab('edition'), '/agpa/archives')).toBe(false)
     expect(isNavActive(tab('archives'), '/agpa/archives/2019/3')).toBe(true)
-    expect(isNavActive(tab('palmares'), '/agpa/badges-gallery')).toBe(true)
+    expect(isNavActive(tab('palmares'), '/agpa/palmares')).toBe(true)
   })
 
   it('filtre selon les rôles', () => {
