@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildHonors, HonorsAwardRow } from '../../src/middleware/agpaHonorsHelper';
 
 const POINTS: Record<string, number> = { diamond: 5, gold: 4, sylver: 3, bronze: 2, nominated: 1 };
-const pointsOf = (award: string) => POINTS[award] ?? 0;
+const pointsOf = (award: string, year: number) => (award === 'diamond' && year >= 2026 ? 6 : POINTS[award] ?? 0);
 
 const photo = (year: number, photoId: number, award: string, awardCategoryId = 1, extra: Partial<HonorsAwardRow> = {}): HonorsAwardRow => ({
     year,
@@ -66,5 +66,22 @@ describe('buildHonors', () => {
         expect(p.feathers).toBe(1);
         expect(p.voters).toBe(7);
         expect(p.families.map(f => f.family)).toEqual(['autre', 'gueudelot', 'guyomard']);
+    });
+
+    it("utilise les points enregistrés à l'attribution plutôt que le barème", () => {
+        const res = buildHonors([
+            photo(2025, 1, 'diamond', 1, { points: 5 }),
+            photo(2025, 2, 'gold', 1, { points: '4' })
+        ], [], [], () => 99);
+        expect(res[0].points).toBe(9);
+    });
+
+    it("applique le barème de l'édition quand les points enregistrés manquent", () => {
+        const res = buildHonors([
+            photo(2026, 1, 'diamond', 1, { points: null }),
+            photo(2025, 2, 'diamond')
+        ], [], [], pointsOf);
+        expect(res.find(e => e.year === 2026).points).toBe(6);
+        expect(res.find(e => e.year === 2025).points).toBe(5);
     });
 });

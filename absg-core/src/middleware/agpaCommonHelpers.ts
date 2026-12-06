@@ -47,6 +47,21 @@ export function getCurrentEdition(): number {
 }
 
 /**
+ * Retourne la dernière édition commencée. Une édition démarre le 1er octobre et dure jusqu'à fin septembre
+ * de l'année suivante (contrairement à getCurrentEdition, qui annonce la prochaine édition dès février).
+ * @param now la date de référence (aujourd'hui par défaut)
+ */
+export function getLastStartedEdition(now: Date = new Date()): number {
+    if (process.env.AGPA_FORCE_EDITION) {
+        const forcedEdition = parseInt(process.env.AGPA_FORCE_EDITION, 10);
+        if (!isNaN(forcedEdition) && forcedEdition >= 2006) {
+            return forcedEdition;
+        }
+    }
+    return now.getMonth() >= 9 ? now.getFullYear() : now.getFullYear() - 1;
+}
+
+/**
  * Vérifie que l'année est une année valide pour les AGPA.
  * @param year l'année à tester, retourne l'année de l'édition en cours sinon
  */

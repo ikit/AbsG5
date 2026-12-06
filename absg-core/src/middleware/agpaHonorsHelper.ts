@@ -17,6 +17,8 @@ export const HONORS_AWARD_RANK: Record<string, number> = {
 export interface HonorsAwardRow {
     year: number | string;
     award: string;
+    /** Points de palmarès enregistrés à l'attribution (agpa_award.points) */
+    points?: number | string | null;
     awardCategoryId: number | string;
     awardCategoryTitle: string;
     photoId: number | string | null;
@@ -77,14 +79,15 @@ const toInt = (value: unknown) => Number(value) || 0;
  * @param awardRows toutes les récompenses du participant (éditions terminées)
  * @param voteRows les votes agrégés par photo et par famille du votant
  * @param votersRows le nombre de votants distincts par photo
- * @param pointsOf le barème du palmarès (récompense → points)
+ * @param pointsOf le barème du palmarès (récompense, année → points), utilisé seulement
+ *        si les points enregistrés à l'attribution manquent
  * @return les éditions, de la plus récente à la plus ancienne ; dans chacune, les photos de la plus primée à la moins primée
  */
 export function buildHonors(
     awardRows: HonorsAwardRow[],
     voteRows: HonorsVoteRow[],
     votersRows: HonorsVotersRow[],
-    pointsOf: (award: string) => number
+    pointsOf: (award: string, year: number) => number
 ): HonorsEdition[] {
     const editions = new Map<number, HonorsEdition>();
     const photos = new Map<number, HonorsPhoto>();
@@ -101,7 +104,9 @@ export function buildHonors(
             };
             editions.set(year, edition);
         }
-        edition.points += pointsOf(row.award);
+        // Points fixés à l'attribution : un changement de barème ne touche pas les éditions passées
+        const hasStoredPoints = row.points !== null && row.points !== undefined && row.points !== "";
+        edition.points += hasStoredPoints ? toInt(row.points) : pointsOf(row.award, year);
         if (row.award in edition.medals) {
             edition.medals[row.award as keyof HonorsEdition["medals"]] += 1;
         }

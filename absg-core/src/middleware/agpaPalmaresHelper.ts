@@ -1,4 +1,4 @@
-import { AgpaPhoto, AgpaAwardType } from "../entities";
+import { AgpaPhoto } from "../entities";
 import { getRepository } from "./database";
 import { checkValidYear, getMaxArchiveEdition } from "./agpaCommonHelpers";
 import { AgpaPalmares } from "./model/AgpaPalmares";
@@ -67,27 +67,6 @@ import { AgpaPalmares } from "./model/AgpaPalmares";
 // }
 
 /**
- * Retourne le nombre de point palmares correspondant à une récompense
- * @param award, le type de l'award (lice, bronze, argent, or, diamant)
- * @return la valeur en point
- */
-export function palmaresPoints(award: AgpaAwardType) {
-    switch (award) {
-        case AgpaAwardType.diamond:
-            return 5;
-        case AgpaAwardType.gold:
-            return 4;
-        case AgpaAwardType.sylver:
-            return 3;
-        case AgpaAwardType.bronze:
-            return 2;
-        case AgpaAwardType.nominated:
-            return 1;
-    }
-    return 0;
-}
-
-/**
  * Récupère l'ensemble des données palmares pour une période demandé
  * @param from  première année prise en compte (par défaut 2006)
  * @param to  dernière année à prendre en compte (par défaut l'année de la dernière édition terminée)
@@ -99,7 +78,7 @@ export async function palmaresData(from: number = null, to: number = null) {
     const repo = getRepository(AgpaPhoto);
     // On récupère les données (pas de filtre par algorithmVersion car le palmarès stocké
     // en base est unique, indépendamment de l'algorithme utilisé pour le calculer)
-    let sql = `SELECT a.year, a.award, a."photoId", a."categoryId", c.title as "catTitle", c.order, c.color, p.title, p.filename, a."userId", u.username, u."rootFamily"
+    let sql = `SELECT a.year, a.award, a.points, a."photoId", a."categoryId", c.title as "catTitle", c.order, c.color, p.title, p.filename, a."userId", u.username, u."rootFamily"
         FROM agpa_award a
         INNER JOIN agpa_category c ON a."categoryId" = c.id
         INNER JOIN public."user" u ON a."userId" = u.id
