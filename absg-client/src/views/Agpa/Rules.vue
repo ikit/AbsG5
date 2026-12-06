@@ -107,7 +107,7 @@
                   L'ancien algorithme (V2010) reste disponible à titre de comparaison historique;
                 </li>
                 <li>
-                  <strong>AGPA de diamant</strong> : dans chaque catégorie, l'AGPA de diamant récompense désormais la photo classée première par les trois familles (cf. II.5.f.). Un AGPA de diamant rapporte désormais 6 points au palmarès (au lieu de 5), y compris pour les éditions précédentes;
+                  <strong>AGPA de diamant</strong> : dans chaque catégorie, l'AGPA de diamant récompense désormais la photo classée première par les trois familles (cf. II.5.f.). À partir de cette édition, un AGPA de diamant rapporte 6 points au palmarès (au lieu de 5). Les éditions précédentes conservent leurs points;
                 </li>
                 <li>
                   <strong>Palmarès glissant</strong> : le classement principal ne prend plus en compte que les 3 dernières éditions. Le palmarès global, toutes éditions confondues, reste consultable (cf. III.).
@@ -600,12 +600,18 @@
                 <tr><th>AGPA de diamant</th><th>AGPA d'or</th><th>AGPA d'argent</th><th>AGPA de bronze</th><th>Nominé</th></tr>
               </thead>
               <tbody>
-                <tr><td>6</td><td>4</td><td>3</td><td>2</td><td>1</td></tr>
+                <tr><td>6<sup>*</sup></td><td>4</td><td>3</td><td>2</td><td>1</td></tr>
               </tbody>
             </table>
           </v-card>
           <p>
+            <sup>*</sup> 5 points pour les AGPA de diamant des éditions antérieures à 2026.
             Un AGPA d'honneur ne rapporte aucun point.
+          </p>
+          <p>
+            Les points sont fixés au moment de l'attribution des AGPA, selon le barème en vigueur lors de l'édition,
+            et ne sont jamais recalculés par la suite : une évolution du barème ne s'applique qu'aux éditions suivantes.
+            Le détail des récompenses et des points de chaque participant figure dans l'export « Données » de la page Palmarès.
           </p>
           <p>
             <strong>Depuis 2026</strong>, le palmarès principal est un <strong>palmarès glissant</strong> : il ne compte que les points obtenus
