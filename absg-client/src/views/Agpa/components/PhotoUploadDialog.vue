@@ -176,17 +176,6 @@
           />
 
           <div
-            v-if="category"
-            class="upload__field"
-          >
-            <span class="upload__label">Catégorie</span>
-            <span
-              class="upload__catvalue"
-              :class="`gala-cat-${category.id}`"
-            >{{ category.title }}</span>
-          </div>
-
-          <div
             v-if="isDesktop"
             class="upload__rules"
           >
@@ -617,13 +606,6 @@ export default {
     color: $gala-muted;
 }
 
-.upload__catvalue {
-    font-family: $gala-font-script;
-    font-weight: 700;
-    font-size: 30px;
-    line-height: 1;
-}
-
 .upload__rules {
     margin-top: 16px;
     padding: 12px 16px;
@@ -759,10 +741,6 @@ export default {
 
     .upload__field {
         margin-top: 4px;
-    }
-
-    .upload__catvalue {
-        font-size: 26px;
     }
 
     .upload__actions {
