@@ -14,7 +14,7 @@ import {
 import { AgpaPhoto, User } from "../entities";
 import { agpaService, AgpaAlgorithmVersion } from "../services/AgpaService";
 import { agpaBadgeService } from "../services/AgpaBadgeService";
-import { getMetaData } from "../middleware/agpaCommonHelpers";
+import { getMetaData, getLastStartedEdition } from "../middleware/agpaCommonHelpers";
 import { AppDataSource } from "../data-source";
 import archiver from "archiver";
 import { Response } from "express";
@@ -352,24 +352,20 @@ export class AgpaController {
     }
 
     /**
-     * Recalcule les scores, awards et badges pour toutes les éditions (admin only)
-     * @param fromYear année de début (défaut: 2006)
-     * @param toYear année de fin (défaut: année courante)
+     * Recalcule les scores, awards et badges de l'édition en cours (admin only).
+     * Seule la dernière édition commencée peut être recalculée : les résultats des éditions passées
+     * restent tels qu'ils ont été calculés et ne sont jamais réécrits.
      * @param algorithm l'algorithme à utiliser (V2010 ou V2026, défaut: V2026)
      * @param user l'utilisateur qui effectue la demande
      */
     @Post("/recalculate")
-    async recalculate(
-        @Body() body: { fromYear?: number; toYear?: number; algorithm?: string },
-        @CurrentUser() user: User
-    ) {
+    async recalculate(@Body() body: { algorithm?: string }, @CurrentUser() user: User) {
         if (!user.is("admin")) {
             throw new Error("Accès refusé - Admin uniquement");
         }
-        const fromYear = body?.fromYear ?? 2006;
-        const toYear = body?.toYear ?? new Date().getFullYear();
+        const year = getLastStartedEdition();
         const algo: AgpaAlgorithmVersion = body?.algorithm === "V2010" ? "V2010" : "V2026";
-        return agpaService.recalculateAllEditions(fromYear, toYear, algo);
+        return agpaService.recalculateAllEditions(year, year, algo);
     }
 
     /**

@@ -161,7 +161,7 @@
         >
           fas fa-sync-alt
         </v-icon>
-        Recalcul global des éditions
+        Recalcul de l'édition en cours
       </v-card-title>
       <v-card-text>
         <v-alert
@@ -170,39 +170,16 @@
           class="mb-4"
         >
           <div class="text-body-2">
-            <strong>Attention:</strong> Cette action recalcule les scores, awards et badges pour plusieurs éditions.
-            C'est une opération longue qui peut prendre plusieurs minutes.
+            <strong>Attention :</strong> cette action recalcule les scores, les AGPA et les badges de l'édition {{ recalcYear }}
+            et remplace ceux déjà enregistrés. Les éditions passées ne sont jamais recalculées :
+            leurs résultats restent tels qu'ils ont été proclamés.
           </div>
         </v-alert>
 
         <v-row>
           <v-col
             cols="12"
-            md="3"
-          >
-            <v-text-field
-              v-model.number="recalcFromYear"
-              label="Année de début"
-              type="number"
-              density="comfortable"
-              min="2006"
-            />
-          </v-col>
-          <v-col
-            cols="12"
-            md="3"
-          >
-            <v-text-field
-              v-model.number="recalcToYear"
-              label="Année de fin"
-              type="number"
-              density="comfortable"
-              :max="currentYear"
-            />
-          </v-col>
-          <v-col
-            cols="12"
-            md="3"
+            md="4"
           >
             <v-select
               v-model="recalcAlgorithm"
@@ -215,7 +192,7 @@
           </v-col>
           <v-col
             cols="12"
-            md="3"
+            md="8"
             class="d-flex align-center"
           >
             <v-btn
@@ -227,7 +204,7 @@
               <v-icon start>
                 fas fa-calculator
               </v-icon>
-              Recalculer tout
+              Recalculer l'édition {{ recalcYear }}
             </v-btn>
           </v-col>
         </v-row>
@@ -243,10 +220,16 @@
         >
           <div class="text-body-2">
             <div class="font-weight-bold mb-2">
-              Recalcul terminé: {{ recalcResult.summary.yearsSuccess }}/{{ recalcResult.summary.yearsProcessed }} années réussies
+              {{ recalcResult.summary.yearsFailed === 0 ? `Édition ${recalcYear} recalculée` : `Échec du recalcul de l'édition ${recalcYear}` }}
             </div>
 
-            <div class="d-flex flex-wrap ga-4 mt-2">
+            <div v-if="recalcResult.error">
+              {{ recalcResult.error }}
+            </div>
+            <div
+              v-else
+              class="d-flex flex-wrap ga-4 mt-2"
+            >
               <div>
                 <strong>Photos:</strong> {{ recalcResult.summary.totalPhotosUpdated }}
               </div>
@@ -284,9 +267,7 @@ export default {
     isComputing: false,
     result: null,
 
-    // Recalcul global
-    recalcFromYear: 2006,
-    recalcToYear: new Date().getFullYear(),
+    // Recalcul de l'édition en cours (le serveur ne recalcule que celle-ci)
     recalcAlgorithm: 'V2026',
     isRecalculating: false,
     recalcResult: null,
@@ -297,13 +278,19 @@ export default {
       { title: 'V2010 (Classique)', value: 'V2010' }
     ]
   }),
+  computed: {
+    // Dernière édition commencée : une édition démarre le 1er octobre et dure jusqu'à fin septembre suivant
+    recalcYear() {
+      const now = new Date();
+      return now.getMonth() >= 9 ? now.getFullYear() : now.getFullYear() - 1;
+    }
+  },
   mounted() {
     // Initialiser les années disponibles (badges à partir du nouveau système de points, cf. BADGES_FIRST_YEAR côté serveur)
     for (let y = 2013; y <= this.currentYear; y++) {
       this.availableYears.push(y);
     }
     this.selectedYear = this.year || this.currentYear;
-    this.recalcToYear = this.currentYear;
   },
   methods: {
     async computeBadges() {
@@ -326,13 +313,12 @@ export default {
     },
 
     async recalculateAll() {
+      if (!window.confirm(`Recalculer l'édition ${this.recalcYear} ? Ses scores, AGPA et badges seront remplacés.`)) return;
       this.isRecalculating = true;
       this.recalcResult = null;
 
       try {
         const response = await axios.post('/api/agpa/recalculate', {
-          fromYear: this.recalcFromYear,
-          toYear: this.recalcToYear,
           algorithm: this.recalcAlgorithm
         });
         this.recalcResult = parseAxiosResponse(response);
