@@ -17,6 +17,7 @@ import {
     monitoringStatsV2026
 } from "../middleware/agpaAlgorithmV2026";
 import { palmaresData } from "../middleware/agpaPalmaresHelper";
+import { palmaresPoints, palmaresPointsSql } from "../middleware/agpaPalmaresPoints";
 import { ceremonyData } from "../middleware/agpaCeremonyHelper";
 import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, badgeTitlesFor, rankedBadges, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
 import { EditionExtras } from "../middleware/agpaExtraBadgesHelper";
@@ -41,6 +42,9 @@ const AGPA_THUMB_MIN_SIDE = 600;
  */
 export type AgpaAlgorithmVersion = "V2010" | "V2026";
 
+// Colonnes du fichier palmares.csv de l'export « Données »
+const PALMARES_EXPORT_COLUMNS = ["year", "userId", "username", "diamond", "gold", "sylver", "bronze", "nominated", "honor", "points"];
+
 class AgpaService {
     photoRepo = null;
     catRepo = null;
@@ -48,9 +52,26 @@ class AgpaService {
      * Initialisation du service
      */
     initService() {
-        // Rien à faire
         this.photoRepo = getRepository(AgpaPhoto);
         this.catRepo = getRepository(AgpaCategory);
+        // TODO : à supprimer une fois la colonne agpa_award.points livrée et remplie en prod
+        this.ensureAwardPoints().catch(err => logger.error(`Remplissage des points de palmarès impossible : ${err}`));
+    }
+
+    /**
+     * Crée la colonne agpa_award.points si besoin et remplit les récompenses qui n'ont pas encore de points,
+     * avec le barème de leur édition. Les lignes déjà remplies ne sont jamais modifiées.
+     * TODO : migration temporaire, à supprimer après la livraison en prod
+     */
+    async ensureAwardPoints() {
+        await this.catRepo.query(`ALTER TABLE agpa_award ADD COLUMN IF NOT EXISTS points integer`);
+        const result = await this.catRepo.query(
+            `UPDATE agpa_award SET points = ${palmaresPointsSql()} WHERE points IS NULL`
+        );
+        const updated = Array.isArray(result) ? result[1] : result?.rowCount;
+        if (updated) {
+            logger.info(`Points de palmarès enregistrés pour ${updated} récompenses`);
+        }
     }
 
     /**
@@ -404,11 +425,11 @@ class AgpaService {
                     userId: entry.userId,
                     username: entry.username,
                     rootFamily: entry.rootFamily || "autre",
-                    totalPoints: entry.total || 0,
-                    golds: entry.gold || 0,
-                    sylvers: entry.sylver || 0,
-                    bronzes: entry.bronze || 0,
-                    diamonds: entry.diamond || 0,
+                    totalPoints: entry.totalPoints || 0,
+                    golds: entry.awards?.gold || 0,
+                    sylvers: entry.awards?.sylver || 0,
+                    bronzes: entry.awards?.bronze || 0,
+                    diamonds: entry.awards?.diamond || 0,
                     previousRank,
                     rankChange
                 };
@@ -863,13 +884,13 @@ class AgpaService {
             let sql = [];
             for (const a of awards) {
                 if (a.categoryId === -1) {
-                    sql.push(`(${currentYear}, ${a.categoryId}, ${a.userId}, NULL, '${a.award}', '${algorithm}')`);
+                    sql.push(`(${currentYear}, ${a.categoryId}, ${a.userId}, NULL, '${a.award}', '${algorithm}', ${palmaresPoints(a.award, currentYear)})`);
                 } else {
-                    sql.push(`(${currentYear}, ${a.categoryId}, ${a.userId}, ${a.photoId}, '${a.award}', '${algorithm}')`);
+                    sql.push(`(${currentYear}, ${a.categoryId}, ${a.userId}, ${a.photoId}, '${a.award}', '${algorithm}', ${palmaresPoints(a.award, currentYear)})`);
                 }
             }
             await this.catRepo.query(
-                `INSERT INTO agpa_award (year, "categoryId", "userId", "photoId", award, "algorithmVersion") VALUES ${sql.join(",")};`
+                `INSERT INTO agpa_award (year, "categoryId", "userId", "photoId", award, "algorithmVersion", points) VALUES ${sql.join(",")};`
             );
 
             // On met à jours les résultats pour les photos de l'édition (V2010 + V2026)
@@ -1853,13 +1874,13 @@ class AgpaService {
                     const sqlValues = [];
                     for (const a of awards) {
                         if (a.categoryId === -1) {
-                            sqlValues.push(`(${year}, ${a.categoryId}, ${a.userId}, NULL, '${a.award}', '${algorithm}')`);
+                            sqlValues.push(`(${year}, ${a.categoryId}, ${a.userId}, NULL, '${a.award}', '${algorithm}', ${palmaresPoints(a.award, year)})`);
                         } else {
-                            sqlValues.push(`(${year}, ${a.categoryId}, ${a.userId}, ${a.photoId}, '${a.award}', '${algorithm}')`);
+                            sqlValues.push(`(${year}, ${a.categoryId}, ${a.userId}, ${a.photoId}, '${a.award}', '${algorithm}', ${palmaresPoints(a.award, year)})`);
                         }
                     }
                     await this.catRepo.query(
-                        `INSERT INTO agpa_award (year, "categoryId", "userId", "photoId", award, "algorithmVersion") VALUES ${sqlValues.join(",")};`
+                        `INSERT INTO agpa_award (year, "categoryId", "userId", "photoId", award, "algorithmVersion", points) VALUES ${sqlValues.join(",")};`
                     );
                     awardsCreated = awards.length;
                     logger.info(`${awardsCreated} awards créés pour ${year} (algo ${algorithm})`);
@@ -1968,12 +1989,35 @@ class AgpaService {
      * @param year l'année de l'édition à exporter
      * @returns un objet contenant les données CSV pour photos, users, votes, categories, awards et badges
      */
+    /**
+     * Palmarès par participant et par édition, à partir des points enregistrés dans agpa_award
+     * @param year l'édition à exporter (toutes si absente)
+     */
+    private async getPalmaresExportRows(year?: number) {
+        return this.catRepo.query(`
+            SELECT a.year, a."userId", u.username,
+                COUNT(*) FILTER (WHERE a.award = 'diamond') as diamond,
+                COUNT(*) FILTER (WHERE a.award = 'gold') as gold,
+                COUNT(*) FILTER (WHERE a.award = 'sylver') as sylver,
+                COUNT(*) FILTER (WHERE a.award = 'bronze') as bronze,
+                COUNT(*) FILTER (WHERE a.award = 'nominated') as nominated,
+                COUNT(*) FILTER (WHERE a.award = 'honor') as honor,
+                COALESCE(SUM(a.points), 0) as points
+            FROM agpa_award a
+            LEFT JOIN "user" u ON a."userId" = u.id
+            ${year ? "WHERE a.year = $1" : ""}
+            GROUP BY a.year, a."userId", u.username
+            ORDER BY a.year DESC, points DESC, u.username
+        `, year ? [year] : []);
+    }
+
     async getExportData(year: number): Promise<{
         photos: string;
         users: string;
         votes: string;
         categories: string;
         awards: string;
+        palmares: string;
         badges: string;
     }> {
         // Photos de l'édition
@@ -2032,7 +2076,7 @@ class AgpaService {
         // Awards de l'édition
         const awardsQuery = `
             SELECT
-                a.id, a.year, a."categoryId", a."userId", a."photoId", a.award, a."algorithmVersion",
+                a.id, a.year, a."categoryId", a."userId", a."photoId", a.award, a.points, a."algorithmVersion",
                 u.username as "winnerUsername",
                 p.title as "photoTitle"
             FROM agpa_award a
@@ -2077,7 +2121,8 @@ class AgpaService {
             users: toCsv(users, ["id", "username", "rootFamily", "firstname", "lastname", "sex"]),
             votes: toCsv(votes, ["id", "year", "userId", "photoId", "categoryId", "score"]),
             categories: toCsv(categories, ["id", "title", "description", "order", "photoCount", "userCount"]),
-            awards: toCsv(awards, ["id", "year", "categoryId", "userId", "photoId", "award", "algorithmVersion", "winnerUsername", "photoTitle"]),
+            awards: toCsv(awards, ["id", "year", "categoryId", "userId", "photoId", "award", "points", "algorithmVersion", "winnerUsername", "photoTitle"]),
+            palmares: toCsv(await this.getPalmaresExportRows(year), PALMARES_EXPORT_COLUMNS),
             badges: toCsv(badges, ["id", "year", "userId", "badgeName", "badgeType", "badgeTiming", "isActive", "username"])
         };
     }
@@ -2092,6 +2137,7 @@ class AgpaService {
         votes: string;
         categories: string;
         awards: string;
+        palmares: string;
         badges: string;
     }> {
         const photos = await this.catRepo.query(`
@@ -2128,7 +2174,7 @@ class AgpaService {
         `);
 
         const awards = await this.catRepo.query(`
-            SELECT a.id, a.year, a."categoryId", a."userId", a."photoId", a.award, a."algorithmVersion",
+            SELECT a.id, a.year, a."categoryId", a."userId", a."photoId", a.award, a.points, a."algorithmVersion",
                    u.username as "winnerUsername", p.title as "photoTitle"
             FROM agpa_award a
             LEFT JOIN "user" u ON a."userId" = u.id
@@ -2165,7 +2211,8 @@ class AgpaService {
             users: toCsv(users, ["id", "username", "rootFamily", "firstname", "lastname", "sex"]),
             votes: toCsv(votes, ["id", "year", "userId", "photoId", "categoryId", "score"]),
             categories: toCsv(categories, ["id", "title", "description", "order", "color", "from", "to"]),
-            awards: toCsv(awards, ["id", "year", "categoryId", "userId", "photoId", "award", "algorithmVersion", "winnerUsername", "photoTitle"]),
+            awards: toCsv(awards, ["id", "year", "categoryId", "userId", "photoId", "award", "points", "algorithmVersion", "winnerUsername", "photoTitle"]),
+            palmares: toCsv(await this.getPalmaresExportRows(), PALMARES_EXPORT_COLUMNS),
             badges: toCsv(badges, ["id", "year", "userId", "badgeName", "badgeType", "badgeTiming", "isActive", "username"])
         };
     }
