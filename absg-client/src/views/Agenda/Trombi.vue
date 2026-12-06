@@ -662,6 +662,7 @@ import axios from 'axios';
 import { parseAxiosResponse } from '../../middleware/CommonHelper';
 import ImageEditor from '../../components/ImageEditor.vue';
 import store from '../../stores/helpers';
+import { selectChronoPhotos } from '../../middleware/chronoTrombi';
 import {Chart} from 'highcharts-vue';
 import Highcharts from 'highcharts';
 import HC_sankey from 'highcharts/modules/sankey';
@@ -1223,74 +1224,16 @@ export default {
         }
       },
 
-      parseAge(title) {
-        // Titre format: "Fullname - year - 35 ans"
-        const match = title.match(/(\d+)\s*ans\s*$/);
-        return match ? parseInt(match[1]) : null;
-      },
-
-      selectChronoPhotos(config) {
-        const isAgeMode = this.chrono.mode === 'age';
-
-        // 1. Filtrer les personnes ayant au moins 3 trombis
-        const eligiblePersons = this.persons.filter(p => p.trombis.length >= 3);
-        if (eligiblePersons.length < config.people) return null;
-
-        // 2. Choisir N personnes au hasard
-        const shuffledPersons = [...eligiblePersons].sort(() => Math.random() - 0.5);
-        const selectedPersons = shuffledPersons.slice(0, config.people);
-
-        // 3. Collecter les photos avec clé unique (année ou âge)
-        const photosMap = new Map();
-        for (const person of selectedPersons) {
-          for (const trombi of person.trombis) {
-            const age = this.parseAge(trombi.title);
-            if (age === null) continue;
-            const key = isAgeMode ? age : trombi.year;
-
-            if (!photosMap.has(key)) {
-              photosMap.set(key, {
-                year: trombi.year,
-                age,
-                thumb: trombi.thumb,
-                name: person.fullname,
-                sortKey: key,
-              });
-            }
-          }
-        }
-
-        let pool = Array.from(photosMap.values());
-
-        // 4. Appliquer le filtre minGap si > 1
-        if (config.minYearGap > 1 && pool.length > config.photos) {
-          pool.sort((a, b) => a.sortKey - b.sortKey);
-          const spaced = [pool[0]];
-          for (let i = 1; i < pool.length; i++) {
-            if (pool[i].sortKey - spaced[spaced.length - 1].sortKey >= config.minYearGap) {
-              spaced.push(pool[i]);
-            }
-          }
-          if (spaced.length >= config.photos) {
-            pool = spaced;
-          }
-        }
-
-        if (pool.length < config.photos) return null;
-
-        // 5. Prendre le nombre requis au hasard
-        const shuffled = pool.sort(() => Math.random() - 0.5);
-        return shuffled.slice(0, config.photos);
-      },
-
       launchChronoGame() {
         const config = this.getChronoLevelConfig(this.chrono.level);
-        const photos = this.selectChronoPhotos(config);
+        const selection = selectChronoPhotos(this.persons, config, this.chrono.mode);
 
-        if (!photos) {
-          store.commit('onError', { message: `Pas assez de photos/personnes pour ce niveau` });
+        if (!selection) {
+          store.commit('onError', { message: `Pas assez de trombis pour ce niveau (${config.photos} ${this.chrono.mode === 'age' ? 'âges' : 'années'} différents requis)` });
           return;
         }
+        const photos = selection.photos;
+        this.chrono.peopleCount = selection.people;
 
         // Ordre correct = trié par sortKey (année ou âge)
         const sorted = [...photos].sort((a, b) => a.sortKey - b.sortKey);
