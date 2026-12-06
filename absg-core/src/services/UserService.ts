@@ -4,9 +4,18 @@ import { User, LogPassag, Person, LogModule } from "../entities";
 import { format, differenceInDays } from "date-fns";
 import { cleanString, sendEmail, saveImage } from "../middleware/commonHelper";
 import { logger } from "../middleware/logger";
-import { hashPassword, createToken } from "../middleware";
+import { hashPassword, createToken, createResetToken, checkToken } from "../middleware";
 import { BadRequestError } from "routing-controllers";
 import * as path from "path";
+import {
+    buildResetEmail,
+    buildResetLink,
+    INVALID_RESET_LINK_MESSAGE,
+    isValidNewPassword,
+    MIN_PASSWORD_LENGTH,
+    normalizeEmail,
+    passwordStamp
+} from "../middleware/passwordResetHelper";
 
 class UserService {
     private usersRepo = null;
@@ -111,58 +120,126 @@ class UserService {
     }
 
     /**
-     * Met à jour le mot de l'utilisateur
+     * Met à jour le mot de passe de l'utilisateur et ouvre une session normale
+     * (remplace la session de secours ouverte par le lien de réinitialisation)
      * @param user l'utilisateur qui fait la demande
      * @param pwd le nouveau mot de passe
+     * @return l'utilisateur, avec son nouveau jeton, sans l'empreinte du mot de passe
      */
-    async changePassword(user: User, pwd: any) {
+    async changePassword(user: User, pwd: unknown) {
+        if (!user) {
+            throw new BadRequestError("Session invalide ou expirée");
+        }
+        if (!isValidNewPassword(pwd)) {
+            throw new BadRequestError(`Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères`);
+        }
+
         // On sauvegarde le nouveau mot de passe
         user.passwordHash = await hashPassword(pwd);
 
         // On régénère la session de l'utilisateur
-        user.token = await createToken(user);
+        user.token = createToken(user);
 
         await this.usersRepo.save(user);
-        return user;
+        logger.info(`Mot de passe modifié pour ${user.username}`);
+
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { passwordHash, ...safeUser } = user;
+        return safeUser;
     }
 
     /**
-     * Crée un lien pour réinitialiser son mot de passe
+     * Envoie un lien de réinitialisation du mot de passe à l'adresse email indiquée
+     * (seuls les comptes actifs sont concernés : les autres ne peuvent pas se connecter).
+     * La réponse est toujours la même, que l'adresse corresponde à un compte ou non,
+     * pour ne pas révéler quelles adresses sont inscrites.
+     * @param email l'adresse saisie par l'utilisateur
      */
-    async resetPassword(email: string) {
-        // On regarde si on trouve un utilisateur qui correspond à l'adresse email
-        const users = await this.usersRepo
+    async resetPassword(email: unknown) {
+        const normalized = normalizeEmail(email);
+        if (!normalized) {
+            return { sent: true };
+        }
+
+        // On cherche les comptes actifs qui correspondent à l'adresse email
+        const users: User[] = await this.usersRepo
             .createQueryBuilder("u")
             .leftJoinAndSelect("u.person", "p")
-            .where(`p.email = '${email}'`)
+            .where("LOWER(TRIM(p.email)) = :email", { email: normalized })
+            .andWhere("u.isActive = :active", { active: true })
+            .orderBy("u.username")
             .getMany();
 
-        if (users.length > 1) {
-            throw new Error(
-                "Plusieurs comptes possèdent cet email. Veuillez voir avec un administrateur du site pour réinitialiser votre mot de passe"
-            );
-        } else if (users.length === 1) {
-            // On crée une session de 10 minutes avec acccès restreind pour laisser le temps à l'utilisateur de changer son mdp
-            users[0].token = await createToken(users[0], true);
-            await this.usersRepo.save(users[0]);
-            // On envoie un email à l'utilisateur avec le lien
-            sendEmail(
-                "Absolument G - demande de réinitialisation d'email",
-                `Bonjour ${users[0].username},
-
-Une demande de réinitialisation de votre mot de passe viens d'être faite sur le site absolumentg.fr.
-Le liens ci-dessous est valide 10 minutes et vous permettra de modifier votre mot de passe.
-
-${process.env.URL_CLIENT}resetpwd?session=${encodeURI(users[0].token)}.
-
-L'équipe système`,
-                users[0].person.email
-            );
-
-            return users[0].id;
+        if (users.length > 0) {
+            // Plusieurs comptes peuvent partager une adresse (couple, enfant) : un lien par compte
+            this.sendResetLinks(users);
+        } else {
+            logger.info(`Demande de réinitialisation du mot de passe pour une adresse inconnue`);
         }
-        // On ignore la demande
-        return null;
+        return { sent: true };
+    }
+
+    /**
+     * Envoie un lien de réinitialisation à l'utilisateur indiqué (compte sans mot de passe à la connexion)
+     * @param userId l'identifiant du compte
+     * @return true si un email a pu être envoyé
+     */
+    async resetPasswordForUser(userId: number) {
+        const user: User = await this.usersRepo
+            .createQueryBuilder("u")
+            .leftJoinAndSelect("u.person", "p")
+            .where("u.id = :userId", { userId })
+            .getOne();
+
+        if (!user || !normalizeEmail(user.person?.email)) {
+            logger.warning(`Réinitialisation du mot de passe impossible pour le compte ${userId} : aucune adresse email`);
+            return false;
+        }
+        this.sendResetLinks([user]);
+        return true;
+    }
+
+    /**
+     * Choisit un nouveau mot de passe grâce au lien de réinitialisation, puis ouvre une session
+     * @param token le jeton du lien reçu par email
+     * @param pwd le nouveau mot de passe
+     * @return l'utilisateur connecté, avec son jeton de session, sans l'empreinte du mot de passe
+     */
+    async resetPasswordWithToken(token: unknown, pwd: unknown) {
+        let payload: any = null;
+        try {
+            payload = typeof token === "string" && token ? checkToken(token) : null;
+        } catch {
+            payload = null;
+        }
+        if (!payload?.rescue || !payload.id) {
+            throw new BadRequestError(INVALID_RESET_LINK_MESSAGE);
+        }
+
+        const user: User = await this.usersRepo.findOne({
+            where: { id: Equal(payload.id), isActive: Equal(true) }
+        });
+        // Le lien ne sert qu'une fois : l'empreinte change avec le mot de passe
+        if (!user || payload.stamp !== passwordStamp(user.passwordHash)) {
+            throw new BadRequestError(INVALID_RESET_LINK_MESSAGE);
+        }
+
+        return this.changePassword(user, pwd);
+    }
+
+    /**
+     * Envoie par email un lien de réinitialisation pour chacun des comptes (qui partagent la même adresse).
+     * Aucune session n'est ouverte ni modifiée : les appareils déjà connectés le restent.
+     * @param users les comptes, avec leur fiche personne
+     */
+    private sendResetLinks(users: User[]) {
+        const accounts = users.map(user => ({
+            username: user.username,
+            link: buildResetLink(process.env.URL_CLIENT, createResetToken(user))
+        }));
+        const { subject, text } = buildResetEmail(accounts);
+        sendEmail(subject, text, users[0].person.email);
+        logger.info(`Lien de réinitialisation du mot de passe envoyé à ${users.map(u => u.username).join(", ")}`);
     }
 
     /**

@@ -252,15 +252,29 @@ export class AgpaController {
     }
 
     /**
-     * Qui a obtenu chaque badge, et quand, toutes personnes confondues (admin only)
-     * @param currentUser l'utilisateur qui effectue la demande
+     * Qui a obtenu chaque badge, et quand, toutes personnes confondues
+     * (ouvert à tous : mêmes données que l'historique de badges consultable depuis le grimoire familial)
      */
     @Get("/badges/holders")
-    getBadgesHolders(@CurrentUser() currentUser: User) {
-        if (!currentUser.is("admin")) {
-            throw new Error("Accès refusé - Admin uniquement");
-        }
+    getBadgesHolders() {
         return agpaService.getBadgesHolders();
+    }
+
+    /**
+     * Salle des honneurs : participants ayant au moins une récompense
+     */
+    @Get("/honors/participants")
+    getHonorsParticipants() {
+        return agpaService.getHonorsParticipants();
+    }
+
+    /**
+     * Salle des honneurs : photos primées ou nominées d'un participant, par édition, avec le détail des votes
+     * @param userId l'identifiant du participant
+     */
+    @Get("/honors/:userId([0-9]+)")
+    getHonors(@Param("userId") userId: number) {
+        return agpaService.getHonors(userId);
     }
 
     /**

@@ -8,6 +8,7 @@ import { differenceInSeconds } from "date-fns";
 import { Mutex } from "async-mutex";
 import { websocketService, WSMessageType } from "../services/WebsocketService";
 import { getCurrentEdition } from "./agpaCommonHelpers";
+import { passwordStamp, RESCUE_SESSION_DURATION_MS } from "./passwordResetHelper";
 
 const ACTIONS_LABELS = [
     { route: "/agenda/person", label: "Agenda - Répertoire" },
@@ -51,27 +52,49 @@ export async function checkPassword(cleanPassword: string, encryptedPassword: st
 }
 
 /**
- * Génère un token
+ * Génère le jeton d'une session de connexion
  *
  * @param user les données de l'utilisateur
- * @param newPwdSession indique si oui ou non il faut créer une "vrai" session ou bien une session de secour de 10 min pour changer son pwd
  */
-export function createToken(user: User, newPwdSession = false): string {
+export function createToken(user: User): string {
     if (!user) {
         return null;
     }
 
-    const sessionDuration = newPwdSession ? 600000 : +process.env.AUTH_SESSION_DURATION_MS;
+    const sessionDuration = +process.env.AUTH_SESSION_DURATION_MS;
 
     const payload = {
         id: user.id,
         username: user.username,
-        rescue: newPwdSession,
+        rescue: false,
         expiresAt: new Date().getTime() + sessionDuration
     };
 
     return jwt.sign(payload, process.env.AUTH_SESSION_SALT, {
         expiresIn: sessionDuration / 1000
+    });
+}
+
+/**
+ * Génère le jeton d'un lien de réinitialisation du mot de passe (10 minutes).
+ * Il n'ouvre aucune session : il ne sert qu'à choisir un nouveau mot de passe (POST /auth/reset-pwd),
+ * une seule fois, grâce à l'empreinte du mot de passe actuel qu'il embarque.
+ *
+ * @param user les données de l'utilisateur
+ */
+export function createResetToken(user: User): string {
+    if (!user) {
+        return null;
+    }
+
+    const payload = {
+        id: user.id,
+        rescue: true,
+        stamp: passwordStamp(user.passwordHash)
+    };
+
+    return jwt.sign(payload, process.env.AUTH_SESSION_SALT, {
+        expiresIn: RESCUE_SESSION_DURATION_MS / 1000
     });
 }
 
@@ -234,8 +257,8 @@ export async function jwtAuthorizationChecker(action: Action, roles: string[]) {
         // on vérifie que le token est valide (sans écraser l'objet user)
         const tokenPayload = checkToken(user.token);
 
-        // on vérifie les droits
-        const isAuthorized = !!user && !!tokenPayload && user.id && checkRoles([], roles);
+        // on vérifie les droits (un jeton de réinitialisation n'ouvre jamais de session)
+        const isAuthorized = !!user && !!tokenPayload && !tokenPayload.rescue && user.id && checkRoles([], roles);
 
         return isAuthorized;
     } catch {

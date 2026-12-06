@@ -262,7 +262,22 @@
             class="palmares-card__awards"
           />
 
-          <span class="palmares-card__cta">Voir le palmarès complet →</span>
+          <div class="palmares-card__actions">
+            <v-btn
+              class="palmares-action palmares-action--primary"
+              @click.stop="openHonors"
+            >
+              <i class="fas fa-landmark" />
+              Mes AGPA
+            </v-btn>
+            <v-btn
+              class="palmares-action"
+              @click.stop="showPalmaresDialog = true"
+            >
+              <i class="fas fa-chart-bar" />
+              Classement
+            </v-btn>
+          </div>
         </article>
 
         <!-- Mes succès -->
@@ -278,6 +293,43 @@
             <i class="fas fa-award" />
             Mes succès
           </header>
+
+          <!-- Vitrine : les 3 badges les plus rares, puis les plus récents -->
+          <div class="palmares-vitrine">
+            <ul
+              v-if="topRarestBadges.length > 0"
+              class="palmares-rare"
+            >
+              <li
+                v-for="badgeData in topRarestBadges"
+                :key="badgeData.badge.badge"
+                class="palmares-rare__item"
+                :style="{ '--badge-color': badgeData.badge.color }"
+              >
+                <BadgeMedallion
+                  :icon="badgeData.badge.icon"
+                  :color="badgeData.badge.color"
+                  :size="42"
+                />
+                <div class="palmares-rare__info">
+                  <div class="palmares-rare__name">
+                    {{ badgeDisplayName(badgeData.badge.badge, badgeTitles) }}
+                  </div>
+                  <div class="palmares-rare__motto">
+                    {{ badgeData.badge.description }}
+                  </div>
+                </div>
+                <BadgeTypePill :type="badgeData.badge.type" />
+              </li>
+            </ul>
+            <div
+              v-else
+              class="palmares-card__empty"
+            >
+              <i class="fas fa-trophy" />
+              Obtenez des badges en participant aux A.G.P.A. !
+            </div>
+          </div>
 
           <div class="palmares-card__label">
             <template v-if="palmaresMode === 'sliding' && slidingYearFrom && slidingYearTo">
@@ -295,44 +347,28 @@
             </span>
           </div>
 
-          <!-- Top 3 des badges les plus rares -->
-          <template v-if="topRarestBadges.length > 0">
-            <div class="palmares-card__subhead">
-              Mes {{ topRarestBadges.length }} badge{{ topRarestBadges.length > 1 ? 's' : '' }} le{{ topRarestBadges.length > 1 ? 's' : '' }} plus rare{{ topRarestBadges.length > 1 ? 's' : '' }}
-            </div>
-            <ul class="palmares-rare">
-              <li
-                v-for="badgeData in topRarestBadges"
-                :key="badgeData.badge.badge"
-                class="palmares-rare__item"
-                :style="{ '--badge-color': badgeData.badge.color }"
-              >
-                <BadgeMedallion
-                  :icon="badgeData.badge.icon"
-                  :color="badgeData.badge.color"
-                  :size="46"
-                />
-                <div class="palmares-rare__info">
-                  <div class="palmares-rare__name">
-                    {{ badgeDisplayName(badgeData.badge.badge, badgeTitles) }}
-                  </div>
-                  <div class="palmares-rare__motto">
-                    {{ badgeData.badge.description }}
-                  </div>
-                </div>
-                <BadgeTypePill :type="badgeData.badge.type" />
-              </li>
-            </ul>
-          </template>
-          <div
-            v-else
-            class="palmares-card__empty"
-          >
-            <i class="fas fa-trophy" />
-            Obtenez des badges en participant aux A.G.P.A. !
+          <!-- Compteurs, en pendant des médailles de la carte Palmarès -->
+          <div class="palmares-card__counters">
+            <span><b>{{ totalEarnedBadges }}</b> obtenu{{ totalEarnedBadges > 1 ? 's' : '' }} au total</span>
+            <span><b>{{ badgesToUnlock }}</b> à débloquer</span>
           </div>
 
-          <span class="palmares-card__cta">Voir tous mes badges →</span>
+          <div class="palmares-card__actions">
+            <v-btn
+              class="palmares-action"
+              @click.stop="openBadgesGallery('book')"
+            >
+              <i class="fas fa-book-open" />
+              Grimoire familial
+            </v-btn>
+            <v-btn
+              class="palmares-action"
+              @click.stop="openBadgesGallery('all')"
+            >
+              <i class="fas fa-th" />
+              Galerie des badges
+            </v-btn>
+          </div>
         </article>
       </div>
     </div>
@@ -430,20 +466,24 @@
       :badge-rarity="badgeRarity"
       :years="successYears"
       :initial-year-to="palmaresMode === 'sliding' ? slidingYearTo : null"
-      :is-admin="isAdmin"
       @open-gallery="openBadgesGallery('all')"
       @open-book="openBadgesGallery('book')"
     />
 
-    <!-- Galerie des badges : tous les badges (admin) et livre de famille (tous) -->
+    <!-- Galerie des badges : tous les badges et grimoire familial -->
     <BadgesAdminGallery
       v-model="showBadgesGallery"
       :view="badgesGalleryView"
-      :is-admin="isAdmin"
       @select-person="openPersonSuccess"
     />
 
-    <!-- Succès d'un membre de la famille, ouverts depuis le livre (lecture seule) -->
+    <!-- Salle des honneurs : palmarès photo par édition d'un participant -->
+    <HonorsDialog
+      v-model="showHonorsDialog"
+      :user-id="honorsUserId"
+    />
+
+    <!-- Succès d'un membre de la famille, ouverts depuis le grimoire (lecture seule) -->
     <MySuccessDialog
       v-model="personSuccess.show"
       :badges-history="personSuccess.badgesHistory"
@@ -464,11 +504,12 @@ import { parseAxiosResponse, getPeopleAvatar } from '../../middleware/CommonHelp
 import PalmaresDialog from '../../components/PalmaresDialog.vue';
 import MySuccessDialog from '../../components/MySuccessDialog.vue';
 import BadgesAdminGallery from '../../components/BadgesAdminGallery.vue';
+import HonorsDialog from '../../components/HonorsDialog.vue';
 import AwardBadges from '../../components/AwardBadges.vue';
 import BadgeMedallion from '../../components/badges/BadgeMedallion.vue';
 import BadgeTypePill from '../../components/badges/BadgeTypePill.vue';
 import AgpaPageHeader from './components/AgpaPageHeader.vue';
-import { getBadgesByType, badgeDisplayName } from '../../middleware/badgesMetadata';
+import { BADGES_METADATA, getBadgesByType, badgeDisplayName } from '../../middleware/badgesMetadata';
 
 export default {
     name: 'Palmares',
@@ -478,6 +519,7 @@ export default {
         BadgesAdminGallery,
         BadgeMedallion,
         BadgeTypePill,
+        HonorsDialog,
         MySuccessDialog,
         PalmaresDialog
     },
@@ -520,6 +562,9 @@ export default {
         voteProfiles: {},
         showMySuccessDialog: false,
         showBadgesGallery: false,
+        // Salle des honneurs
+        showHonorsDialog: false,
+        honorsUserId: null,
         badgesGalleryView: 'all',
         // Succès d'un membre ouverts depuis le livre de famille
         personSuccess: { show: false, title: '', badgesHistory: {}, badgeTitles: {}, badgeRarity: {}, years: [] },
@@ -589,9 +634,12 @@ export default {
             }
 
             // Du plus remarquable au plus commun : badges exceptionnels, puis les moins souvent attribués,
-            // les badges sans quota (marathoniens) en dernier (rang calculé par le serveur)
+            // les badges sans quota (marathoniens) en dernier (rang calculé par le serveur) ;
+            // à rareté égale, le plus récemment obtenu d'abord
             const rank = name => this.badgeRarity[name] ?? Number.MAX_SAFE_INTEGER;
-            activeBadges.sort((a, b) => rank(a.badge.badge) - rank(b.badge.badge));
+            const lastYear = status => Math.max(0, ...(status?.years || []));
+            activeBadges.sort((a, b) => rank(a.badge.badge) - rank(b.badge.badge)
+                || lastYear(b.status) - lastYear(a.status));
 
             // Retourner les 3 premiers
             return activeBadges.slice(0, 3);
@@ -612,6 +660,16 @@ export default {
             }
 
             return count;
+        },
+
+        // Nombre de badges obtenus au moins une fois
+        totalEarnedBadges() {
+            return Object.values(this.badgesHistory || {}).filter(status => status?.everObtained).length;
+        },
+
+        // Badges jamais obtenus
+        badgesToUnlock() {
+            return Math.max(0, BADGES_METADATA.length - this.totalEarnedBadges);
         },
 
         // Options pour le select de filtrage par famille
@@ -1267,6 +1325,12 @@ export default {
             }
         },
 
+        // Salle des honneurs de l'utilisateur connecté (ou de l'utilisateur simulé en mode debug)
+        openHonors() {
+            this.honorsUserId = this.debugUserId || this.user?.id || null;
+            this.showHonorsDialog = true;
+        },
+
         openBadgesGallery(view) {
             this.badgesGalleryView = view;
             this.showBadgesGallery = true;
@@ -1574,23 +1638,6 @@ export default {
     margin-top: 4px;
   }
 
-  &__subhead {
-    @include gala-smallcaps(12px, .2em);
-    color: $gala-gold;
-    align-self: stretch;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    &::before,
-    &::after {
-      content: '';
-      flex: 1 1 auto;
-      height: 1px;
-      background: $gala-gold-line;
-    }
-  }
-
   &__empty {
     display: flex;
     flex-direction: column;
@@ -1613,20 +1660,123 @@ export default {
     justify-content: center;
   }
 
-  &__cta {
-    margin-top: auto;
-    padding-top: 6px;
+  // Compteurs de badges, en pendant de la ligne de médailles
+  &__counters {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 26px;
     font-family: $gala-font-serif;
     font-style: italic;
-    font-weight: 600;
-    font-size: 17px;
-    color: $gala-gold;
-    transition: color .2s ease;
+    font-size: 18px;
+    color: $gala-silver;
+    font-variant-numeric: lining-nums;
+
+    b {
+      font-style: normal;
+      font-weight: 700;
+      font-size: 22px;
+      color: $gala-ivory;
+      margin-right: 4px;
+    }
   }
 
-  &:hover &__cta {
-    color: $gala-gold-light;
+  // Ligne de boutons poussée en bas : alignée entre les deux cartes
+  &__actions {
+    margin-top: auto;
+    padding-top: 18px;
+    align-self: stretch;
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 12px;
   }
+}
+
+// Boutons des cartes : pilule, contour doré (ou plein doré pour l'action principale)
+.v-btn.palmares-action {
+  @include gala-btn-secondary;
+  height: 42px;
+  min-width: 0;
+  padding: 0 20px;
+  color: $gala-ivory;
+  border: 1px solid $gala-border;
+  font-size: 13px;
+  letter-spacing: .2em;
+  font-variant-numeric: lining-nums;
+  box-shadow: 0 0 10px rgba(226, 192, 107, .34);
+  transition: box-shadow .2s ease, border-color .2s ease, color .2s ease;
+
+  i {
+    color: $gala-gold;
+    font-size: 13px;
+    margin-right: 8px;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: $gala-gold-light;
+    border-color: $gala-border-strong;
+    box-shadow: 0 0 12px 1px rgba(226, 192, 107, .52);
+  }
+
+  &--primary {
+    @include gala-btn-primary;
+    height: 42px;
+    font-size: 13px;
+    letter-spacing: .2em;
+    background: linear-gradient(180deg, #f6dc8e, #d4a73c);
+    color: #1a1408;
+
+    i {
+      color: #1a1408;
+    }
+
+    &:hover,
+    &:focus-visible {
+      color: #1a1408;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, .35), 0 0 12px 1px rgba(226, 192, 107, .52);
+    }
+  }
+}
+
+// Téléphone : les deux boutons se partagent la largeur, le libellé peut passer sur deux lignes
+@media (max-width: 699.98px) {
+  .v-btn.palmares-action {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 42px;
+    padding: 6px 10px;
+    font-size: 12px;
+    letter-spacing: .1em;
+    white-space: normal;
+
+    :deep(.v-btn__content) {
+      white-space: normal;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    i {
+      margin-right: 6px;
+    }
+  }
+}
+
+// ============================================
+// Vitrine des badges (carte Mes succès)
+// ============================================
+.palmares-vitrine {
+  align-self: stretch;
+  aspect-ratio: 16 / 8;
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px 10px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, .22);
+  border-bottom: 1px solid rgba(226, 192, 107, .14);
 }
 
 // ============================================
@@ -1641,7 +1791,7 @@ export default {
 
   &__frame {
     position: relative;
-    height: 220px;
+    aspect-ratio: 16 / 8;
     border-radius: 4px;
     overflow: hidden;
     background: $gala-photo-bg;
@@ -1827,8 +1977,9 @@ export default {
     }
   }
 
-  .palmares-slideshow__frame {
-    height: 190px;
+  .palmares-vitrine {
+    aspect-ratio: auto;
+    padding: 16px 0;
   }
 
   .palmares-rare {

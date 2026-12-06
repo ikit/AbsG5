@@ -39,15 +39,9 @@ export class AuthController {
 
         // Si le user n'a pas de mot de passe, on va lui proposer directement d'aller voir ses mails
         if (!user.passwordHash) {
-            const uData = await this.userRepo
-                .createQueryBuilder("u")
-                .leftJoinAndSelect("u.person", "p")
-                .where(`p.id = '${user.id}'`)
-                .getOne();
-
-            logger.warning(`Réinitialisation du mot de passe requise pour ${user.username} (${uData.person.email})`);
-            userService.resetPassword(uData.person.email);
-            throw new Error(`Réinitialisation du mot de passe requis.`);
+            logger.warning(`Réinitialisation du mot de passe requise pour ${user.username}`);
+            await userService.resetPasswordForUser(user.id);
+            throw new BadRequestError(`Réinitialisation du mot de passe requis.`);
         }
 
         // On vérifie le mot de passe envoyé
@@ -96,8 +90,19 @@ export class AuthController {
         return { success: true };
     }
 
+    /**
+     * Demande un lien de réinitialisation du mot de passe (réponse identique que l'adresse soit connue ou non)
+     */
     @Post("/ask-new-pwd")
     newPwd(@Body() body: any) {
-        return userService.resetPassword(body.email);
+        return userService.resetPassword(body?.email);
+    }
+
+    /**
+     * Choisit un nouveau mot de passe avec le jeton du lien reçu par email, et ouvre une session
+     */
+    @Post("/reset-pwd")
+    resetPwd(@Body() body: any) {
+        return userService.resetPasswordWithToken(body?.token, body?.pwd);
     }
 }

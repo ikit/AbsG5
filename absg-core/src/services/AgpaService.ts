@@ -18,6 +18,7 @@ import {
 } from "../middleware/agpaAlgorithmV2026";
 import { palmaresData } from "../middleware/agpaPalmaresHelper";
 import { palmaresPoints, palmaresPointsSql } from "../middleware/agpaPalmaresPoints";
+import { buildHonors } from "../middleware/agpaHonorsHelper";
 import { ceremonyData } from "../middleware/agpaCeremonyHelper";
 import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, badgeTitlesFor, rankedBadges, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
 import { EditionExtras } from "../middleware/agpaExtraBadgesHelper";
@@ -520,6 +521,67 @@ class AgpaService {
             LIMIT $3
         `;
         return await repo.query(sql, [userId, poolSize, sampleSize]);
+    }
+
+    /**
+     * Participants ayant au moins une récompense dans une édition terminée (sélecteur de la Salle des honneurs)
+     */
+    async getHonorsParticipants() {
+        const rows = await this.catRepo.query(`
+            SELECT DISTINCT u.id, u.username, u."rootFamily"
+            FROM agpa_award a
+            INNER JOIN "user" u ON u.id = a."userId"
+            WHERE a.year <= $1
+            ORDER BY u.username
+        `, [getMaxArchiveEdition()]);
+        return rows.map((r: any) => ({ id: Number(r.id), username: r.username, rootFamily: r.rootFamily }));
+    }
+
+    /**
+     * Salle des honneurs : les photos primées ou nominées d'un participant, par édition terminée,
+     * avec leurs récompenses et le détail des votes (points, plumes, votants, répartition par famille)
+     * @param userId l'identifiant du participant
+     */
+    async getHonors(userId: number) {
+        const user = await this.catRepo.query(`SELECT id, username, "rootFamily" FROM "user" WHERE id = $1`, [userId]);
+        if (!user.length) {
+            throw new BadRequestError("Participant inconnu");
+        }
+        const awards = await this.catRepo.query(`
+            SELECT a.year, a.award, a.points, a."categoryId" as "awardCategoryId", ac.title as "awardCategoryTitle",
+                p.id as "photoId", p.title, p.filename, p."categoryId", c.title as "categoryTitle", c.color as "categoryColor"
+            FROM agpa_award a
+            INNER JOIN agpa_category ac ON ac.id = a."categoryId"
+            LEFT JOIN agpa_photo p ON p.id = a."photoId"
+            LEFT JOIN agpa_category c ON c.id = p."categoryId"
+            WHERE a."userId" = $1 AND a.year <= $2
+        `, [userId, getMaxArchiveEdition()]);
+        const photoIds = [...new Set(awards.filter((a: any) => a.photoId).map((a: any) => Number(a.photoId)))];
+        let votes = [];
+        let voters = [];
+        if (photoIds.length > 0) {
+            // Étoiles : catégories normales, score > 0 ; plumes : votes "Meilleur titre" (catégorie -3)
+            votes = await this.catRepo.query(`
+                SELECT v."photoId", u."rootFamily" as family,
+                    COUNT(*) FILTER (WHERE v."categoryId" > 0 AND v.score > 0) as votes,
+                    COALESCE(SUM(v.score) FILTER (WHERE v."categoryId" > 0 AND v.score > 0), 0) as points,
+                    COUNT(*) FILTER (WHERE v."categoryId" = -3) as feathers
+                FROM agpa_vote v
+                INNER JOIN "user" u ON u.id = v."userId"
+                WHERE v."photoId" = ANY($1)
+                GROUP BY v."photoId", u."rootFamily"
+            `, [photoIds]);
+            voters = await this.catRepo.query(`
+                SELECT v."photoId", COUNT(DISTINCT v."userId") as voters
+                FROM agpa_vote v
+                WHERE v."photoId" = ANY($1) AND (v."categoryId" = -3 OR (v."categoryId" > 0 AND v.score > 0))
+                GROUP BY v."photoId"
+            `, [photoIds]);
+        }
+        return {
+            user: { id: Number(user[0].id), username: user[0].username, rootFamily: user[0].rootFamily },
+            editions: buildHonors(awards, votes, voters, palmaresPoints)
+        };
     }
 
     /**

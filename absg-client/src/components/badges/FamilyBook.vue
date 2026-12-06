@@ -10,7 +10,7 @@
           A.G.P.A. · Galerie des badges
         </div>
         <h2 class="family-book__title">
-          Le livre de famille
+          Grimoire familial
         </h2>
       </div>
       <button
@@ -43,7 +43,7 @@
           class="is-active"
           :aria-pressed="true"
         >
-          Livre de famille
+          Grimoire familial
         </button>
       </div>
       <div
@@ -206,7 +206,7 @@ export default {
     name: 'FamilyBook',
     components: { FamilyPortrait },
     props: {
-        // Affiche la bascule « Tous les badges / Livre de famille » (admin)
+        // Affiche la bascule « Tous les badges / Grimoire familial »
         showViewToggle: { type: Boolean, default: false }
     },
     emits: ['close', 'update:view', 'select'],
