@@ -31,11 +31,19 @@
           >
             {{ subtitle }}
           </div>
-          <img
-            :src="zaffa"
-            alt=""
-            class="page-header__zaffa page-header__zaffa--mobile"
-          >
+          <span class="page-header__zaffa-frame page-header__zaffa--mobile">
+            <img
+              :src="zaffa"
+              alt=""
+              class="page-header__zaffa"
+            >
+            <span
+              v-if="zaffaLabel && zaffaLabelBox"
+              class="page-header__zaffa-label"
+              :style="labelStyle"
+              aria-hidden="true"
+            >{{ zaffaLabel }}</span>
+          </span>
         </div>
         <div
           v-if="$slots.intro"
@@ -55,11 +63,19 @@
             name="bubble"
           />
         </ZaffaBubble>
-        <img
-          :src="zaffa"
-          alt=""
-          class="page-header__zaffa"
-        >
+        <span class="page-header__zaffa-frame">
+          <img
+            :src="zaffa"
+            alt=""
+            class="page-header__zaffa"
+          >
+          <span
+            v-if="zaffaLabel && zaffaLabelBox"
+            class="page-header__zaffa-label"
+            :style="labelStyle"
+            aria-hidden="true"
+          >{{ zaffaLabel }}</span>
+        </span>
       </div>
     </div>
     <ZaffaBubble
@@ -83,7 +99,9 @@ import ZaffaBubble from './ZaffaBubble.vue';
 // sans la frise des phases.
 // - titre : prop « title » ou slot « title » (ex. « A.G.P.A. » + année agrandie, classe page-header__year) ;
 // - sous-titre : « kicker » (petites capitales dorées) + « name » (serif ivoire), ou « subtitle » seul ;
-// - bulle de Zaffa : prop « bubble » (texte, **gras**) ou slot « bubble ».
+// - bulle de Zaffa : prop « bubble » (texte, **gras**) ou slot « bubble » ;
+// - texte écrit sur l'illustration (ex. l'année sur l'étiquette d'un carton) : « zaffaLabel », placé dans
+//   « zaffaLabelBox » = { left, top, width, height } en % de l'image.
 export default {
     name: "AgpaPageHeader",
     components: { ZaffaBubble },
@@ -93,9 +111,20 @@ export default {
         kicker: { type: String, default: "" },
         name: { type: String, default: "" },
         bubble: { type: String, default: "" },
-        zaffa: { type: String, default: "/img/zaffa/ceremonie.png" }
+        zaffa: { type: String, default: "/img/zaffa/ceremonie.png" },
+        zaffaLabel: { type: String, default: "" },
+        zaffaLabelBox: { type: Object, default: null }
     },
     computed: {
+        labelStyle() {
+            const box = this.zaffaLabelBox;
+            return {
+                left: `${box.left}%`,
+                top: `${box.top}%`,
+                width: `${box.width}%`,
+                height: `${box.height}%`
+            };
+        },
         hasBubble() {
             return !!(this.bubble || this.$slots.bubble);
         }
@@ -176,13 +205,42 @@ export default {
 }
 
 .page-header__zaffa {
-    height: 150px;
+    height: var(--zaffa-h, 150px);
     width: auto;
     filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .55));
 }
 
-.page-header__zaffa--mobile {
-    display: none;
+// Cadre de l'illustration : sert de repère au texte écrit dessus, dont la taille suit celle de l'image
+.page-header__zaffa-frame {
+    --zaffa-h: 150px;
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+
+    &.page-header__zaffa--mobile {
+        display: none;
+    }
+}
+
+// Écriture à la plume sur l'étiquette du carton
+.page-header__zaffa-label {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Pinyon Script', $gala-font-script;
+    font-weight: 400;
+    font-size: calc(var(--zaffa-h) * .125);
+    line-height: 1;
+    color: #3b2714;
+    // Encre posée sur le papier : légèrement fondue dans la texture
+    mix-blend-mode: multiply;
+    opacity: .9;
+    text-shadow: 0 0 .5px rgba(59, 39, 20, .6);
+    transform: rotate(-2deg);
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
 }
 
 .page-header__zaffa-box .page-header__bubble {
@@ -229,9 +287,9 @@ export default {
         display: none;
     }
 
-    .page-header__zaffa--mobile {
-        display: block;
-        height: 104px;
+    .page-header__zaffa-frame.page-header__zaffa--mobile {
+        --zaffa-h: 104px;
+        display: inline-block;
         margin-bottom: -4px;
     }
 

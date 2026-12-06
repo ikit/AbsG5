@@ -134,6 +134,9 @@
       kicker="Archives"
       name="Le palmarès"
       :bubble="zaffaText"
+      zaffa="/img/zaffa/archives-edition.png"
+      :zaffa-label="year ? String(year) : ''"
+      :zaffa-label-box="ZAFFA_LABEL_BOX"
     >
       <template #title>
         A.G.P.A. <span class="page-header__year">{{ year }}</span>
@@ -258,6 +261,8 @@ import LinkCard from './components/LinkCard.vue';
 // Dernière phrase de Zaffa tirée : gardée entre deux années et entre deux rechargements
 const PHRASE_KEY = 'agpa-archive-zaffa-phrase';
 const MEDAL_KEYS = ['diamond', 'gold', 'sylver', 'bronze', 'nominated', 'honor'];
+// Étiquette vierge du carton de Zaffa (en % de l'image /img/zaffa/archives-edition.png)
+const ZAFFA_LABEL_BOX = { left: 34.9, top: 58.9, width: 32.9, height: 12.3 };
 
 function readLastPhrase() {
     try {
@@ -288,7 +293,8 @@ export default {
         pickerOpen: false,
         navTarget: null,
         zaffaText: "",
-        gallery: []
+        gallery: [],
+        ZAFFA_LABEL_BOX
     }),
     computed: {
         ...mapState(['main']),
