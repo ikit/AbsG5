@@ -425,11 +425,11 @@ class AgpaService {
                     userId: entry.userId,
                     username: entry.username,
                     rootFamily: entry.rootFamily || "autre",
-                    totalPoints: entry.total || 0,
-                    golds: entry.gold || 0,
-                    sylvers: entry.sylver || 0,
-                    bronzes: entry.bronze || 0,
-                    diamonds: entry.diamond || 0,
+                    totalPoints: entry.totalPoints || 0,
+                    golds: entry.awards?.gold || 0,
+                    sylvers: entry.awards?.sylver || 0,
+                    bronzes: entry.awards?.bronze || 0,
+                    diamonds: entry.awards?.diamond || 0,
                     previousRank,
                     rankChange
                 };
