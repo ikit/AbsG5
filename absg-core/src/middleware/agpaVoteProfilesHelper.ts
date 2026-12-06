@@ -2,7 +2,7 @@
  * Helper pour analyser les profils de votes et attribuer des badges amusants aux photographes
  */
 import {
-    buildExtrasContext, comboExtras, COUPLE_BADGE, coupleBadges, EditionExtras, EXTRA_BADGES, ExtraBadge, isTop, median,
+    buildExtrasContext, comboExtras, COUPLE_BADGE, coupleBadges, EditionExtras, LINK_BADGES, EXTRA_BADGES, ExtraBadge, isTop, median,
     photographerExtras, UNLIMITED_BADGES, voterExtras
 } from "./agpaExtraBadgesHelper";
 
@@ -307,13 +307,13 @@ export interface UserProfiles {
     voterProfile: VoterProfile | null;
     photographerProfile: PhotographerProfile | null;
     comboProfile: ComboProfile | null;
-    /** Badge de couple (L'Inséparable), donné aux deux conjoints en plus de leur badge combo */
-    coupleProfile?: ComboProfile | null;
+    /** Badges de lien (cf. LINK_BADGES), donnés à tous ceux qui y ont droit, en plus des autres */
+    linkProfiles?: ComboProfile[];
 }
 
 /**
  * Tous les badges d'une personne pour une édition, avec leur type
- * (dans l'ordre combo, photographe, votant, couple)
+ * (dans l'ordre combo, photographe, votant, puis badges de lien)
  */
 export function profileBadges(p: UserProfiles | undefined): Array<{ profile: VoterProfile | PhotographerProfile | ComboProfile; type: 'voter' | 'photographer' | 'combo' }> {
     if (!p) return [];
@@ -321,7 +321,7 @@ export function profileBadges(p: UserProfiles | undefined): Array<{ profile: Vot
         { profile: p.comboProfile, type: 'combo' as const },
         { profile: p.photographerProfile, type: 'photographer' as const },
         { profile: p.voterProfile, type: 'voter' as const },
-        { profile: p.coupleProfile, type: 'combo' as const }
+        ...(p.linkProfiles ?? []).map(profile => ({ profile, type: 'combo' as const }))
     ].filter(b => !!b.profile);
 }
 
@@ -1596,6 +1596,18 @@ export function analyzeVoteProfiles(
         comboCandidates[username].push(...toProfiles<ComboProfile>(username, comboExtras(username, X)));
     });
 
+    // Les badges de lien sortent de la compétition : chacun reçoit tous ceux auxquels il a droit (étape 4)
+    const links: Record<string, ComboProfile[]> = {};
+    Object.keys(users).forEach(username => {
+        links[username] = comboCandidates[username]
+            .filter(c => LINK_BADGES.includes(c.badge))
+            .map(({ score: _score, ...badge }) => badge as ComboProfile);
+        comboCandidates[username] = comboCandidates[username].filter(c => !LINK_BADGES.includes(c.badge));
+    });
+    for (const username of coupleBadges(X)) {
+        links[username].push(...toProfiles<ComboProfile>(username, [{ badge: COUPLE_BADGE }]));
+    }
+
     // 2. Attribution d'un badge par personne et par type, en limitant le nombre de lauréats par badge
     const voters = assignBadges(voterCandidates);
     const photographers = assignBadges(photoCandidates);
@@ -1608,7 +1620,7 @@ export function analyzeVoteProfiles(
         holders[p.badge] = (holders[p.badge] || 0) + 1;
     }
     Object.keys(users).forEach(username => {
-        if (voters[username] || photographers[username] || combos[username]) return;
+        if (voters[username] || photographers[username] || combos[username] || links[username].length) return;
         const options = [
             ...comboCandidates[username].map(c => ({ c, target: combos })),
             ...photoCandidates[username].map(c => ({ c, target: photographers })),
@@ -1621,18 +1633,14 @@ export function analyzeVoteProfiles(
         holders[best.c.badge] = (holders[best.c.badge] || 0) + 1;
     });
 
-    // 4. Badge de couple : aux deux conjoints, en plus du reste (il ne prend la place d'aucun badge)
-    const couples = coupleBadges(X);
-
+    // 4. Badges de lien : en plus du reste, ils ne prennent la place d'aucun badge
     const profiles: Record<string, UserProfiles> = {};
     Object.keys(users).forEach(username => {
         profiles[username] = {
             voterProfile: voters[username] ?? null,
             photographerProfile: photographers[username] ?? null,
             comboProfile: combos[username] ?? null,
-            coupleProfile: couples.has(username)
-                ? toProfiles<ComboProfile>(username, [{ badge: COUPLE_BADGE }])[0]
-                : null
+            linkProfiles: links[username]
         };
     });
     return profiles;

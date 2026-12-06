@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildExtrasContext, photographerExtras, voterExtras, comboExtras, COUPLE_BADGE, coupleBadges, EditionExtras } from '../../src/middleware/agpaExtraBadgesHelper';
+import { buildExtrasContext, photographerExtras, voterExtras, comboExtras, COUPLE_BADGE, coupleBadges, EditionExtras, LINK_BADGES } from '../../src/middleware/agpaExtraBadgesHelper';
 import { analyzeVoteProfiles, assignBadges, badgeTitle, buildEditionContext, mainBadge, pickDistinctBadges, UserData, VoteData } from '../../src/middleware/agpaVoteProfilesHelper';
 
 const names = (list: { badge: string }[]) => list.map(b => b.badge);
@@ -150,11 +150,12 @@ describe("L'Inséparable, badge de couple", () => {
 
     it("ne prend pas la place du badge combo : il s'ajoute", () => {
         const profiles = analyzeVoteProfiles(tuples, users, photoCountByUser, {}, extras);
+        const links = (id: string) => names(profiles[id].linkProfiles ?? []);
         for (const id of ['1', '2']) {
-            expect(profiles[id].coupleProfile?.badge).toBe(COUPLE_BADGE);
+            expect(links(id)).toContain(COUPLE_BADGE);
             expect(profiles[id].comboProfile?.badge).not.toBe(COUPLE_BADGE);
         }
-        expect(profiles['3'].coupleProfile).toBeNull();
+        expect(links('3')).not.toContain(COUPLE_BADGE);
         expect(names(comboExtras('1', X))).not.toContain(COUPLE_BADGE);
     });
 
@@ -168,5 +169,49 @@ describe("L'Inséparable, badge de couple", () => {
         const counts = { ...photoCountByUser, '2': 0 };
         const ctx2 = buildEditionContext(votes);
         expect(coupleBadges(buildExtrasContext(votes, users, counts, ctx2, extras)).size).toBe(0);
+    });
+});
+
+describe("badges de lien : à tous ceux qui y ont droit, en plus des autres", () => {
+    const tuples = votes.map(v => [v.from, v.to, v.weight, v.categoryId, v.photoId] as [string, string, number, number, string]);
+    const profiles = analyzeVoteProfiles(tuples, users, photoCountByUser, {}, extras);
+    const links = (id: string) => names(profiles[id].linkProfiles ?? []);
+
+    it("donne Le Patriarche au grand-père comme à la grand-mère", () => {
+        expect(links('1')).toContain('Le Patriarche');
+        expect(links('2')).toContain('Le Patriarche');
+    });
+
+    it("donne Le Complice aux deux complices", () => {
+        expect(links('1')).toContain('Le Complice');
+        expect(links('2')).toContain('Le Complice');
+    });
+
+    it("ne met jamais un badge de lien à la place du badge combo", () => {
+        for (const p of Object.values(profiles)) {
+            expect(LINK_BADGES).not.toContain(p.comboProfile?.badge);
+        }
+    });
+
+    it("ne limite pas le nombre de grands-parents récompensés", () => {
+        // 4 couples de grands-parents, chacun avec un enfant et un petit-enfant participants
+        const many: Record<string, UserData> = {};
+        const counts: Record<string, number> = {};
+        const manyVotes: VoteData[] = [];
+        for (let i = 0; i < 4; i++) {
+            const [gp, gm, child, grandchild] = [`gp${i}`, `gm${i}`, `c${i}`, `g${i}`];
+            many[gp] = { username: gp, rootFamily: 'A', spouse: gm, children: [child] };
+            many[gm] = { username: gm, rootFamily: 'A', spouse: gp, children: [child], sex: 'female' };
+            many[child] = { username: child, rootFamily: 'A', children: [grandchild] };
+            many[grandchild] = { username: grandchild, rootFamily: 'A' };
+            [gp, gm, child, grandchild].forEach(u => (counts[u] = 1));
+            manyVotes.push({ from: child, to: gp, weight: 1, categoryId: 1, photoId: `p${gp}` });
+        }
+        const result = analyzeVoteProfiles(
+            manyVotes.map(v => [v.from, v.to, v.weight, v.categoryId, v.photoId] as [string, string, number, number, string]),
+            many, counts, {}, { ...extras, photos: [], participationYears: {} }
+        );
+        const patriarchs = Object.keys(result).filter(u => names(result[u].linkProfiles ?? []).includes('Le Patriarche'));
+        expect(patriarchs.sort()).toEqual(['gm0', 'gm1', 'gm2', 'gm3', 'gp0', 'gp1', 'gp2', 'gp3']);
     });
 });

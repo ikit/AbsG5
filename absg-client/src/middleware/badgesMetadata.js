@@ -283,7 +283,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-ring',
         description: 'Amour inconditionnel et réciproque',
-        condition: 'Vous et votre conjoint avez donné 2 points à toutes les photos de l\'autre.',
+        condition: 'Vous et votre conjoint avez donné 2 points à toutes les photos de l\'autre. Le badge revient aux deux, en plus de vos autres badges.',
         color: '#e91e63',
         requires: ['L\'Amoureux Transi', 'Le Chéri(e) de Mon Cœur']
     },
@@ -821,7 +821,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-user-friends',
         description: 'Tu me votes, je te vote',
-        condition: 'Vous êtes chacun la personne à qui l\'autre donne le plus de points.',
+        condition: 'Vous êtes chacun la personne à qui l\'autre donne le plus de points. Le badge revient aux deux, en plus de vos autres badges.',
         color: '#ec407a'
     },
     {
@@ -839,7 +839,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-tree',
         description: 'Trois générations sous mon aile',
-        condition: 'Trois générations de sa famille participent la même année : ses enfants et ses petits-enfants.',
+        condition: 'Trois générations de sa famille participent la même année : ses enfants et ses petits-enfants. Tous les grands-parents concernés le reçoivent, en plus de leurs autres badges.',
         color: '#795548'
     }
 ];

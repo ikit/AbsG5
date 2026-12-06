@@ -389,6 +389,13 @@ export function photographerExtras(u: string, X: ExtrasContext): ExtraBadge[] {
 export const COUPLE_BADGE = 'L\'Inséparable';
 
 /**
+ * Badges de lien : ils récompensent une relation (couple, paire de complices, grands-parents).
+ * Tous ceux qui y ont droit les reçoivent, sans quota et en plus de leurs autres badges :
+ * sinon l'un des deux conjoints, ou l'une des grands-mères, en serait privé faute de place.
+ */
+export const LINK_BADGES = [COUPLE_BADGE, 'Le Couple Parfait', 'Le Complice', 'Le Patriarche'];
+
+/**
  * Couples de talent de l'édition : les deux conjoints ont envoyé des photos et reçu chacun au moins
  * le nombre médian de points. Le badge revient aux deux, sans quota, et ne prend la place d'aucun autre.
  * @return les identifiants des personnes concernées (toujours par paires)
