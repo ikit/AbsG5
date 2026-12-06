@@ -189,8 +189,9 @@ export const router = createRouter({
                     component: () => import("./views/Agpa/Palmares.vue"),
                 },
                 {
+                    // Ancienne galerie par famille, remplacée par le livre de famille (Palmarès > Mes succès)
                     path: "badges-gallery",
-                    component: () => import("./views/Agpa/BadgesGallery.vue"),
+                    redirect: "/agpa/palmares",
                 },
                 {
                     path: "ceremony",

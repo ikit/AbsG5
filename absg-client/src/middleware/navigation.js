@@ -20,7 +20,7 @@ export const AGPA_TABS = [
     { id: "edition", label: "Édition", icon: "fas fa-star", url: "/agpa/edition", match: ["/agpa/edition"], exact: true, withYear: true },
     { id: "rules", label: "Règlement", icon: "fas fa-scroll", url: "/agpa/rules", match: ["/agpa/rules"] },
     { id: "archives", label: "Archives", icon: "fas fa-archive", url: "/agpa/archives", match: ["/agpa/archives"] },
-    { id: "palmares", label: "Palmarès", icon: "fas fa-trophy", url: "/agpa/palmares", match: ["/agpa/palmares", "/agpa/badges-gallery"] },
+    { id: "palmares", label: "Palmarès", icon: "fas fa-trophy", url: "/agpa/palmares", match: ["/agpa/palmares"] },
     { id: "ceremony", label: "Cérémonies", icon: "fas fa-tv", url: "/agpa/ceremony", match: ["/agpa/ceremony"] },
     { id: "admin", label: "Supervision", icon: "fas fa-tachometer-alt", url: "/agpa/admin", match: ["/agpa/admin"], adminOnly: true },
 ];

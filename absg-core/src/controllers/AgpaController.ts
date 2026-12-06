@@ -233,16 +233,22 @@ export class AgpaController {
     }
 
     /**
-     * Récupère l'historique des badges d'un utilisateur spécifique (admin only)
+     * Récupère l'historique des badges d'un utilisateur spécifique, en lecture
+     * (ouvert à tous depuis le livre de famille)
      * @param userId l'identifiant de l'utilisateur
-     * @param currentUser l'utilisateur qui effectue la demande
      */
     @Get("/badges-history/:userId([0-9]+)")
-    getBadgesHistoryForUser(@Param("userId") userId: number, @CurrentUser() currentUser: User) {
-        if (!currentUser.is("admin")) {
-            throw new Error("Accès refusé - Admin uniquement");
-        }
+    getBadgesHistoryForUser(@Param("userId") userId: number) {
         return agpaService.getBadgesHistoryForUser(userId);
+    }
+
+    /**
+     * Livre de famille : les personnes d'une famille par générations et foyers, avec leur titre principal
+     * @param family le nom de la famille (gueudelot, guyomard, guibert)
+     */
+    @Get("/badges/family-book/:family")
+    getFamilyBook(@Param("family") family: string) {
+        return agpaService.getFamilyBook(family);
     }
 
     /**
