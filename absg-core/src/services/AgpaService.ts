@@ -23,7 +23,7 @@ import { ceremonyData } from "../middleware/agpaCeremonyHelper";
 import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, badgeTitlesFor, rankedBadges, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
 import { EditionExtras } from "../middleware/agpaExtraBadgesHelper";
 import { groupBadgesHolders } from "../middleware/agpaBadgesHoldersHelper";
-import { buildFamilyBook, FAMILY_BOOK_FAMILIES, yearOf } from "../middleware/familyBookHelper";
+import { buildFamilyBook, FAMILY_BOOK_FAMILIES, hasLeftFamily, honoraryTitleOf, yearOf } from "../middleware/familyBookHelper";
 import { getBadgeMetadata } from "../middleware/agpaBadgesMetadata";
 import { BadRequestError } from "routing-controllers";
 import { logger } from "../middleware/logger";
@@ -1850,7 +1850,7 @@ class AgpaService {
 
         const rows: any[] = await this.catRepo.query(`
             SELECT p.id, p.firstname, p.lastname, p.sex, p."dateOfBirth", p."dateOfDeath", p."rootFamily",
-                p."fatherId", p."motherId", p."spouseId", p.trombis, u.id as "userId"
+                p."fatherId", p."motherId", p."spouseId", p.trombis, u.id as "userId", u."isActive"
             FROM person p
             LEFT JOIN public."user" u ON u."personId" = p.id
             ORDER BY p.id, u."isActive" DESC, u.id
@@ -1860,8 +1860,9 @@ class AgpaService {
         rows.forEach(row => persons.has(row.id) || persons.set(row.id, row));
 
         // Seules les personnes qui ont un compte figurent dans le livre (les ancêtres sans compte
-        // n'ont jamais participé aux AGPA, mais servent de lien entre les générations)
-        const book = buildFamilyBook(Array.from(persons.values()), familyKey, p => !!p.userId);
+        // n'ont jamais participé aux AGPA, mais servent de lien entre les générations).
+        // Ceux qui ont quitté la famille (compte désactivé de leur vivant) n'y figurent plus.
+        const book = buildFamilyBook(Array.from(persons.values()), familyKey, p => !!p.userId && !hasLeftFamily(p));
         const households = [...book.generations.flatMap(g => g.households), ...book.others];
 
         // Titres principaux : chaque personne reçoit celui calculé dans sa propre famille
@@ -1908,6 +1909,12 @@ class AgpaService {
                 });
             });
         }
+
+        // Titres d'honneur (comptes désactivés avant la création des badges)
+        sexByUser.forEach((_, userId) => {
+            const honor = honoraryTitleOf(userId);
+            if (honor) titles.set(userId, { badge: null, type: "honor", year: null, ...honor });
+        });
 
         const urlFiles = process.env.URL_FILES ?? "/files/";
         const toPortrait = (p: any) => {

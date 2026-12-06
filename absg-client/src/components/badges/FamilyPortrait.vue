@@ -36,7 +36,7 @@
     <span
       v-if="person.title"
       class="portrait__title"
-      :title="`${person.title.title} · ${person.title.year}`"
+      :title="person.title.year ? `${person.title.title} · ${person.title.year}` : person.title.title"
     >
       <i :class="person.title.icon" />
       {{ person.title.title }}
@@ -80,7 +80,8 @@ export default {
             return lifeYears(this.person);
         },
         isPastTitle() {
-            return !!this.recentFrom && this.person.title?.year < this.recentFrom;
+            const year = this.person.title?.year;
+            return !!this.recentFrom && !!year && year < this.recentFrom;
         },
         photo() {
             if (this.photoFailed) return null;

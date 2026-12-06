@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildFamilyBook, FamilyPersonInput, normalizeId, yearOf } from '../../src/middleware/familyBookHelper';
+import { buildFamilyBook, FamilyPersonInput, hasLeftFamily, honoraryTitleOf, normalizeId, yearOf } from '../../src/middleware/familyBookHelper';
 
 const F = 'gueudelot';
 
@@ -187,5 +187,43 @@ describe('familyBookHelper', () => {
         expect(yearOf('2001-02-03')).toBe(2001);
         expect(yearOf('')).toBeNull();
         expect(yearOf(null)).toBeNull();
+    });
+});
+
+describe("Personnes qui ont quitté la famille", () => {
+    it("écarte un compte désactivé de son vivant, pas un défunt ni un compte actif", () => {
+        expect(hasLeftFamily({ isActive: false, dateOfDeath: null })).toBe(true);
+        expect(hasLeftFamily({ isActive: false, dateOfDeath: '' })).toBe(true);
+        expect(hasLeftFamily({ isActive: false, dateOfDeath: '2010.05.12' })).toBe(false);
+        expect(hasLeftFamily({ isActive: true, dateOfDeath: null })).toBe(false);
+        expect(hasLeftFamily({ isActive: null, dateOfDeath: null })).toBe(false);
+    });
+
+    it("garde l'enfant mais n'affiche plus la mère partie comme conjointe du père", () => {
+        type P = FamilyPersonInput & { isActive: boolean };
+        const persons: P[] = [
+            { ...person(1, 'Papy', { spouseId: 2 }), isActive: true },
+            { ...person(2, 'Mamie', { rootFamily: 'autre' }), isActive: true },
+            { ...person(3, 'Thomas', { fatherId: 1, motherId: 2, dateOfBirth: '1980' }), isActive: true },
+            { ...person(4, 'Eugenie', { rootFamily: 'guibert' }), isActive: false },
+            { ...person(5, 'Arthur', { fatherId: 3, motherId: 4, dateOfBirth: '2010' }), isActive: true },
+        ];
+        const book = buildFamilyBook(persons, F, p => !hasLeftFamily(p));
+        expect(names(book)).toEqual({
+            generations: [[['Papy', 'Mamie']], [['Thomas']], [['Arthur']]],
+            others: []
+        });
+    });
+});
+
+describe("Titres d'honneur", () => {
+    it("donne à Frédo le titre « Le patachné »", () => {
+        expect(honoraryTitleOf(3)?.title).toBe('Le patachné');
+        expect(honoraryTitleOf('3')?.title).toBe('Le patachné');
+    });
+
+    it("ne donne rien aux autres", () => {
+        expect(honoraryTitleOf(7)).toBeNull();
+        expect(honoraryTitleOf(null)).toBeNull();
     });
 });

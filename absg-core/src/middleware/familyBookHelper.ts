@@ -203,3 +203,36 @@ export function buildFamilyBook<T extends FamilyPersonInput>(
         others: keep(others)
     };
 }
+
+/**
+ * Indique si une personne a quitté la famille : son compte est désactivé alors qu'elle n'est pas décédée
+ * (séparation, divorce). Elle n'apparaît plus dans le livre, même si elle reste le parent d'un membre.
+ * @param p la personne, avec l'état de son compte (isActive) et sa date de décès
+ */
+export function hasLeftFamily(p: { isActive?: boolean | null; dateOfDeath?: string | null }): boolean {
+    return p.isActive === false && !yearOf(p.dateOfDeath);
+}
+
+/** Titre d'honneur attribué exceptionnellement, à la place d'un titre gagné par les badges */
+export interface HonoraryTitle {
+    title: string;
+    icon: string;
+    color: string;
+}
+
+/**
+ * Titres d'honneur, par identifiant d'utilisateur : pour ceux dont le compte a été désactivé
+ * avant la création des badges et qui n'ont donc jamais pu en gagner.
+ */
+export const HONORARY_TITLES: Record<number, HonoraryTitle> = {
+    3: { title: "Le patachné", icon: "fa-solid fa-crown", color: "#e2c06b" } // Frédo
+};
+
+/**
+ * Titre d'honneur d'un utilisateur, s'il en a un
+ * @param userId l'identifiant de l'utilisateur
+ */
+export function honoraryTitleOf(userId: unknown): HonoraryTitle | null {
+    const id = normalizeId(userId);
+    return id !== null ? HONORARY_TITLES[id] ?? null : null;
+}
