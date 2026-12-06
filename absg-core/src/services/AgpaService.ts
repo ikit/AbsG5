@@ -20,6 +20,7 @@ import { palmaresData } from "../middleware/agpaPalmaresHelper";
 import { ceremonyData } from "../middleware/agpaCeremonyHelper";
 import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, badgeTitlesFor, rankedBadges, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
 import { EditionExtras } from "../middleware/agpaExtraBadgesHelper";
+import { groupBadgesHolders } from "../middleware/agpaBadgesHoldersHelper";
 import { logger } from "../middleware/logger";
 import { Equal } from "typeorm";
 import { getRepository } from "../middleware/database";
@@ -1227,6 +1228,25 @@ class AgpaService {
             WHERE year >= ${BADGES_FIRST_YEAR} GROUP BY "badgeName"
         `);
         return Object.fromEntries(rows.map((r: any) => [r.badgeName, +r.n]));
+    }
+
+    /**
+     * Qui a obtenu chaque badge, et en quelles années, toutes personnes confondues (table agpa_user_badge).
+     * Réservé à la galerie admin des badges.
+     */
+    async getBadgesHolders() {
+        const rows = await this.catRepo.query(`
+            SELECT b."userId", b.year, b."badgeName", u.username, p.sex
+            FROM agpa_user_badge b
+            INNER JOIN public."user" u ON u.id = b."userId"
+            LEFT JOIN person p ON u."personId" = p.id
+            WHERE b.year >= ${BADGES_FIRST_YEAR}
+        `);
+        return {
+            ...groupBadgesHolders(rows),
+            // Titres féminins des badges (nom masculin → titre), pour la recherche et l'affichage
+            feminineTitles: badgeTitlesFor("female")
+        };
     }
 
     /**

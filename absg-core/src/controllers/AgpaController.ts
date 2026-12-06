@@ -244,6 +244,18 @@ export class AgpaController {
     }
 
     /**
+     * Qui a obtenu chaque badge, et quand, toutes personnes confondues (admin only)
+     * @param currentUser l'utilisateur qui effectue la demande
+     */
+    @Get("/badges/holders")
+    getBadgesHolders(@CurrentUser() currentUser: User) {
+        if (!currentUser.is("admin")) {
+            throw new Error("Accès refusé - Admin uniquement");
+        }
+        return agpaService.getBadgesHolders();
+    }
+
+    /**
      * Récupère les membres actifs d'une famille avec leurs badges principaux
      * @param family le nom de la famille (gueudelot, guyomard, guibert)
      */

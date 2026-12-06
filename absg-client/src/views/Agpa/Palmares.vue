@@ -433,6 +433,12 @@
       :is-admin="isAdmin"
       @open-gallery="showBadgesGallery = true"
     />
+
+    <!-- Galerie des badges (admin) -->
+    <BadgesAdminGallery
+      v-if="isAdmin"
+      v-model="showBadgesGallery"
+    />
   </div>
 </template>
 
@@ -443,6 +449,7 @@ import store, { mapState } from '../../stores/helpers';
 import { parseAxiosResponse, getPeopleAvatar } from '../../middleware/CommonHelper';
 import PalmaresDialog from '../../components/PalmaresDialog.vue';
 import MySuccessDialog from '../../components/MySuccessDialog.vue';
+import BadgesAdminGallery from '../../components/BadgesAdminGallery.vue';
 import AwardBadges from '../../components/AwardBadges.vue';
 import BadgeMedallion from '../../components/badges/BadgeMedallion.vue';
 import BadgeTypePill from '../../components/badges/BadgeTypePill.vue';
@@ -454,6 +461,7 @@ export default {
     components: {
         AgpaPageHeader,
         AwardBadges,
+        BadgesAdminGallery,
         BadgeMedallion,
         BadgeTypePill,
         MySuccessDialog,
