@@ -217,9 +217,13 @@ describe("Personnes qui ont quitté la famille", () => {
 });
 
 describe("Titres d'honneur", () => {
-    it("donne à Frédo le titre « Le patachné »", () => {
-        expect(honoraryTitleOf(3)?.title).toBe('Le patachné');
-        expect(honoraryTitleOf('3')?.title).toBe('Le patachné');
+    it("donne à Frédo le titre « Le Chouknouf »", () => {
+        expect(honoraryTitleOf(3)?.title).toBe('Le Chouknouf');
+        expect(honoraryTitleOf('3')?.title).toBe('Le Chouknouf');
+    });
+
+    it("donne à Jo le titre « La Patachnée »", () => {
+        expect(honoraryTitleOf(14)?.title).toBe('La Patachnée');
     });
 
     it("ne donne rien aux autres", () => {

@@ -221,11 +221,12 @@ export interface HonoraryTitle {
 }
 
 /**
- * Titres d'honneur, par identifiant d'utilisateur : pour ceux dont le compte a été désactivé
- * avant la création des badges et qui n'ont donc jamais pu en gagner.
+ * Titres posthumes, par identifiant d'utilisateur : ils remplacent le titre gagné par les badges
+ * (ou en tiennent lieu pour ceux qui n'ont jamais pu en gagner).
  */
 export const HONORARY_TITLES: Record<number, HonoraryTitle> = {
-    3: { title: "Le patachné", icon: "fa-solid fa-crown", color: "#e2c06b" } // Frédo
+    3: { title: "Le Chouknouf", icon: "fa-solid fa-crown", color: "#e2c06b" }, // Frédo
+    14: { title: "La Patachnée", icon: "fa-solid fa-crown", color: "#e2c06b" } // Jo
 };
 
 /**
