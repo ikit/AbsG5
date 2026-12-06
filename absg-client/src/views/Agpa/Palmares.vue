@@ -271,8 +271,8 @@
           role="button"
           tabindex="0"
           aria-label="Ouvrir mes succès"
-          @click="showBadgesDialog = true"
-          @keydown.enter.self="showBadgesDialog = true"
+          @click="showMySuccessDialog = true"
+          @keydown.enter.self="showMySuccessDialog = true"
         >
           <header class="palmares-card__head">
             <i class="fas fa-award" />
@@ -422,207 +422,17 @@
       </v-card>
     </v-dialog>
 
-    <!-- Dialog Liste des Badges -->
-    <v-dialog
-      v-model="showBadgesDialog"
-      max-width="1200px"
-      scrollable
-    >
-      <v-card>
-        <v-card-title class="palmares-dialog-title palmares-dialog-title--badges">
-          <v-icon
-            start
-            color="white"
-          >
-            fas fa-award
-          </v-icon>
-          Tous les badges disponibles
-        </v-card-title>
-
-        <v-card-text class="palmares-dialog-content">
-          <!-- Filtres -->
-          <div class="palmares-dialog-filters">
-            <v-chip-group
-              v-model="badgeFilter"
-              mandatory
-              selected-class="text-primary"
-              color="primary"
-            >
-              <v-chip
-                value="all"
-                variant="outlined"
-              >
-                <v-icon
-                  start
-                  size="small"
-                >
-                  fas fa-globe
-                </v-icon>
-                Tous ({{ allBadgesCount }})
-              </v-chip>
-              <v-chip
-                value="obtained"
-                variant="outlined"
-              >
-                <v-icon
-                  start
-                  size="small"
-                >
-                  fas fa-check-circle
-                </v-icon>
-                Obtenus ({{ obtainedBadgesCount }})
-              </v-chip>
-              <v-chip
-                value="active"
-                variant="outlined"
-              >
-                <v-icon
-                  start
-                  size="small"
-                >
-                  fas fa-fire
-                </v-icon>
-                Actifs 3 ans ({{ activeBadgesCount }})
-              </v-chip>
-              <v-chip
-                value="almostCombo"
-                variant="outlined"
-              >
-                <v-icon
-                  start
-                  size="small"
-                >
-                  fas fa-hourglass-half
-                </v-icon>
-                Combos en cours ({{ almostComboBadgesCount }})
-              </v-chip>
-              <v-chip
-                value="neverObtained"
-                variant="outlined"
-              >
-                <v-icon
-                  start
-                  size="small"
-                >
-                  fas fa-lock
-                </v-icon>
-                Jamais obtenus ({{ neverObtainedBadgesCount }})
-              </v-chip>
-            </v-chip-group>
-          </div>
-
-          <!-- Badges Votant -->
-          <div
-            v-if="filteredVoterBadges.length > 0"
-            class="palmares-badge-section"
-          >
-            <h3 class="palmares-badge-section__header">
-              <i class="fas fa-vote-yea palmares-badge-section__icon palmares-badge-section__icon--voter" />
-              Badges Votant ({{ filteredVoterBadges.length }})
-            </h3>
-            <v-row>
-              <v-col
-                v-for="badge in filteredVoterBadges"
-                :key="badge.badge"
-                cols="12"
-                sm="6"
-                md="4"
-              >
-                <BadgeCard
-                  :badge="badge"
-                  :badge-status="badgesHistory[badge.badge]"
-                  :all-badges-status="badgesHistory"
-                  :titles="badgeTitles"
-                />
-              </v-col>
-            </v-row>
-          </div>
-
-          <!-- Badges Photographe -->
-          <div
-            v-if="filteredPhotographerBadges.length > 0"
-            class="palmares-badge-section"
-          >
-            <h3 class="palmares-badge-section__header">
-              <i class="fas fa-camera palmares-badge-section__icon palmares-badge-section__icon--photographer" />
-              Badges Photographe ({{ filteredPhotographerBadges.length }})
-            </h3>
-            <v-row>
-              <v-col
-                v-for="badge in filteredPhotographerBadges"
-                :key="badge.badge"
-                cols="12"
-                sm="6"
-                md="4"
-              >
-                <BadgeCard
-                  :badge="badge"
-                  :badge-status="badgesHistory[badge.badge]"
-                  :all-badges-status="badgesHistory"
-                  :titles="badgeTitles"
-                />
-              </v-col>
-            </v-row>
-          </div>
-
-          <!-- Badges Combo -->
-          <div v-if="filteredComboBadges.length > 0">
-            <h3 class="palmares-badge-section__header">
-              <i class="fas fa-puzzle-piece palmares-badge-section__icon palmares-badge-section__icon--combo" />
-              Badges Combo ({{ filteredComboBadges.length }})
-            </h3>
-            <div class="palmares-badge-section__subtitle">
-              <i class="fas fa-info-circle palmares-badge-section__subtitle-icon" />
-              Les badges combo nécessitent des prérequis (badges votant ou photographe)
-            </div>
-            <v-row>
-              <v-col
-                v-for="badge in filteredComboBadges"
-                :key="badge.badge"
-                cols="12"
-                sm="6"
-                md="4"
-              >
-                <BadgeCard
-                  :badge="badge"
-                  :badge-status="badgesHistory[badge.badge]"
-                  :all-badges-status="badgesHistory"
-                  :titles="badgeTitles"
-                  :progression-data="getProgressionData(badge)"
-                />
-              </v-col>
-            </v-row>
-          </div>
-
-          <!-- Message si aucun badge ne correspond au filtre -->
-          <div
-            v-if="filteredVoterBadges.length === 0 && filteredPhotographerBadges.length === 0 && filteredComboBadges.length === 0"
-            class="palmares-empty-state"
-          >
-            <v-icon
-              size="64"
-              color="grey-lighten-2"
-            >
-              fas fa-filter
-            </v-icon>
-            <div class="palmares-empty-state__text">
-              Aucun badge ne correspond à ce filtre
-            </div>
-          </div>
-        </v-card-text>
-
-        <v-card-actions>
-          <v-spacer />
-          <v-btn
-            variant="text"
-            color="primary"
-            @click="showBadgesDialog = false"
-          >
-            Fermer
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <!-- Dialog Mes succès -->
+    <MySuccessDialog
+      v-model="showMySuccessDialog"
+      :badges-history="badgesHistory"
+      :badge-titles="badgeTitles"
+      :badge-rarity="badgeRarity"
+      :years="successYears"
+      :initial-year-to="palmaresMode === 'sliding' ? slidingYearTo : null"
+      :is-admin="isAdmin"
+      @open-gallery="showBadgesGallery = true"
+    />
   </div>
 </template>
 
@@ -631,8 +441,8 @@
 import axios from 'axios';
 import store, { mapState } from '../../stores/helpers';
 import { parseAxiosResponse, getPeopleAvatar } from '../../middleware/CommonHelper';
-import BadgeCard from '../../components/BadgeCard.vue';
 import PalmaresDialog from '../../components/PalmaresDialog.vue';
+import MySuccessDialog from '../../components/MySuccessDialog.vue';
 import AwardBadges from '../../components/AwardBadges.vue';
 import BadgeMedallion from '../../components/badges/BadgeMedallion.vue';
 import BadgeTypePill from '../../components/badges/BadgeTypePill.vue';
@@ -644,9 +454,9 @@ export default {
     components: {
         AgpaPageHeader,
         AwardBadges,
-        BadgeCard,
         BadgeMedallion,
         BadgeTypePill,
+        MySuccessDialog,
         PalmaresDialog
     },
     data: () => ({
@@ -686,11 +496,12 @@ export default {
         myGlobalBadges: null,
         mySlidingBadges: [],
         voteProfiles: {},
-        showBadgesDialog: false,
+        showMySuccessDialog: false,
+        showBadgesGallery: false,
         badgesHistory: {}, // Will hold badge status for each badge from API
         badgeTitles: {}, // Titres des badges accordés au sexe de la personne (nom masculin → titre affiché), fourni par l'API
         badgeRarity: {}, // Rang de mise en avant de chaque badge (plus petit = plus remarquable), fourni par l'API
-        badgeFilter: 'all', // Filter for badges dialog: all, obtained, active, almostCombo, neverObtained
+        badgeYears: [], // Toutes les éditions qui ont des badges (allYears), fourni par l'API
         // Barre de contrôles
         palmaresMode: 'sliding',
         selectedSlidingPeriod: null,
@@ -778,95 +589,6 @@ export default {
             return count;
         },
 
-        // Badge filter counts
-        allBadgesCount() {
-            return this.voterBadges.length + this.photographerBadges.length + this.comboBadges.length;
-        },
-
-        obtainedBadgesCount() {
-            if (!this.badgesHistory || Object.keys(this.badgesHistory).length === 0) {
-                return 0;
-            }
-            let count = 0;
-            for (const badgeName in this.badgesHistory) {
-                const badgeStatus = this.badgesHistory[badgeName];
-                if (badgeStatus && badgeStatus.everObtained) {
-                    count++;
-                }
-            }
-            return count;
-        },
-
-        activeBadgesCount() {
-            return this.totalActiveBadges; // Reuse existing computed property
-        },
-
-        almostComboBadgesCount() {
-            if (!this.badgesHistory || Object.keys(this.badgesHistory).length === 0) {
-                return 0;
-            }
-
-            let count = 0;
-            for (const comboBadge of this.comboBadges) {
-                const badgeStatus = this.badgesHistory[comboBadge.badge];
-
-                // Skip if combo badge is already obtained
-                if (this.isBadgeActiveInPeriod(badgeStatus)) {
-                    continue;
-                }
-
-                // Check if combo has prerequisites defined
-                if (!comboBadge.requires || comboBadge.requires.length === 0) {
-                    continue;
-                }
-
-                // Check if user has at least one ACTIVE required badge (but not all)
-                let activeCount = 0;
-                for (const requiredBadge of comboBadge.requires) {
-                    const requiredStatus = this.badgesHistory[requiredBadge];
-                    if (this.isBadgeActiveInPeriod(requiredStatus)) {
-                        activeCount++;
-                    }
-                }
-
-                // "Almost complete" = has at least 1 active prerequisite but not all of them
-                if (activeCount > 0 && activeCount < comboBadge.requires.length) {
-                    count++;
-                }
-            }
-            return count;
-        },
-
-        neverObtainedBadgesCount() {
-            if (!this.badgesHistory || Object.keys(this.badgesHistory).length === 0) {
-                return this.allBadgesCount;
-            }
-
-            let count = 0;
-            const allBadges = [...this.voterBadges, ...this.photographerBadges, ...this.comboBadges];
-
-            for (const badge of allBadges) {
-                const badgeStatus = this.badgesHistory[badge.badge];
-                if (!badgeStatus || !badgeStatus.everObtained) {
-                    count++;
-                }
-            }
-            return count;
-        },
-
-        // Filtered badge lists based on selected filter
-        filteredVoterBadges() {
-            return this.filterBadgesByType(this.voterBadges);
-        },
-
-        filteredPhotographerBadges() {
-            return this.filterBadgesByType(this.photographerBadges);
-        },
-
-        filteredComboBadges() {
-            return this.filterBadgesByType(this.comboBadges);
-        },
-
         // Options pour le select de filtrage par famille
         familyOptions() {
             return [
@@ -949,6 +671,13 @@ export default {
         },
         sliderMax() {
             return this.agpaMeta?.maxYear || new Date().getFullYear();
+        },
+        // Éditions de la frise de « Mes succès » (repli : de 2013, première année des badges, à la dernière)
+        successYears() {
+            if (this.badgeYears.length) return this.badgeYears;
+            const years = [];
+            for (let y = 2013; y <= this.sliderMax; y++) years.push(y);
+            return years;
         }
     },
     watch: {
@@ -1368,69 +1097,12 @@ export default {
                     this.badgesHistory = data.badgeHistory;
                     this.badgeRarity = data.badgeRarity || {};
                     this.badgeTitles = data.badgeTitles || {};
+                    this.badgeYears = data.allYears || [];
                 }
             } catch (err) {
                 console.error('Erreur chargement historique badges:', err);
                 this.badgesHistory = {};
             }
-        },
-
-        getProgressionData(badge) {
-            // Only progressive badges have progression data
-            if (badge.timing !== 'progressive') {
-                return null;
-            }
-
-            // Check if this badge exists in history
-            const badgeStatus = this.badgesHistory[badge.badge];
-            if (!badgeStatus) {
-                return {
-                    percentage: 0,
-                    description: 'Aucune progression pour le moment'
-                };
-            }
-
-            // For progressive badges obtained, show 100%
-            if (badgeStatus.isActive) {
-                return {
-                    percentage: 100,
-                    description: `Badge actif (obtenu ${badgeStatus.years.length} fois)`
-                };
-            }
-
-            if (badgeStatus.everObtained) {
-                return {
-                    percentage: 50,
-                    description: `Badge obtenu dans le passé (${badgeStatus.years.join(', ')})`
-                };
-            }
-
-            // Not obtained yet - could add more specific progression logic here
-            return {
-                percentage: 0,
-                description: 'Non obtenu'
-            };
-        },
-
-        countBadgesByType(type) {
-            if (!this.badgesHistory || Object.keys(this.badgesHistory).length === 0) {
-                return 0;
-            }
-
-            // Count active badges for the selected period of the given type
-            let count = 0;
-            const badgesToCheck = type === 'voter' ? this.voterBadges :
-                                 type === 'photographer' ? this.photographerBadges :
-                                 type === 'combo' ? this.comboBadges : [];
-
-            for (const badge of badgesToCheck) {
-                const badgeStatus = this.badgesHistory[badge.badge];
-                if (this.isBadgeActiveInPeriod(badgeStatus)) {
-                    count++;
-                }
-            }
-
-            return count;
         },
 
         // Mode debug admin
@@ -1579,6 +1251,7 @@ export default {
                     this.badgesHistory = data.badgeHistory;
                     this.badgeRarity = data.badgeRarity || {};
                     this.badgeTitles = data.badgeTitles || {};
+                    this.badgeYears = data.allYears || [];
                 }
             } catch (error) {
                 console.error('Erreur lors du chargement de l\'historique des badges:', error);
@@ -1626,56 +1299,6 @@ export default {
             }
 
             return badgeStatus.years.some(y => y >= this.slidingYearFrom && y <= this.slidingYearTo);
-        },
-
-        // Filter badges based on selected filter
-        filterBadgesByType(badgesList) {
-            if (!badgesList || badgesList.length === 0) {
-                return [];
-            }
-
-            if (this.badgeFilter === 'all') {
-                return badgesList;
-            }
-
-            return badgesList.filter(badge => {
-                const badgeStatus = this.badgesHistory[badge.badge];
-
-                switch (this.badgeFilter) {
-                    case 'obtained':
-                        // Badges obtenus au moins une fois
-                        return badgeStatus && badgeStatus.everObtained;
-
-                    case 'active':
-                        // Badges actifs pour la période sélectionnée
-                        return this.isBadgeActiveInPeriod(badgeStatus);
-
-                    case 'almostCombo':
-                        // Only for combo badges: user has some (but not all) ACTIVE prerequisites
-                        if (badge.type !== 'combo') {
-                            return false;
-                        }
-                        if (this.isBadgeActiveInPeriod(badgeStatus)) {
-                            return false; // Already obtained
-                        }
-
-                        // Check if combo has prerequisites defined
-                        if (!badge.requires || badge.requires.length === 0) {
-                            return false;
-                        }
-
-                        // Return true if user has at least 1 active prerequisite but not all of them
-                        return badge.requires.some(r => this.isBadgeActiveInPeriod(this.badgesHistory[r]))
-                            && !badge.requires.every(r => this.isBadgeActiveInPeriod(this.badgesHistory[r]));
-
-                    case 'neverObtained':
-                        // Badges jamais obtenus
-                        return !badgeStatus || !badgeStatus.everObtained;
-
-                    default:
-                        return true;
-                }
-            });
         }
     }
 };
@@ -1683,8 +1306,6 @@ export default {
 
 
 <style lang="scss" scoped>
-@use '../../themes/global.scss' as *;
-@use '../../themes/agpa-tokens' as *;
 @use '@/themes/gala' as *;
 
 // ============================================
@@ -2181,85 +1802,4 @@ export default {
     min-width: 280px;
   }
 }
-// ============================================
-// Dialogs communs
-// ============================================
-.palmares-dialog-title {
-  color: white;
-  position: sticky;
-  top: 0;
-  z-index: 10;
-
-  &--badges {
-    background: $gradient-badges;
-  }
-}
-
-.palmares-dialog-content {
-  padding: 20px;
-
-  &--large {
-    padding: 30px;
-  }
-}
-
-.palmares-dialog-filters {
-  margin-bottom: 25px;
-}
-
-// ============================================
-// Sections de badges (votant/photographe/combo)
-// ============================================
-.palmares-badge-section {
-  margin-bottom: 30px;
-
-  &__header {
-    margin-bottom: 15px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  &__icon {
-    &--voter { color: rgb(var(--v-theme-info)); }
-    &--photographer { color: rgb(var(--v-theme-warning)); }
-    &--combo { color: #9c27b0; }
-  }
-
-  &__subtitle {
-    font-size: 0.9em;
-    color: rgba(var(--v-theme-on-surface), 0.5);
-    margin-bottom: 15px;
-    font-style: italic;
-  }
-
-  &__subtitle-icon {
-    margin-right: 4px;
-  }
-}
-
-// ============================================
-// États vides
-// ============================================
-.palmares-empty-state {
-  text-align: center;
-  padding: 50px;
-  color: rgba(var(--v-theme-on-surface), 0.4);
-
-  &__text {
-    margin-top: 20px;
-    font-size: 1.1em;
-
-    &--muted {
-      color: rgba(var(--v-theme-on-surface), 0.5);
-    }
-  }
-
-  &__subtext {
-    margin-top: 10px;
-    color: rgba(var(--v-theme-on-surface), 0.4);
-    font-size: 0.9em;
-  }
-}
-
 </style>
