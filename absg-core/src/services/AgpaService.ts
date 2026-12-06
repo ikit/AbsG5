@@ -29,6 +29,10 @@ import * as fs from "fs";
 import { websocketService, WSMessageType } from "./WebsocketService";
 import { agpaBadgeService } from "./AgpaBadgeService";
 
+// Petit côté des vignettes AGPA : elles sont affichées en object-fit: cover dans des cases
+// d'environ 300px, il faut donc ~600px pour rester nettes sur écran haute densité.
+const AGPA_THUMB_MIN_SIDE = 600;
+
 /**
  * Type d'algorithme de calcul des scores AGPA
  * - V2010: Algorithme historique basé sur la "Note G" (gscore)
@@ -925,7 +929,7 @@ class AgpaService {
             const raw = path.join(process.env.PATH_FILES, `agpa/${photo.year}/${photo.filename}`);
             // express-fileupload with useTempFiles uses 'tempFilePath', otherwise 'data' or 'buffer'
             const imageSource = image.tempFilePath || image.data || image.buffer;
-            await saveImage(imageSource, thumb, web, raw, rotation);
+            await saveImage(imageSource, thumb, web, raw, rotation, AGPA_THUMB_MIN_SIDE);
         } else if (rotation !== 0 && photoId) {
             // Rotation without new image: rotate existing files
             const raw = path.join(process.env.PATH_FILES, `agpa/${photo.year}/${photo.filename}`);
@@ -934,7 +938,7 @@ class AgpaService {
 
             // Read existing original and re-save with rotation
             if (fs.existsSync(raw)) {
-                await saveImage(raw, thumb, web, raw, rotation);
+                await saveImage(raw, thumb, web, raw, rotation, AGPA_THUMB_MIN_SIDE);
             }
         }
 
