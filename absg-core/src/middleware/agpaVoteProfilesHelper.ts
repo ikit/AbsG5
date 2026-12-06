@@ -1,10 +1,12 @@
 /**
- * Helper pour analyser les profils de votes et attribuer des badges amusants aux photographes
+ * Helper pour analyser les profils de votes et repérer les badges auxquels chacun a droit
+ * (le tri des badges attribués est fait par agpaBadgeSelectionHelper)
  */
 import {
-    buildExtrasContext, comboExtras, COUPLE_BADGE, coupleBadges, EditionExtras, LINK_BADGES, EXTRA_BADGES, ExtraBadge, isTop, median,
+    buildExtrasContext, comboExtras, COUPLE_BADGE, coupleBadges, EditionExtras, LINK_BADGES, linkGroups, EXTRA_BADGES, ExtraBadge, isTop, median,
     photographerExtras, UNLIMITED_BADGES, voterExtras
 } from "./agpaExtraBadgesHelper";
+import { BadgeCandidate, BadgeKind, EXCEPTIONAL_BADGES, LinkGroup } from "./agpaBadgeSelectionHelper";
 
 export interface VoteData {
     from: string;
@@ -224,9 +226,6 @@ export function badgeTitlesFor(sex?: string): Record<string, string> {
     return sex === 'female' ? { ...FEMININE_BADGES } : {};
 }
 
-/** Badges exceptionnels : une seule personne par édition */
-const EXCEPTIONAL_BADGES = ['Le Phénomène', 'La Star', 'Le Phénomène Total', 'La Superstar', 'Le Poète'];
-
 /**
  * Rang de mise en avant d'un badge (plus petit = plus remarquable) :
  * les badges exceptionnels d'abord, puis les moins souvent attribués,
@@ -240,44 +239,11 @@ export function badgeRarityRank(badge: string, frequency: Record<string, number>
 }
 
 /**
- * Badges d'une personne dans l'ordre de préférence pour l'affichage (générique de la cérémonie) :
- * du plus remarquable au plus commun, à égalité combo > photographe > votant.
- * Rotation : si le premier badge était déjà obtenu les années précédentes, on alterne d'une année sur l'autre
- * avec le deuxième (pour que le même titre ne revienne pas tous les ans).
- * @param p badges de la personne pour l'édition
- * @param frequency nombre d'attributions de chaque badge (cf. badgeRarityRank)
- * @param previousStreak nombre d'années consécutives, juste avant l'édition, où la personne avait ce badge
- */
-export function rankedBadges(
-    p: UserProfiles | undefined,
-    frequency: Record<string, number> = {},
-    previousStreak: (badge: string) => number = () => 0
-) {
-    if (!p) return [];
-    // Tri stable : à rang égal, l'ordre combo > photographe > votant est conservé
-    const ranked = profileBadges(p).map(b => b.profile)
-        .sort((a, b) => badgeRarityRank(a.badge, frequency) - badgeRarityRank(b.badge, frequency));
-    if (ranked.length > 1 && previousStreak(ranked[0].badge) % 2 === 1) {
-        [ranked[0], ranked[1]] = [ranked[1], ranked[0]];
-    }
-    return ranked;
-}
-
-/** Titre principal d'une personne, sans tenir compte des autres (cf. rankedBadges) */
-export function mainBadge(
-    p: UserProfiles | undefined,
-    frequency: Record<string, number> = {},
-    previousStreak: (badge: string) => number = () => 0
-) {
-    return rankedBadges(p, frequency, previousStreak)[0] ?? null;
-}
-
-/**
  * Choisit un titre par personne en évitant au maximum que deux personnes affichent le même titre
  * (générique de la cérémonie). Chacun prend le premier badge de sa liste de préférence qui n'est pas
  * déjà affiché ; s'ils le sont tous, celui qui l'est le moins. Les personnes qui ont le moins de choix
  * passent en premier, puis celles dont le premier choix est le plus remarquable.
- * @param preferences badges de chaque personne, dans l'ordre de préférence (cf. rankedBadges)
+ * @param preferences badges de chaque personne, dans l'ordre de préférence (du plus remarquable au moins remarquable)
  * @param frequency nombre d'attributions de chaque badge (cf. badgeRarityRank)
  * @return le badge affiché pour chaque personne qui en a au moins un
  */
@@ -303,26 +269,28 @@ export function pickDistinctBadges<T extends { badge: string }>(
     return result;
 }
 
-export interface UserProfiles {
-    voterProfile: VoterProfile | null;
-    photographerProfile: PhotographerProfile | null;
-    comboProfile: ComboProfile | null;
-    /** Badges de lien (cf. LINK_BADGES), donnés à tous ceux qui y ont droit, en plus des autres */
-    linkProfiles?: ComboProfile[];
+/** Un badge enregistré, tel que renvoyé aux pages (métadonnées comprises) */
+export interface StoredBadge {
+    badge: string;
+    type: 'voter' | 'photographer' | 'combo';
+    timing: 'direct' | 'progressive';
+    year: number;
+    icon: string;
+    description: string;
+    color: string;
+    /** Score d'attribution (cf. agpaBadgeSelectionHelper) : le plus élevé est le plus remarquable */
+    selectionScore: number;
 }
 
 /**
- * Tous les badges d'une personne pour une édition, avec leur type
- * (dans l'ordre combo, photographe, votant, puis badges de lien)
+ * Badges d'une personne pour une édition (/vote-profiles) : le plus remarquable de chaque type,
+ * et la liste complète
  */
-export function profileBadges(p: UserProfiles | undefined): Array<{ profile: VoterProfile | PhotographerProfile | ComboProfile; type: 'voter' | 'photographer' | 'combo' }> {
-    if (!p) return [];
-    return [
-        { profile: p.comboProfile, type: 'combo' as const },
-        { profile: p.photographerProfile, type: 'photographer' as const },
-        { profile: p.voterProfile, type: 'voter' as const },
-        ...(p.linkProfiles ?? []).map(profile => ({ profile, type: 'combo' as const }))
-    ].filter(b => !!b.profile);
+export interface UserProfiles {
+    voterProfile: StoredBadge | null;
+    photographerProfile: StoredBadge | null;
+    comboProfile: StoredBadge | null;
+    badges: StoredBadge[];
 }
 
 export interface YearData {
@@ -1559,137 +1527,69 @@ function analyzeSlidingProfile(
 }
 
 /**
- * Analyse les profils de tous les utilisateurs
- * @param votes liste de tous les votes [from, to, weight, categoryId]
+ * Tous les badges auxquels chaque participant a droit dans l'édition, sans tri
+ * (le tri est fait par selectEditionBadges, cf. agpaBadgeSelectionHelper)
+ * @param votes liste de tous les votes [from, to, weight, categoryId, photoId]
  * @param users dictionnaire des utilisateurs avec leurs infos (famille, conjoint, enfants)
  * @param photoCountByUser nombre de photos par utilisateur
  * @param photoCountByCategory nombre de photos par catégorie
  * @param extras photos, historique de participation et palmarès (pour les badges complémentaires)
+ * @return les candidats de chacun, et les groupes des badges de lien
  */
-export function analyzeVoteProfiles(
+export function collectEditionCandidates(
     votes: Array<[string, string, number, number?, string?]>,
     users: Record<string, UserData>,
     photoCountByUser: Record<string, number>,
     photoCountByCategory: Record<number, number>,
     extras?: EditionExtras
-): Record<string, UserProfiles> {
+): { candidates: Record<string, BadgeCandidate[]>; linkGroups: LinkGroup[] } {
     const voteData: VoteData[] = votes.map(([from, to, weight, categoryId, photoId]) => ({ from, to, weight, categoryId, photoId }));
     const ctx = buildEditionContext(voteData);
     const X = buildExtrasContext(voteData, users, photoCountByUser, ctx, extras);
-    const toProfiles = <T>(username: string, list: ExtraBadge[]) => list.map(b => ({
-        username,
+    const fromExtras = (username: string, list: ExtraBadge[]) => list.map(b => ({
         ...b,
         ...EXTRA_BADGES[b.badge],
         stats: { pointsGiven: X.given[username] || 0, pointsReceived: X.received[username] || 0 }
-    }) as unknown as T);
+    }));
+    const as = (type: BadgeKind) => (p: { badge: string; score?: number; icon?: string; description?: string; color?: string; stats?: unknown }): BadgeCandidate =>
+        ({ badge: p.badge, type, timing: 'direct', score: p.score, icon: p.icon, description: p.description, color: p.color, stats: p.stats });
 
-    // 1. Tous les badges auxquels chacun a droit (dans l'ordre de priorité historique)
-    const voterCandidates: Record<string, VoterProfile[]> = {};
-    const photoCandidates: Record<string, PhotographerProfile[]> = {};
-    const comboCandidates: Record<string, ComboProfile[]> = {};
+    const candidates: Record<string, BadgeCandidate[]> = {};
+    const couples = coupleBadges(X);
     Object.keys(users).forEach(username => {
-        voterCandidates[username] = analyzeVoterProfile(username, voteData, users, photoCountByUser, photoCountByCategory, ctx);
-        photoCandidates[username] = analyzePhotographerProfile(username, voteData, users, photoCountByUser, ctx);
-        comboCandidates[username] = analyzeComboProfile(username, voterCandidates[username], photoCandidates[username], voteData, ctx);
-        voterCandidates[username].push(...toProfiles<VoterProfile>(username, voterExtras(username, X)));
-        photoCandidates[username].push(...toProfiles<PhotographerProfile>(username, photographerExtras(username, X)));
-        comboCandidates[username].push(...toProfiles<ComboProfile>(username, comboExtras(username, X)));
+        const voter = analyzeVoterProfile(username, voteData, users, photoCountByUser, photoCountByCategory, ctx);
+        const photographer = analyzePhotographerProfile(username, voteData, users, photoCountByUser, ctx);
+        const combo = analyzeComboProfile(username, voter, photographer, voteData, ctx);
+        candidates[username] = [
+            ...voter.map(as('voter')),
+            ...fromExtras(username, voterExtras(username, X)).map(as('voter')),
+            ...photographer.map(as('photographer')),
+            ...fromExtras(username, photographerExtras(username, X)).map(as('photographer')),
+            ...combo.map(as('combo')),
+            ...fromExtras(username, comboExtras(username, X)).map(as('combo')),
+            ...(couples.has(username) ? fromExtras(username, [{ badge: COUPLE_BADGE }]).map(as('combo')) : [])
+        ];
     });
 
-    // Les badges de lien sortent de la compétition : chacun reçoit tous ceux auxquels il a droit (étape 4)
-    const links: Record<string, ComboProfile[]> = {};
-    Object.keys(users).forEach(username => {
-        links[username] = comboCandidates[username]
-            .filter(c => LINK_BADGES.includes(c.badge))
-            .map(({ score: _score, ...badge }) => badge as ComboProfile);
-        comboCandidates[username] = comboCandidates[username].filter(c => !LINK_BADGES.includes(c.badge));
-    });
-    for (const username of coupleBadges(X)) {
-        links[username].push(...toProfiles<ComboProfile>(username, [{ badge: COUPLE_BADGE }]));
+    // Badges de lien : ceux qui y ont droit, réunis en groupes (conjoints, complices)
+    const eligible: Record<string, string[]> = {};
+    for (const [username, list] of Object.entries(candidates)) {
+        for (const c of list) {
+            if (LINK_BADGES.includes(c.badge)) (eligible[c.badge] ??= []).push(username);
+        }
     }
-
-    // 2. Attribution d'un badge par personne et par type, en limitant le nombre de lauréats par badge
-    const voters = assignBadges(voterCandidates);
-    const photographers = assignBadges(photoCandidates);
-    const combos = assignBadges(comboCandidates);
-
-    // 3. Rattrapage : une personne qui a droit à des badges mais n'en a reçu aucun (quotas complets)
-    // reçoit, hors quota, celui de ses badges possibles le moins attribué (jamais un badge exceptionnel)
-    const holders: Record<string, number> = {};
-    for (const p of [voters, photographers, combos].flatMap(r => Object.values(r))) {
-        holders[p.badge] = (holders[p.badge] || 0) + 1;
-    }
-    Object.keys(users).forEach(username => {
-        if (voters[username] || photographers[username] || combos[username] || links[username].length) return;
-        const options = [
-            ...comboCandidates[username].map(c => ({ c, target: combos })),
-            ...photoCandidates[username].map(c => ({ c, target: photographers })),
-            ...voterCandidates[username].map(c => ({ c, target: voters }))
-        ].filter(o => !EXCEPTIONAL_BADGES.includes(o.c.badge));
-        if (options.length === 0) return;
-        const best = options.reduce((a, b) => ((holders[b.c.badge] || 0) < (holders[a.c.badge] || 0) ? b : a));
-        const { score: _score, ...badge } = best.c;
-        (best.target as Record<string, unknown>)[username] = badge;
-        holders[best.c.badge] = (holders[best.c.badge] || 0) + 1;
-    });
-
-    // 4. Badges de lien : en plus du reste, ils ne prennent la place d'aucun badge
-    const profiles: Record<string, UserProfiles> = {};
-    Object.keys(users).forEach(username => {
-        profiles[username] = {
-            voterProfile: voters[username] ?? null,
-            photographerProfile: photographers[username] ?? null,
-            comboProfile: combos[username] ?? null,
-            linkProfiles: links[username]
-        };
-    });
-    return profiles;
+    return { candidates, linkGroups: linkGroups(eligible, X) };
 }
 
 /**
- * Attribue au plus un badge par personne pour éviter que tout le monde ait le même :
- * - les badges exceptionnels sont attribués d'abord, au meilleur score ;
- * - puis les badges les plus rares (le moins de personnes y ont droit) ;
- * - à rareté égale, on suit l'ordre de priorité du badge pour la personne, puis le score ;
- * - chaque badge a un quota : 1 pour les badges exceptionnels, ~15 % des candidats (entre 2 et 3) sinon.
- * Une personne dont tous les badges sont complets n'en reçoit pas ici (cf. rattrapage dans analyzeVoteProfiles).
- * Le résultat est déterministe.
- * @param candidates badges possibles par personne, dans l'ordre de priorité
- * @return le badge attribué à chaque personne
+ * Candidats des badges sur 3 éditions (cf. analyzeSlidingProfiles), au même format que ceux de l'édition
+ * @param slidingProfiles badges d'évolution de chacun pour la période qui se termine sur l'édition
  */
-export function assignBadges<T extends { badge: string; score?: number }>(
-    candidates: Record<string, T[]>
-): Record<string, T> {
-    const people = Object.keys(candidates).filter(u => candidates[u].length > 0);
-    const quota = Math.min(3, Math.max(2, Math.round(people.length * 0.15)));
-    const eligible: Record<string, number> = {};
-    for (const u of people) {
-        for (const c of candidates[u]) {
-            eligible[c.badge] = (eligible[c.badge] || 0) + 1;
-        }
-    }
-
-    const exceptional = (c: T) => (EXCEPTIONAL_BADGES.includes(c.badge) ? 0 : 1);
-    const pairs = people.flatMap(u => candidates[u].map((c, priority) => ({ u, c, priority })));
-    pairs.sort((a, b) =>
-        exceptional(a.c) - exceptional(b.c)
-        || (exceptional(a.c) === 0 ? (b.c.score ?? 0) - (a.c.score ?? 0) : 0)
-        || eligible[a.c.badge] - eligible[b.c.badge]
-        || a.priority - b.priority
-        || (b.c.score ?? 0) - (a.c.score ?? 0)
-        || a.u.localeCompare(b.u));
-
-    const result: Record<string, T> = {};
-    const given: Record<string, number> = {};
-    for (const { u, c } of pairs) {
-        const max = EXCEPTIONAL_BADGES.includes(c.badge) ? 1 : UNLIMITED_BADGES.includes(c.badge) ? Infinity : quota;
-        if (!result[u] && (given[c.badge] || 0) < max) {
-            const { score: _score, ...badge } = c;
-            result[u] = badge as T;
-            given[c.badge] = (given[c.badge] || 0) + 1;
-        }
-    }
-    return result;
+export function slidingCandidates(slidingProfiles: Record<string, SlidingProfile[]>): Record<string, BadgeCandidate[]> {
+    return Object.fromEntries(Object.entries(slidingProfiles).map(([username, list]) => [
+        username,
+        list.map(p => ({ badge: p.badge, type: 'combo' as const, timing: 'progressive' as const, icon: p.icon, description: p.description, color: p.color, stats: p.stats }))
+    ]));
 }
 
 /**

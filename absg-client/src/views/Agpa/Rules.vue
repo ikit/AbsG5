@@ -619,6 +619,113 @@
           </p>
         </v-expansion-panel-text>
       </v-expansion-panel>
+
+
+      <!-- IV.1. Les badges -->
+      <v-expansion-panel>
+        <v-expansion-panel-title>
+          <span><i class="rules-section-num">IV.1.</i> Les badges</span>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <p>
+            En plus des AGPA, chaque édition (depuis {{ badges.firstYear }}) distribue des <strong>badges</strong>.
+            Ils ne récompensent pas les meilleures photos, mais une façon de participer : la façon de voter,
+            la façon de photographier, ou les deux à la fois. Ils ne rapportent aucun point au palmarès.
+          </p>
+          <ul>
+            <li><strong>Votant</strong> : la façon de répartir ses points (généreux, économe, fidèle, curieux…).</li>
+            <li><strong>Photographe</strong> : les photos proposées et les points reçus (régularité, catégories, popularité…).</li>
+            <li><strong>Combo</strong> : une combinaison des deux.</li>
+            <li><strong>Badges de lien</strong> : ils concernent plusieurs personnes à la fois (un couple, deux complices, des grands-parents).</li>
+            <li><strong>Badges sur {{ badges.slidingEditions }} éditions</strong> : une progression ou une régularité observée sur les {{ badges.slidingEditions }} dernières éditions.</li>
+            <li><strong>Badges exceptionnels</strong> (Le Phénomène, La Star…) : une seule personne par édition peut les recevoir.</li>
+          </ul>
+          <p>
+            La liste complète des badges et la condition de chacun se trouvent dans la <strong>Galerie des badges</strong>, sur la page Palmarès.
+          </p>
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
+
+      <!-- IV.2. Attribution des badges -->
+      <v-expansion-panel>
+        <v-expansion-panel-title>
+          <span><i class="rules-section-num">IV.2.</i> Attribution des badges</span>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <p>
+            Chacun a souvent droit à beaucoup de badges dans une même édition. Pour qu'ils restent remarquables et variés,
+            on procède en trois temps :
+          </p>
+          <ol>
+            <li>on repère <strong>tous les badges</strong> auxquels chaque participant a droit ;</li>
+            <li>on donne à chacun de ces badges une <strong>note</strong>, selon le barème ci-dessous ;</li>
+            <li>on attribue les badges, du mieux noté au moins bien noté, en recalculant les notes au fur et à mesure.</li>
+          </ol>
+          <v-card class="rules-table-card">
+            <table class="rules-scoring-table">
+              <thead>
+                <tr><th>Règle</th><th>Points</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Personne n'a encore obtenu ce badge dans tout le concours</td><td>+{{ badges.rules.firstEver }}</td></tr>
+                <tr><td>Personne de sa famille ne l'a encore obtenu</td><td>+{{ badges.rules.firstInFamily }}</td></tr>
+                <tr><td>Le participant ne l'a encore jamais obtenu</td><td>+{{ badges.rules.firstForPerson }}</td></tr>
+                <tr><td>Badge rare dans l'histoire du concours</td><td>jusqu'à +{{ badges.rules.rarity }}</td></tr>
+                <tr><td>Badge exceptionnel</td><td>+{{ badges.rules.exceptional }}</td></tr>
+                <tr><td>Badge combo, de lien ou sur {{ badges.slidingEditions }} éditions (plus difficile à réunir)</td><td>+{{ badges.rules.complex }}</td></tr>
+                <tr><td>Au plus {{ badges.rules.fewCandidatesMax }} personnes y ont droit dans l'édition</td><td>+{{ badges.rules.fewCandidates }}</td></tr>
+                <tr><td>Déjà obtenu l'an dernier / il y a deux ans</td><td>{{ badges.rules.lastYear }} / {{ badges.rules.twoYearsAgo }}</td></tr>
+                <tr><td>Par personne qui l'a déjà reçu dans l'édition</td><td>{{ badges.rules.alreadyGivenInEdition }}</td></tr>
+                <tr><td>Le participant a déjà un badge du même type dans l'édition</td><td>{{ badges.rules.sameTypeForPerson }}</td></tr>
+              </tbody>
+            </table>
+          </v-card>
+          <p>
+            Les bonus « premier du concours » et « premier de sa famille » ne valent que pour le premier à qui le badge est attribué dans l'édition.
+          </p>
+          <ul>
+            <li>
+              Chacun reçoit ses <strong>{{ badges.min }} meilleurs badges</strong> (ou tous, s'il a droit à moins), puis jusqu'à
+              <strong>{{ badges.max }} badges</strong> si les suivants restent remarquables (note positive). Jamais plus de {{ badges.max }}.
+            </li>
+            <li>Un <strong>badge de lien</strong> est attribué à tout le groupe concerné, ou à personne : jamais à un seul des deux conjoints.</li>
+            <li>Un <strong>badge exceptionnel</strong> ne va qu'à une personne : celle qui le mérite le plus.</li>
+          </ul>
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
+
+      <!-- IV.3. Titres et cérémonie -->
+      <v-expansion-panel>
+        <v-expansion-panel-title>
+          <span><i class="rules-section-num">IV.3.</i> Titres et cérémonie</span>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <p>
+            Au générique de fin de la cérémonie, chaque participant reçoit un <strong>titre</strong>, choisi parmi ses badges de l'édition :
+            le mieux noté possible, en faisant en sorte que deux participants n'aient pas le même titre.
+          </p>
+          <p>
+            Le titre affiché dans le grimoire familial vient des badges des {{ badges.slidingEditions }} dernières éditions.
+            Les titres s'accordent au féminin pour les participantes (Le Curieux devient La Curieuse).
+          </p>
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
+
+      <!-- IV.4. Quand les badges sont attribués -->
+      <v-expansion-panel>
+        <v-expansion-panel-title>
+          <span><i class="rules-section-num">IV.4.</i> Quand les badges sont attribués</span>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <p>
+            Les badges sont attribués à la clôture de l'édition, en même temps que les AGPA, puis restent acquis.
+            Comme le barème tient compte des badges déjà distribués, les badges d'une édition dépendent de ceux des éditions précédentes.
+          </p>
+        </v-expansion-panel-text>
+      </v-expansion-panel>
     </v-expansion-panels>
   </v-container>
 </template>
@@ -627,7 +734,29 @@
 <script>
 export default  {
     data: () => ({
-
+        // Attribution des badges : reprend les constantes du serveur
+        // (BADGES_PER_EDITION et SELECTION_RULES dans absg-core/src/middleware/agpaBadgeSelectionHelper.ts,
+        // BADGES_FIRST_YEAR dans agpaVoteProfilesHelper.ts), à tenir à jour avec elles
+        badges: {
+            firstYear: 2013,
+            slidingEditions: 3,
+            min: 3,
+            max: 5,
+            rules: {
+                firstEver: 100,
+                firstInFamily: 40,
+                firstForPerson: 30,
+                rarity: 30,
+                complex: 15,
+                exceptional: 50,
+                fewCandidates: 10,
+                fewCandidatesMax: 2,
+                lastYear: -20,
+                twoYearsAgo: -10,
+                alreadyGivenInEdition: -15,
+                sameTypeForPerson: -10
+            }
+        }
     })
 };
 </script>

@@ -1109,21 +1109,14 @@ export default {
             }
 
             const userProfiles = profiles[this.user.id];
-            const allBadges = [];
-
-            // Collecter tous les badges non-null
-            if (userProfiles.voterProfile) allBadges.push(userProfiles.voterProfile);
-            if (userProfiles.photographerProfile) allBadges.push(userProfiles.photographerProfile);
-            if (userProfiles.comboProfile) allBadges.push(userProfiles.comboProfile);
-            allBadges.push(...(userProfiles.linkProfiles || []));
+            // Badges attribués à l'édition, du plus remarquable au moins remarquable
+            const allBadges = userProfiles.badges || [];
 
             // Total possible: 11 voter + 9 photographer + 14 combo = 34 badges
             const totalPossible = 34;
 
-            // Dernier badge = combo si existe, sinon photographe, sinon voter
-            const lastBadge = userProfiles.comboProfile ||
-                             userProfiles.photographerProfile ||
-                             userProfiles.voterProfile;
+            // Badge mis en avant : le plus remarquable de l'édition
+            const lastBadge = allBadges[0] || null;
 
             this.myGlobalBadges = {
                 totalCount: allBadges.length,

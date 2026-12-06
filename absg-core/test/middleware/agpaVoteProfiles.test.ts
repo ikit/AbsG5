@@ -1,44 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { analyzeVoteProfiles, assignBadges, badgeTitle, badgeTitlesFor, UserData } from '../../src/middleware/agpaVoteProfilesHelper';
+import { badgeTitle, badgeTitlesFor, collectEditionCandidates, UserData } from '../../src/middleware/agpaVoteProfilesHelper';
+import { selectEditionBadges } from '../../src/middleware/agpaBadgeSelectionHelper';
 
-const badge = (name: string, score?: number) => ({ badge: name, score });
-
-describe('assignBadges', () => {
-    it('donne un badge exceptionnel à une seule personne : le meilleur score', () => {
-        const result = assignBadges({
-            a: [badge('Le Phénomène', 100), badge('L\'Équilibré')],
-            b: [badge('Le Phénomène', 300), badge('L\'Équilibré')],
-            c: [badge('Le Phénomène', 200), badge('L\'Équilibré')]
-        });
-        expect(result.b.badge).toBe('Le Phénomène');
-        expect(result.a.badge).toBe('L\'Équilibré');
-        expect(result.c.badge).toBe('L\'Équilibré');
-        expect(result.b).not.toHaveProperty('score');
-    });
-
-    it('limite les autres badges à 3 personnes et passe au badge suivant', () => {
-        const people = Object.fromEntries(
-            Array.from({ length: 30 }, (_, i) => [`u${i}`, [badge('Le Modéré'), badge(`Perso ${i}`)]])
-        );
-        const result = assignBadges(people);
-        const counts: Record<string, number> = {};
-        Object.values(result).forEach(r => counts[r.badge] = (counts[r.badge] || 0) + 1);
-        expect(Math.max(...Object.values(counts))).toBeLessThanOrEqual(3);
-        expect(Object.keys(result)).toHaveLength(30);
-    });
-
-    it('attribue en priorité les badges les plus rares', () => {
-        const result = assignBadges({
-            a: [badge('Commun'), badge('Rare')],
-            b: [badge('Commun')],
-            c: [badge('Commun')],
-            d: [badge('Commun')]
-        });
-        expect(result.a.badge).toBe('Rare');
-    });
-});
-
-describe('analyzeVoteProfiles', () => {
+describe('collectEditionCandidates puis selectEditionBadges', () => {
     // 10 participants qui votent tous pour tout le monde, avec beaucoup de points (cas des éditions récentes)
     const ids = Array.from({ length: 10 }, (_, i) => `${i + 1}`);
     const users: Record<string, UserData> = Object.fromEntries(
@@ -54,17 +18,25 @@ describe('analyzeVoteProfiles', () => {
     }));
     const photoCountByUser = Object.fromEntries(ids.map(id => [id, 8]));
     const photoCountByCategory = { 1: 20, 2: 20, 3: 20, 4: 20 };
-    const profiles = analyzeVoteProfiles(votes, users, photoCountByUser, photoCountByCategory);
+    const { candidates, linkGroups } = collectEditionCandidates(votes, users, photoCountByUser, photoCountByCategory);
+    const families = Object.fromEntries(ids.map(id => [id, users[id].rootFamily]));
+    const selected = selectEditionBadges(candidates, [], families, 2026, linkGroups);
+    const holders = (badge: string) => Object.keys(selected).filter(id => selected[id].some(b => b.badge === badge));
 
-    it('ne donne pas le même badge photographe à tout le monde', () => {
-        const badges = Object.values(profiles).map(p => p.photographerProfile?.badge).filter(Boolean);
-        expect(badges.filter(b => b === 'Le Phénomène')).toHaveLength(1);
-        expect(badges.filter(b => b === 'La Star').length).toBeLessThanOrEqual(1);
+    it("ne donne un badge exceptionnel qu'à une seule personne", () => {
+        expect(holders('Le Phénomène')).toHaveLength(1);
+        expect(holders('La Star').length).toBeLessThanOrEqual(1);
     });
 
     it('réserve Le Phénomène à celui qui reçoit le plus de points', () => {
-        const phenomene = Object.entries(profiles).find(([, p]) => p.photographerProfile?.badge === 'Le Phénomène');
-        expect(['1', '2', '3']).toContain(phenomene?.[0]);
+        expect(['1', '2', '3']).toContain(holders('Le Phénomène')[0]);
+    });
+
+    it('donne à chacun entre 1 et 5 badges', () => {
+        for (const id of ids) {
+            expect(selected[id].length).toBeGreaterThanOrEqual(1);
+            expect(selected[id].length).toBeLessThanOrEqual(5);
+        }
     });
 });
 

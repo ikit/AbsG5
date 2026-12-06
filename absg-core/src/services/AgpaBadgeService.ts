@@ -2,7 +2,9 @@ import { AgpaUserBadge, BadgeType, BadgeTiming, User } from "../entities";
 import { getRepository } from "../middleware/database";
 import { agpaService } from "./AgpaService";
 import { logger } from "../middleware/logger";
-import { BADGES_FIRST_YEAR, profileBadges } from "../middleware/agpaVoteProfilesHelper";
+import { BADGES_FIRST_YEAR } from "../middleware/agpaVoteProfilesHelper";
+import { selectEditionBadges } from "../middleware/agpaBadgeSelectionHelper";
+import { getMaxArchiveEdition } from "../middleware/agpaCommonHelpers";
 
 /**
  * Service dédié à la gestion et au calcul des badges AGPA
@@ -17,8 +19,11 @@ class AgpaBadgeService {
     }
 
     /**
-     * Recalcule tous les badges pour une année donnée
-     * Supprime les badges existants pour cette année et recalcule pour tous les utilisateurs
+     * Recalcule les badges d'une édition
+     * Supprime les badges existants pour cette année, repère tous les badges auxquels chacun a droit,
+     * les trie (cf. selectEditionBadges, qui tient compte des badges des éditions précédentes) et enregistre
+     * ceux retenus, avec leur score d'attribution.
+     * Les éditions suivantes dépendent de celle-ci : pour en recalculer plusieurs, utiliser computeAllBadges.
      * @param year l'année pour laquelle recalculer les badges
      * @returns statistiques du calcul (nombre de badges créés, utilisateurs traités, etc.)
      */
@@ -32,103 +37,44 @@ class AgpaBadgeService {
         const errors: string[] = [];
 
         try {
-            // Étape 1: Supprimer tous les badges existants pour cette année
-            logger.info(`[AgpaBadgeService] Suppression des badges existants pour ${year}...`);
+            // Étape 1 : supprimer les badges existants de l'édition
             const deleteResult = await this.badgeRepo
                 .createQueryBuilder()
                 .delete()
                 .where("year = :year", { year })
                 .execute();
-
             deletedCount = deleteResult.affected || 0;
             logger.info(`[AgpaBadgeService] ${deletedCount} badges supprimés`);
 
-            // Étape 2: Récupérer tous les utilisateurs actifs
+            // Étape 2 : tous les badges auxquels chacun a droit, et l'historique des éditions précédentes
+            const { candidates, linkGroups, families } = await agpaService.getBadgeCandidates(year);
+            const history = await agpaService.getBadgeHistory(year);
+
+            // Étape 3 : le tri
+            const selected = selectEditionBadges(candidates, history, families, year, linkGroups);
+
+            // Étape 4 : enregistrement
             const users = await this.userRepo.find();
-            logger.info(`[AgpaBadgeService] ${users.length} utilisateurs à traiter`);
-
-            // Étape 3: Récupérer les profils de vote pour l'année
-            const voteProfiles = await agpaService.getVoteProfiles(year);
-
-            if (!voteProfiles) {
-                logger.warning(`[AgpaBadgeService] Aucun profil de vote trouvé pour ${year}`);
-                return {
-                    success: true,
-                    year,
-                    deletedCount,
-                    createdCount: 0,
-                    processedUsers: 0,
-                    duration: Date.now() - startTime,
-                    errors,
-                    message: "Aucun profil de vote disponible pour cette année"
-                };
-            }
-
-            // Étape 4: Pour chaque utilisateur, créer les badges obtenus
-            for (const user of users) {
-                try {
-                    const userProfiles = voteProfiles[user.id];
-
-                    if (!userProfiles) {
-                        continue; // L'utilisateur n'a pas participé cette année
-                    }
-
-                    processedUsers++;
-
-                    // Badges votant, photographe, combo et couple
-                    for (const { profile, type } of profileBadges(userProfiles)) {
+            for (const [userId, badges] of Object.entries(selected)) {
+                const user = users.find(u => u.id === Number(userId));
+                if (!user || badges.length === 0) continue;
+                processedUsers++;
+                for (const b of badges) {
+                    try {
                         await this.createBadge(
                             user,
                             year,
-                            profile.badge,
-                            BadgeType[type],
-                            BadgeTiming.direct,
-                            profile.stats
+                            b.badge,
+                            BadgeType[b.type],
+                            b.timing === "progressive" ? BadgeTiming.progressive : BadgeTiming.direct,
+                            { ...(b.stats as object ?? {}), selectionScore: b.selectionScore }
                         );
                         createdCount++;
+                    } catch (error) {
+                        const errorMsg = `Erreur badge ${b.badge} pour ${user.username} (${user.id}) : ${error.message}`;
+                        logger.error(`[AgpaBadgeService] ${errorMsg}`);
+                        errors.push(errorMsg);
                     }
-                } catch (error) {
-                    const errorMsg = `Erreur lors du traitement de l'utilisateur ${user.id} (${user.username}): ${error.message}`;
-                    logger.error(`[AgpaBadgeService] ${errorMsg}`);
-                    errors.push(errorMsg);
-                }
-            }
-
-            // Étape 5: Calculer et stocker les badges progressifs (fenêtre glissante de 3 ans)
-            if (year >= BADGES_FIRST_YEAR + 2) { // On a besoin de 3 ans de données avec badges
-                try {
-                    logger.info(`[AgpaBadgeService] Calcul des badges progressifs pour la fenêtre se terminant en ${year}...`);
-                    const slidingBadges = await agpaService.getSlidingBadges(year);
-
-                    if (slidingBadges) {
-                        for (const userId in slidingBadges) {
-                            const user = users.find(u => u.id === parseInt(userId));
-                            if (!user) continue;
-
-                            const userBadges = slidingBadges[userId];
-                            for (const badge of userBadges) {
-                                try {
-                                    await this.createBadge(
-                                        user,
-                                        year,
-                                        badge.badge,
-                                        BadgeType.combo,
-                                        BadgeTiming.progressive,
-                                        badge.stats
-                                    );
-                                    createdCount++;
-                                } catch (error) {
-                                    const errorMsg = `Erreur badge progressif ${badge.badge} pour user ${userId}: ${error.message}`;
-                                    logger.error(`[AgpaBadgeService] ${errorMsg}`);
-                                    errors.push(errorMsg);
-                                }
-                            }
-                        }
-                    }
-                } catch (error) {
-                    const errorMsg = `Erreur lors du calcul des badges progressifs: ${error.message}`;
-                    logger.error(`[AgpaBadgeService] ${errorMsg}`);
-                    errors.push(errorMsg);
                 }
             }
 
@@ -136,7 +82,7 @@ class AgpaBadgeService {
             logger.info(`[AgpaBadgeService] Calcul terminé en ${duration}ms: ${createdCount} badges créés pour ${processedUsers} utilisateurs`);
 
             return {
-                success: true,
+                success: errors.length === 0,
                 year,
                 deletedCount,
                 createdCount,
@@ -160,6 +106,43 @@ class AgpaBadgeService {
                 errors: [...errors, error.message],
                 message: `Erreur lors du calcul des badges: ${error.message}`
             };
+        }
+    }
+
+    /**
+     * Recalcule les badges de toutes les éditions, de BADGES_FIRST_YEAR à la dernière édition terminée,
+     * dans l'ordre (chaque édition tient compte des badges des précédentes).
+     * Ne touche qu'aux badges, jamais aux récompenses. Les badges d'une édition en cours sont retirés.
+     * @returns le résultat de chaque édition
+     */
+    async computeAllBadges() {
+        // Les badges d'une édition pas encore terminée seront attribués à sa clôture :
+        // on retire ceux d'un éventuel calcul anticipé, qui empêcheraient ce calcul
+        const lastYear = getMaxArchiveEdition();
+        await this.badgeRepo.createQueryBuilder().delete().where("year > :lastYear", { lastYear }).execute();
+
+        const results = [];
+        for (let year = BADGES_FIRST_YEAR; year <= lastYear; year++) {
+            const result = await this.computeBadgesForYear(year);
+            results.push(result);
+            if (!result.success) break;
+        }
+        return {
+            success: results.every(r => r.success),
+            results,
+            createdCount: results.reduce((sum, r) => sum + r.createdCount, 0)
+        };
+    }
+
+    /**
+     * Calcule les badges d'une édition qui vient de se terminer, s'ils ne l'ont pas encore été
+     * (à la clôture de l'édition : ils sont ensuite figés)
+     * @param year l'année de l'édition
+     */
+    async computeBadgesIfMissing(year: number) {
+        const existing = await this.badgeRepo.count({ where: { year } });
+        if (existing === 0) {
+            await this.computeBadgesForYear(year);
         }
     }
 

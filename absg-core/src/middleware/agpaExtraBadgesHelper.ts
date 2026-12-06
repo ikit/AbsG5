@@ -1,7 +1,7 @@
 /**
  * Badges complémentaires : comportements étonnants, petits participants, titres, âge, famille, fidélité.
- * Ils s'ajoutent aux badges historiques (cf. agpaVoteProfilesHelper) et passent par la même attribution
- * avec quotas. Les seuils sont relatifs à l'édition.
+ * Ils s'ajoutent aux badges historiques (cf. agpaVoteProfilesHelper) et passent par le même tri
+ * (cf. agpaBadgeSelectionHelper). Les seuils sont relatifs à l'édition.
  */
 import type { EditionContext, UserData, VoteData } from "./agpaVoteProfilesHelper";
 
@@ -385,19 +385,60 @@ export function photographerExtras(u: string, X: ExtrasContext): ExtraBadge[] {
     return result;
 }
 
-/** Badge de couple : attribué aux deux conjoints, en plus de leurs autres badges (cf. coupleBadges) */
+/** Badge de couple (cf. coupleBadges) */
 export const COUPLE_BADGE = 'L\'Inséparable';
+
+/** Badge de la paire de complices */
+export const ACCOMPLICE_BADGE = 'Le Complice';
 
 /**
  * Badges de lien : ils récompensent une relation (couple, paire de complices, grands-parents).
- * Tous ceux qui y ont droit les reçoivent, sans quota et en plus de leurs autres badges :
- * sinon l'un des deux conjoints, ou l'une des grands-mères, en serait privé faute de place.
+ * Ils sont attribués à tout le groupe (les deux conjoints, les deux complices, le couple de grands-parents)
+ * ou à personne : jamais à l'un sans l'autre (cf. linkGroups).
  */
-export const LINK_BADGES = [COUPLE_BADGE, 'Le Couple Parfait', 'Le Complice', 'Le Patriarche'];
+export const LINK_BADGES = [COUPLE_BADGE, 'Le Couple Parfait', ACCOMPLICE_BADGE, 'Le Patriarche'];
+
+/** La personne à qui `id` a donné le plus de points dans l'édition */
+export function favoriteOf(id: string, X: ExtrasContext): string | undefined {
+    const entries = Object.entries(X.pointsFromTo[id] ?? {});
+    return entries.length ? entries.sort((a, b) => b[1] - a[1])[0][0] : undefined;
+}
+
+/**
+ * Groupes des badges de lien : les personnes qui y ont droit, réunies par leur relation
+ * (complices l'un de l'autre pour Le Complice, conjoints, même déclarés d'un seul côté, pour les autres).
+ * Une personne sans partenaire éligible forme un groupe à elle seule (ex : grand-parent veuf).
+ * @param eligible pour chaque badge de lien, les personnes qui y ont droit
+ */
+export function linkGroups(eligible: Record<string, string[]>, X: ExtrasContext): Array<{ badge: string; members: string[] }> {
+    const groups: Array<{ badge: string; members: string[] }> = [];
+    for (const [badge, people] of Object.entries(eligible)) {
+        const related = (a: string, b: string) => badge === ACCOMPLICE_BADGE
+            ? favoriteOf(a, X) === b && favoriteOf(b, X) === a
+            : X.users[a]?.spouse === b || X.users[b]?.spouse === a;
+        const placed = new Set<string>();
+        for (const u of [...new Set(people)].sort()) {
+            if (placed.has(u)) continue;
+            const members = [u];
+            placed.add(u);
+            // Parcours des relations, pour réunir tout le groupe
+            for (let i = 0; i < members.length; i++) {
+                for (const v of people) {
+                    if (!placed.has(v) && related(members[i], v)) {
+                        members.push(v);
+                        placed.add(v);
+                    }
+                }
+            }
+            groups.push({ badge, members: members.sort() });
+        }
+    }
+    return groups;
+}
 
 /**
  * Couples de talent de l'édition : les deux conjoints ont envoyé des photos et reçu chacun au moins
- * le nombre médian de points. Le badge revient aux deux, sans quota, et ne prend la place d'aucun autre.
+ * le nombre médian de points.
  * @return les identifiants des personnes concernées (toujours par paires)
  */
 export function coupleBadges(X: ExtrasContext): Set<string> {
@@ -417,14 +458,9 @@ export function coupleBadges(X: ExtrasContext): Set<string> {
 export function comboExtras(u: string, X: ExtrasContext): ExtraBadge[] {
     const user = X.users[u];
     const result: ExtraBadge[] = [];
-    const favorite = (id: string) => {
-        const entries = Object.entries(X.pointsFromTo[id] ?? {});
-        return entries.length ? entries.sort((a, b) => b[1] - a[1])[0][0] : undefined;
-    };
-
-    const fav = favorite(u);
-    if (fav && fav !== u && favorite(fav) === u) {
-        result.push({ badge: 'Le Complice' });
+    const fav = favoriteOf(u, X);
+    if (fav && fav !== u && favoriteOf(fav, X) === u) {
+        result.push({ badge: ACCOMPLICE_BADGE });
     }
     const participatingChildren = (user?.children ?? []).filter(c => X.users[c]);
     if (participatingChildren.some(c => (X.users[c].children ?? []).some(g => X.users[g]))) {

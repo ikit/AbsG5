@@ -283,7 +283,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-ring',
         description: 'Amour inconditionnel et réciproque',
-        condition: 'Vous et votre conjoint avez donné 2 points à toutes les photos de l\'autre. Le badge revient aux deux, en plus de vos autres badges.',
+        condition: 'Vous et votre conjoint avez donné 2 points à toutes les photos de l\'autre. Le badge revient aux deux, ou à aucun des deux.',
         color: '#e91e63',
         requires: ['L\'Amoureux Transi', 'Le Chéri(e) de Mon Cœur']
     },
@@ -821,7 +821,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-user-friends',
         description: 'Tu me votes, je te vote',
-        condition: 'Vous êtes chacun la personne à qui l\'autre donne le plus de points. Le badge revient aux deux, en plus de vos autres badges.',
+        condition: 'Vous êtes chacun la personne à qui l\'autre donne le plus de points. Le badge revient aux deux, ou à aucun des deux.',
         color: '#ec407a'
     },
     {
@@ -830,7 +830,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-link',
         description: 'Un couple de talent',
-        condition: 'Vous et votre conjoint recevez chacun au moins autant de points qu\'un photographe typique de l\'édition (médiane des points reçus). Le badge revient aux deux, en plus de vos autres badges.',
+        condition: 'Vous et votre conjoint recevez chacun au moins autant de points qu\'un photographe typique de l\'édition (médiane des points reçus). Le badge revient aux deux, ou à aucun des deux.',
         color: '#e91e63'
     },
     {
@@ -839,7 +839,7 @@ export const BADGES_METADATA = [
         timing: 'direct',
         icon: 'fas fa-tree',
         description: 'Trois générations sous mon aile',
-        condition: 'Trois générations de sa famille participent la même année : ses enfants et ses petits-enfants. Tous les grands-parents concernés le reçoivent, en plus de leurs autres badges.',
+        condition: 'Trois générations de sa famille participent la même année : ses enfants et ses petits-enfants. Il revient aux deux grands-parents d\'un couple, ou à aucun des deux.',
         color: '#795548'
     }
 ];

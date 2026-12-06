@@ -301,6 +301,19 @@ export class AgpaController {
     }
 
     /**
+     * Recalcule les badges de toutes les éditions, dans l'ordre (admin only)
+     * Chaque édition tient compte des badges des précédentes. Ne touche jamais aux récompenses.
+     * @param currentUser l'utilisateur qui effectue la demande
+     */
+    @Post("/compute-badges-all")
+    async computeAllBadges(@CurrentUser() currentUser: User) {
+        if (!currentUser.is("admin")) {
+            throw new Error("Accès refusé - Admin uniquement");
+        }
+        return await agpaBadgeService.computeAllBadges();
+    }
+
+    /**
      * Récupère les informations de l'utilisateur pour la phase 1
      * @param user l'utilisateur qui effectue la demande
      */

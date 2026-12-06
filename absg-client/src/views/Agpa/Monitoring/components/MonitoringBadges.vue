@@ -19,8 +19,9 @@
           class="mb-4"
         >
           <div class="text-body-2">
-            <strong>Information:</strong> Cette action va supprimer tous les badges existants pour l'année sélectionnée
-            et les recalculer pour tous les utilisateurs en se basant sur les profils de votes et les statistiques disponibles.
+            <strong>Information:</strong> « Lancer le calcul » remplace les badges de l'année sélectionnée.
+            Chaque édition tient compte des badges des précédentes : après un changement des règles,
+            « Recalculer tous les badges » refait toutes les éditions dans l'ordre. Les AGPA et les scores ne changent pas.
           </div>
         </v-alert>
 
@@ -54,8 +55,21 @@
               Lancer le calcul
             </v-btn>
 
+            <v-btn
+              color="secondary"
+              variant="tonal"
+              :loading="isComputingAll"
+              :disabled="isComputing || isComputingAll"
+              @click="computeAllBadges"
+            >
+              <v-icon start>
+                fas fa-layer-group
+              </v-icon>
+              Recalculer tous les badges
+            </v-btn>
+
             <div
-              v-if="isComputing"
+              v-if="isComputing || isComputingAll"
               class="d-flex align-center ga-2"
             >
               <v-progress-circular
@@ -265,6 +279,7 @@ export default {
     selectedYear: null,
     availableYears: [],
     isComputing: false,
+    isComputingAll: false,
     result: null,
 
     // Recalcul de l'édition en cours (le serveur ne recalcule que celle-ci)
@@ -309,6 +324,38 @@ export default {
         };
       } finally {
         this.isComputing = false;
+      }
+    },
+
+    // Recalcule les badges de toutes les éditions (jamais les AGPA ni les scores)
+    async computeAllBadges() {
+      if (!window.confirm('Recalculer les badges de toutes les éditions ? Les AGPA et les scores ne changent pas.')) return;
+      this.isComputingAll = true;
+      this.result = null;
+
+      try {
+        const response = await axios.post('/api/agpa/compute-badges-all');
+        const data = parseAxiosResponse(response);
+        const results = data.results || [];
+        const sum = key => results.reduce((total, r) => total + (r[key] || 0), 0);
+        this.result = {
+          success: data.success,
+          message: data.success
+            ? `Badges recalculés pour ${results.length} éditions`
+            : 'Erreur lors du recalcul des badges',
+          deletedCount: sum('deletedCount'),
+          createdCount: sum('createdCount'),
+          processedUsers: sum('processedUsers'),
+          duration: sum('duration'),
+          errors: results.flatMap(r => r.errors || [])
+        };
+      } catch (error) {
+        this.result = {
+          success: false,
+          message: error.response?.data?.message || 'Erreur lors du recalcul des badges'
+        };
+      } finally {
+        this.isComputingAll = false;
       }
     },
 

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { buildExtrasContext, photographerExtras, voterExtras, comboExtras, COUPLE_BADGE, coupleBadges, EditionExtras, LINK_BADGES } from '../../src/middleware/agpaExtraBadgesHelper';
-import { analyzeVoteProfiles, assignBadges, badgeTitle, buildEditionContext, mainBadge, pickDistinctBadges, UserData, VoteData } from '../../src/middleware/agpaVoteProfilesHelper';
+import { buildExtrasContext, photographerExtras, voterExtras, comboExtras, COUPLE_BADGE, coupleBadges, EditionExtras, LINK_BADGES, linkGroups } from '../../src/middleware/agpaExtraBadgesHelper';
+import { badgeTitle, buildEditionContext, collectEditionCandidates, pickDistinctBadges, UserData, VoteData } from '../../src/middleware/agpaVoteProfilesHelper';
+import { selectEditionBadges } from '../../src/middleware/agpaBadgeSelectionHelper';
 
 const names = (list: { badge: string }[]) => list.map(b => b.badge);
 
@@ -67,13 +68,6 @@ describe('badges complémentaires', () => {
         expect(names(comboExtras('2', X))).toContain('Le Complice');
     });
 
-    it('ne limite pas le nombre de marathoniens', () => {
-        const result = assignBadges(Object.fromEntries(
-            Array.from({ length: 10 }, (_, i) => [`u${i}`, [{ badge: 'Le Semi-Marathonien' }]])
-        ));
-        expect(Object.values(result).every(r => r.badge === 'Le Semi-Marathonien')).toBe(true);
-    });
-
     it('accorde les nouveaux titres au féminin', () => {
         expect(badgeTitle('Le Patriarche', 'female')).toBe('La Matriarche');
         expect(badgeTitle('Le Semi-Marathonien', 'female')).toBe('La Semi-Marathonienne');
@@ -108,110 +102,44 @@ describe('pickDistinctBadges', () => {
     });
 });
 
-describe('mainBadge', () => {
-    const profile = (badge: string) => ({ badge }) as never;
-
-    it('préfère un badge exceptionnel au combo', () => {
-        expect(mainBadge({ voterProfile: null, photographerProfile: profile('Le Phénomène'), comboProfile: profile('L\'Égoïste') })?.badge)
-            .toBe('Le Phénomène');
-    });
-
-    it('préfère le badge le moins souvent attribué, et met le marathonien en dernier', () => {
-        const frequency = { 'Le Radin': 30, 'Le Défricheur': 5, 'Le Marathonien': 1, 'Le Complice': 20 };
-        expect(mainBadge({ voterProfile: profile('Le Défricheur'), photographerProfile: profile('Le Marathonien'), comboProfile: profile('Le Complice') }, frequency)?.badge)
-            .toBe('Le Défricheur');
-        expect(mainBadge({ voterProfile: profile('Le Radin'), photographerProfile: profile('Le Marathonien'), comboProfile: null }, frequency)?.badge)
-            .toBe('Le Radin');
-    });
-
-    it('alterne d\'une année sur l\'autre quand le même badge revient', () => {
-        const flo = { voterProfile: profile('Le Curieux'), photographerProfile: profile('Le Phénomène'), comboProfile: null };
-        // Phénomène obtenu 0, 1 puis 2 années de suite juste avant : affiché, puis remplacé, puis de nouveau affiché
-        expect(mainBadge(flo, {}, () => 0)?.badge).toBe('Le Phénomène');
-        expect(mainBadge(flo, {}, () => 1)?.badge).toBe('Le Curieux');
-        expect(mainBadge(flo, {}, () => 2)?.badge).toBe('Le Phénomène');
-        // Avec un seul badge, on le garde
-        expect(mainBadge({ voterProfile: null, photographerProfile: profile('Le Phénomène'), comboProfile: null }, {}, () => 1)?.badge)
-            .toBe('Le Phénomène');
-    });
-
-    it('sinon garde l\'ordre combo > photographe > votant', () => {
-        expect(mainBadge({ voterProfile: profile('Le Radin'), photographerProfile: profile('Le Discret'), comboProfile: null })?.badge)
-            .toBe('Le Discret');
-    });
-});
-
-describe("L'Inséparable, badge de couple", () => {
+describe("badges de lien : tout le groupe ou personne", () => {
     const tuples = votes.map(v => [v.from, v.to, v.weight, v.categoryId, v.photoId] as [string, string, number, number, string]);
+    const { candidates, linkGroups: groups } = collectEditionCandidates(tuples, users, photoCountByUser, {}, extras);
+    const selected = selectEditionBadges(candidates, [], { '1': 'A', '2': 'A', '3': 'A', '4': 'A', '5': 'B' }, 2026, groups);
+    const has = (id: string, badge: string) => names(selected[id] ?? []).includes(badge);
 
-    it("revient aux deux conjoints quand chacun reçoit au moins la médiane des points", () => {
+    it("repère L'Inséparable quand les deux conjoints reçoivent au moins la médiane des points", () => {
         expect([...coupleBadges(X)].sort()).toEqual(['1', '2']);
     });
 
-    it("ne prend pas la place du badge combo : il s'ajoute", () => {
-        const profiles = analyzeVoteProfiles(tuples, users, photoCountByUser, {}, extras);
-        const links = (id: string) => names(profiles[id].linkProfiles ?? []);
-        for (const id of ['1', '2']) {
-            expect(links(id)).toContain(COUPLE_BADGE);
-            expect(profiles[id].comboProfile?.badge).not.toBe(COUPLE_BADGE);
-        }
-        expect(links('3')).not.toContain(COUPLE_BADGE);
-        expect(names(comboExtras('1', X))).not.toContain(COUPLE_BADGE);
+    it("réunit les conjoints et les complices en groupes", () => {
+        expect(groups).toContainEqual({ badge: COUPLE_BADGE, members: ['1', '2'] });
+        expect(groups).toContainEqual({ badge: 'Le Complice', members: ['1', '2'] });
+        expect(groups).toContainEqual({ badge: 'Le Patriarche', members: ['1', '2'] });
     });
 
-    it("revient aux deux même si un seul a déclaré l'autre comme conjoint", () => {
+    it("attribue chaque badge de lien aux deux, ou à aucun", () => {
+        for (const badge of LINK_BADGES) {
+            expect(has('1', badge)).toBe(has('2', badge));
+        }
+    });
+
+    it("réunit les conjoints même si un seul a déclaré l'autre", () => {
         const oneSided = { ...users, '2': { ...users['2'], spouse: undefined } };
-        const ctx2 = buildEditionContext(votes);
-        expect([...coupleBadges(buildExtrasContext(votes, oneSided, photoCountByUser, ctx2, extras))].sort()).toEqual(['1', '2']);
+        const X2 = buildExtrasContext(votes, oneSided, photoCountByUser, buildEditionContext(votes), extras);
+        expect([...coupleBadges(X2)].sort()).toEqual(['1', '2']);
+        expect(linkGroups({ 'Le Patriarche': ['1', '2'] }, X2)).toEqual([{ badge: 'Le Patriarche', members: ['1', '2'] }]);
     });
 
     it("n'est donné à personne si l'un des deux n'a pas de photo", () => {
         const counts = { ...photoCountByUser, '2': 0 };
-        const ctx2 = buildEditionContext(votes);
-        expect(coupleBadges(buildExtrasContext(votes, users, counts, ctx2, extras)).size).toBe(0);
-    });
-});
-
-describe("badges de lien : à tous ceux qui y ont droit, en plus des autres", () => {
-    const tuples = votes.map(v => [v.from, v.to, v.weight, v.categoryId, v.photoId] as [string, string, number, number, string]);
-    const profiles = analyzeVoteProfiles(tuples, users, photoCountByUser, {}, extras);
-    const links = (id: string) => names(profiles[id].linkProfiles ?? []);
-
-    it("donne Le Patriarche au grand-père comme à la grand-mère", () => {
-        expect(links('1')).toContain('Le Patriarche');
-        expect(links('2')).toContain('Le Patriarche');
+        expect(coupleBadges(buildExtrasContext(votes, users, counts, buildEditionContext(votes), extras)).size).toBe(0);
     });
 
-    it("donne Le Complice aux deux complices", () => {
-        expect(links('1')).toContain('Le Complice');
-        expect(links('2')).toContain('Le Complice');
-    });
-
-    it("ne met jamais un badge de lien à la place du badge combo", () => {
-        for (const p of Object.values(profiles)) {
-            expect(LINK_BADGES).not.toContain(p.comboProfile?.badge);
-        }
-    });
-
-    it("ne limite pas le nombre de grands-parents récompensés", () => {
-        // 4 couples de grands-parents, chacun avec un enfant et un petit-enfant participants
-        const many: Record<string, UserData> = {};
-        const counts: Record<string, number> = {};
-        const manyVotes: VoteData[] = [];
-        for (let i = 0; i < 4; i++) {
-            const [gp, gm, child, grandchild] = [`gp${i}`, `gm${i}`, `c${i}`, `g${i}`];
-            many[gp] = { username: gp, rootFamily: 'A', spouse: gm, children: [child] };
-            many[gm] = { username: gm, rootFamily: 'A', spouse: gp, children: [child], sex: 'female' };
-            many[child] = { username: child, rootFamily: 'A', children: [grandchild] };
-            many[grandchild] = { username: grandchild, rootFamily: 'A' };
-            [gp, gm, child, grandchild].forEach(u => (counts[u] = 1));
-            manyVotes.push({ from: child, to: gp, weight: 1, categoryId: 1, photoId: `p${gp}` });
-        }
-        const result = analyzeVoteProfiles(
-            manyVotes.map(v => [v.from, v.to, v.weight, v.categoryId, v.photoId] as [string, string, number, number, string]),
-            many, counts, {}, { ...extras, photos: [], participationYears: {} }
-        );
-        const patriarchs = Object.keys(result).filter(u => names(result[u].linkProfiles ?? []).includes('Le Patriarche'));
-        expect(patriarchs.sort()).toEqual(['gm0', 'gm1', 'gm2', 'gm3', 'gp0', 'gp1', 'gp2', 'gp3']);
+    it("laisse seul un grand-parent sans conjoint éligible", () => {
+        expect(linkGroups({ 'Le Patriarche': ['1', '3'] }, X)).toEqual([
+            { badge: 'Le Patriarche', members: ['1'] },
+            { badge: 'Le Patriarche', members: ['3'] }
+        ]);
     });
 });

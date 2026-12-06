@@ -20,8 +20,9 @@ import { palmaresData } from "../middleware/agpaPalmaresHelper";
 import { palmaresPoints } from "../middleware/agpaPalmaresPoints";
 import { buildHonors } from "../middleware/agpaHonorsHelper";
 import { ceremonyData } from "../middleware/agpaCeremonyHelper";
-import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, badgeTitlesFor, profileBadges, rankedBadges, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
-import { EditionExtras } from "../middleware/agpaExtraBadgesHelper";
+import { collectEditionCandidates, slidingCandidates, BADGES_FIRST_YEAR, badgeTitle, badgeTitlesFor, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, StoredBadge, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
+import { EditionExtras, EXTRA_BADGES } from "../middleware/agpaExtraBadgesHelper";
+import { BadgeCandidate, HistoryEntry, LinkGroup } from "../middleware/agpaBadgeSelectionHelper";
 import { groupBadgesHolders } from "../middleware/agpaBadgesHoldersHelper";
 import { buildFamilyBook, FAMILY_BOOK_FAMILIES, hasLeftFamily, honoraryTitleOf, yearOf } from "../middleware/familyBookHelper";
 import { getBadgeMetadata } from "../middleware/agpaBadgesMetadata";
@@ -48,6 +49,15 @@ export type AgpaAlgorithmVersion = "V2010" | "V2026";
 
 // Colonnes du fichier palmares.csv de l'export « Données »
 const PALMARES_EXPORT_COLUMNS = ["year", "userId", "username", "diamond", "gold", "sylver", "bronze", "nominated", "honor", "points"];
+
+/**
+ * Icône, couleur et description d'un badge (badges historiques et badges complémentaires)
+ * @param badgeName le nom du badge
+ */
+function badgeMeta(badgeName: string): { icon: string; color: string; description: string } {
+    const meta = getBadgeMetadata(badgeName) ?? EXTRA_BADGES[badgeName];
+    return { icon: meta?.icon ?? "fas fa-award", color: meta?.color ?? "#c9a24a", description: meta?.description ?? "" };
+}
 
 class AgpaService {
     photoRepo = null;
@@ -630,19 +640,11 @@ class AgpaService {
             const data = await ceremonyData(year);
 
             // Générique de fin : un titre par participant, le plus remarquable possible,
-            // en évitant que deux participants affichent le même
-            const profiles = await this.getVoteProfiles(year);
+            // en évitant que deux participants affichent le même. Titres choisis parmi les badges
+            // attribués à l'édition, du plus remarquable au moins remarquable (score d'attribution)
+            const badges = await this.getStoredBadges({ fromYear: year, toYear: year });
             const frequency = await this.getBadgeFrequency();
-            const held = await this.getHeldBadges(year);
-            const preferences: Record<string, ReturnType<typeof rankedBadges>> = Object.fromEntries(data.authors.map(a => {
-                // Années consécutives, juste avant l'édition, où la personne avait déjà ce badge
-                const streak = (badge: string) => {
-                    let n = 0;
-                    while (held[a.userId]?.[year - 1 - n]?.has(badge)) n++;
-                    return n;
-                };
-                return [a.userId, rankedBadges(profiles[a.userId], frequency, streak)];
-            }));
+            const preferences: Record<string, StoredBadge[]> = Object.fromEntries(data.authors.map(a => [a.userId, badges[a.userId] ?? []]));
             const titles = pickDistinctBadges(preferences, frequency);
             data.authors = data.authors.map(a => {
                 const main = titles[a.userId];
@@ -959,6 +961,11 @@ class AgpaService {
             await this.catRepo.query(sql.join(";"));
         }
 
+        // Les badges de l'édition sont attribués avec les AGPA, puis figés
+        if (awards.length > 0) {
+            await agpaBadgeService.computeBadgesIfMissing(currentYear);
+        }
+
         return awards;
     }
 
@@ -1143,14 +1150,19 @@ class AgpaService {
     }
 
     /**
-     * Analyse les profils de votes pour une année donnée
-     * Attribution de badges amusants basés sur les comportements de vote
+     * Tous les badges auxquels chaque participant a droit pour une édition, sans tri
+     * (badges de l'édition et badges sur 3 éditions), avec les groupes des badges de lien
+     * et la famille de chacun (cf. selectEditionBadges)
      * @param year l'année de l'édition à analyser
      */
-    async getVoteProfiles(year: number): Promise<Record<string, UserProfiles>> {
+    async getBadgeCandidates(year: number): Promise<{
+        candidates: Record<string, BadgeCandidate[]>;
+        linkGroups: LinkGroup[];
+        families: Record<string, string>;
+    }> {
         // Pas de badges avant le nouveau système de points
         if (year < BADGES_FIRST_YEAR) {
-            return {};
+            return { candidates: {}, linkGroups: [], families: {} };
         }
 
         // Récupération des votes de l'année
@@ -1280,9 +1292,28 @@ class AgpaService {
             };
         });
 
-        // Analyse des profils via l'helper
-        const profiles = analyzeVoteProfiles(votes, users, photoCountByUser, photoCountByCategory, extras);
+        // Badges de l'édition, puis badges sur 3 éditions qui se terminent sur celle-ci
+        const { candidates, linkGroups } = collectEditionCandidates(votes, users, photoCountByUser, photoCountByCategory, extras);
+        const sliding = slidingCandidates(await this.getSlidingBadges(year));
+        for (const [userId, list] of Object.entries(sliding)) {
+            if (list.length > 0) candidates[userId] = [...(candidates[userId] ?? []), ...list];
+        }
+        const families = Object.fromEntries(usersData.map((u: any) => [u.id.toString(), u.rootFamily]));
+        return { candidates, linkGroups, families };
+    }
 
+    /**
+     * Badges de toutes les personnes pour une édition (/vote-profiles), lus en base :
+     * le plus remarquable de chaque type, et la liste complète
+     * @param year l'année de l'édition
+     */
+    async getVoteProfiles(year: number): Promise<Record<string, UserProfiles>> {
+        const badges = await this.getStoredBadges({ fromYear: year, toYear: year });
+        const profiles: Record<string, UserProfiles> = {};
+        for (const [userId, list] of Object.entries(badges)) {
+            const best = (type: string) => list.find(b => b.type === type) ?? null;
+            profiles[userId] = { voterProfile: best("voter"), photographerProfile: best("photographer"), comboProfile: best("combo"), badges: list };
+        }
         return profiles;
     }
 
@@ -1318,17 +1349,53 @@ class AgpaService {
     }
 
     /**
-     * Badges stockés de chaque utilisateur pour les éditions précédant `year` (table agpa_user_badge)
-     * @return userId -> année -> noms des badges
+     * Badges attribués lors des éditions précédant `year` (table agpa_user_badge), avec la famille
+     * de chacun : l'historique dont tient compte l'attribution (cf. selectEditionBadges)
      */
-    private async getHeldBadges(year: number): Promise<Record<string, Record<number, Set<string>>>> {
+    async getBadgeHistory(year: number): Promise<HistoryEntry[]> {
         const rows = await this.catRepo.query(`
-            SELECT "userId", year, "badgeName" FROM agpa_user_badge
-            WHERE year >= ${BADGES_FIRST_YEAR} AND year < ${year}
-        `);
-        const held: Record<string, Record<number, Set<string>>> = {};
-        rows.forEach((r: any) => (((held[r.userId] ??= {})[r.year] ??= new Set()).add(r.badgeName)));
-        return held;
+            SELECT b."userId", b.year, b."badgeName", u."rootFamily"
+            FROM agpa_user_badge b
+            INNER JOIN public."user" u ON u.id = b."userId"
+            WHERE b.year >= ${BADGES_FIRST_YEAR} AND b.year < $1
+        `, [year]);
+        return rows.map((r: any) => ({ userId: r.userId.toString(), year: r.year, badge: r.badgeName, family: r.rootFamily }));
+    }
+
+    /**
+     * Badges enregistrés (table agpa_user_badge), avec leurs métadonnées, par personne,
+     * du plus remarquable au moins remarquable au sein d'une édition
+     * @param filter années (incluses) et personnes à lire
+     * @return userId -> badges, par année décroissante
+     */
+    async getStoredBadges(filter: { fromYear?: number; toYear?: number; userIds?: number[] } = {}): Promise<Record<string, StoredBadge[]>> {
+        const params: any[] = [filter.fromYear ?? BADGES_FIRST_YEAR, filter.toYear ?? 9999];
+        let sql = `
+            SELECT "userId", year, "badgeName", "badgeType", "badgeTiming", "statsSnapshot"
+            FROM agpa_user_badge
+            WHERE year >= $1 AND year <= $2`;
+        if (filter.userIds) {
+            params.push(filter.userIds);
+            sql += ` AND "userId" = ANY($3)`;
+        }
+        const rows: any[] = await this.catRepo.query(sql, params);
+        const result: Record<string, StoredBadge[]> = {};
+        for (const r of rows) {
+            const meta = badgeMeta(r.badgeName);
+            (result[r.userId] ??= []).push({
+                badge: r.badgeName,
+                type: r.badgeType,
+                timing: r.badgeTiming,
+                year: r.year,
+                icon: meta.icon,
+                description: meta.description,
+                color: meta.color,
+                selectionScore: Number(r.statsSnapshot?.selectionScore ?? 0)
+            });
+        }
+        Object.values(result).forEach(list => list.sort((a, b) =>
+            b.year - a.year || b.selectionScore - a.selectionScore || a.badge.localeCompare(b.badge)));
+        return result;
     }
 
     /**
@@ -1549,65 +1616,16 @@ class AgpaService {
 
         const last3Years = [maxYear - 2, maxYear - 1, maxYear].filter(y => y >= 2006);
 
-        // Récupérer les profils de vote pour toutes les années
-        for (const year of allYears) {
-            const profiles = await this.getVoteProfiles(year);
-
-            if (profiles && profiles[userId]) {
-                const userProfiles = profiles[userId];
-
-                // Badges votant, photographe, combo et couple
-                for (const { profile, type } of profileBadges(userProfiles)) {
-                    const badgeName = profile.badge;
-                    if (!badgeHistory[badgeName]) {
-                        badgeHistory[badgeName] = {
-                            badge: badgeName,
-                            years: [],
-                            isActive: false,
-                            everObtained: false,
-                            type
-                        };
-                    }
-                    badgeHistory[badgeName].years.push(year);
-                    badgeHistory[badgeName].everObtained = true;
-                    if (last3Years.includes(year)) {
-                        badgeHistory[badgeName].isActive = true;
-                    }
-                }
+        // Badges enregistrés de la personne, toutes éditions confondues
+        const stored = (await this.getStoredBadges({ toYear: maxYear, userIds: [userId] }))[userId] ?? [];
+        for (const { badge: badgeName, type, year } of stored) {
+            if (!badgeHistory[badgeName]) {
+                badgeHistory[badgeName] = { badge: badgeName, years: [], isActive: false, everObtained: true, type };
             }
+            if (!badgeHistory[badgeName].years.includes(year)) badgeHistory[badgeName].years.push(year);
+            if (last3Years.includes(year)) badgeHistory[badgeName].isActive = true;
         }
-
-        // Récupérer aussi les badges de progression
-        for (let endYear = BADGES_FIRST_YEAR + 2; endYear <= maxYear; endYear++) {
-            const slidingBadges = await this.getSlidingBadges(endYear);
-
-            if (slidingBadges && slidingBadges[userId]) {
-                const userBadges = slidingBadges[userId];
-
-                userBadges.forEach(badge => {
-                    const badgeName = badge.badge;
-
-                    if (!badgeHistory[badgeName]) {
-                        badgeHistory[badgeName] = {
-                            badge: badgeName,
-                            years: [],
-                            isActive: false,
-                            everObtained: false,
-                            type: 'combo'
-                        };
-                    }
-
-                    if (!badgeHistory[badgeName].years.includes(endYear)) {
-                        badgeHistory[badgeName].years.push(endYear);
-                    }
-
-                    badgeHistory[badgeName].everObtained = true;
-                    if (last3Years.includes(endYear)) {
-                        badgeHistory[badgeName].isActive = true;
-                    }
-                });
-            }
-        }
+        Object.values(badgeHistory).forEach(h => h.years.sort((a, b) => a - b));
 
         // Titres des badges accordés au sexe de la personne (ex : « La Curieuse »)
         const owner = await getRepository(User).findOne({ where: { id: Equal(userId) }, relations: ["person"] });
@@ -1626,9 +1644,8 @@ class AgpaService {
      * Un membre est retenu s'il a participé aux AGPA ces 3 dernières années, même si son compte est inactif
      * Le badge principal est le badge le plus rare obtenu récemment, distinct au sein de la famille autant que possible
      * @param family le nom de la famille (gueudelot, guyomard, guibert)
-     * @param profilesByYear cache des profils de vote par édition, partagé entre plusieurs familles
      */
-    private async computeFamilyMainBadges(family: string, profilesByYear = new Map<number, Record<string, UserProfiles>>()) {
+    private async computeFamilyMainBadges(family: string) {
         const maxYear = getMaxArchiveEdition();
         const last3Years = [maxYear - 2, maxYear - 1, maxYear].filter(y => y >= 2006);
 
@@ -1642,57 +1659,29 @@ class AgpaService {
             .select(['user.id', 'user.username', 'person.rootFamily', 'person.sex'])
             .getMany();
 
-        // Pour chaque utilisateur, récupérer ses badges récents
+        // Badges enregistrés des 3 dernières éditions, pour toute la famille
         const familyMembersData = [];
         const frequency = await this.getBadgeFrequency();
-
-        // Profils de vote de chaque édition, calculés une seule fois pour toute la famille
-        for (const year of last3Years) {
-            if (!profilesByYear.has(year)) {
-                profilesByYear.set(year, await this.getVoteProfiles(year));
-            }
-        }
+        const stored = users.length > 0
+            ? await this.getStoredBadges({ fromYear: last3Years[0], toYear: maxYear, userIds: users.map(u => u.id) })
+            : {};
 
         for (const user of users) {
-            // Vérifier si l'utilisateur a participé aux AGPA ces 3 dernières années
-            let hasParticipated = false;
-            const allBadges = [];
             const sex = user.person?.sex as unknown as string;
+            const allBadges = (stored[user.id] ?? []).map(b => ({ ...b, title: badgeTitle(b.badge, sex) }));
 
-            for (const year of last3Years) {
-                const profiles = profilesByYear.get(year);
+            // Si l'utilisateur a des badges récents, l'ajouter à la liste avec TOUS ses badges
+            if (allBadges.length > 0) {
+                // Du plus remarquable (score d'attribution) au moins remarquable, puis le plus rare, puis le plus récent
+                allBadges.sort((a, b) => b.selectionScore - a.selectionScore
+                    || badgeRarityRank(a.badge, frequency) - badgeRarityRank(b.badge, frequency) || b.year - a.year);
 
-                if (profiles && profiles[user.id]) {
-                    hasParticipated = true;
-                    const userProfiles = profiles[user.id];
-
-                    // Collecter tous les badges de cette année (votant, photographe, combo et couple)
-                    for (const { profile, type } of profileBadges(userProfiles)) {
-                        allBadges.push({
-                            badge: profile.badge,
-                            title: badgeTitle(profile.badge, sex),
-                            type,
-                            year,
-                            icon: profile.icon,
-                            description: profile.description,
-                            color: profile.color
-                        });
-                    }
-                }
-            }
-
-            // Si l'utilisateur a participé, l'ajouter à la liste avec TOUS ses badges
-            if (hasParticipated && allBadges.length > 0) {
-                // Tri des badges du plus remarquable au plus commun, puis par année
-                allBadges.sort((a, b) =>
-                    badgeRarityRank(a.badge, frequency) - badgeRarityRank(b.badge, frequency) || b.year - a.year);
-
-                // Dédupliquer les badges : garder seulement la version la plus récente de chaque badge unique
+                // Dédupliquer les badges : garder seulement la version la plus remarquable de chaque badge
                 const uniqueBadgesMap = new Map<string, any>();
                 for (const badge of allBadges) {
                     const badgeKey = `${badge.badge}_${badge.type}`; // Clé unique par nom + type
                     if (!uniqueBadgesMap.has(badgeKey)) {
-                        uniqueBadgesMap.set(badgeKey, badge); // Garde le premier (le plus récent grâce au tri)
+                        uniqueBadgesMap.set(badgeKey, badge); // Garde le premier (le plus remarquable grâce au tri)
                     }
                 }
                 const uniqueBadges = Array.from(uniqueBadgesMap.values());
@@ -1809,11 +1798,10 @@ class AgpaService {
             const f = (m.rootFamily ?? "").toLowerCase();
             if (m.userId && FAMILY_BOOK_FAMILIES.includes(f)) placedFamilies.add(f);
         }));
-        const profilesByYear = new Map<number, Record<string, UserProfiles>>();
         const titles = new Map<number, any>();
         let last3Years: number[] = [];
         for (const f of placedFamilies) {
-            const result = await this.computeFamilyMainBadges(f, profilesByYear);
+            const result = await this.computeFamilyMainBadges(f);
             if (f === familyKey) last3Years = result.last3Years;
             result.members.forEach(m => m.mainBadge && !titles.has(m.userId) && titles.set(m.userId, m.mainBadge));
         }
