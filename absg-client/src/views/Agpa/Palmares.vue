@@ -431,13 +431,27 @@
       :years="successYears"
       :initial-year-to="palmaresMode === 'sliding' ? slidingYearTo : null"
       :is-admin="isAdmin"
-      @open-gallery="showBadgesGallery = true"
+      @open-gallery="openBadgesGallery('all')"
+      @open-book="openBadgesGallery('book')"
     />
 
-    <!-- Galerie des badges (admin) -->
+    <!-- Galerie des badges : tous les badges (admin) et livre de famille (tous) -->
     <BadgesAdminGallery
-      v-if="isAdmin"
       v-model="showBadgesGallery"
+      :view="badgesGalleryView"
+      :is-admin="isAdmin"
+      @select-person="openPersonSuccess"
+    />
+
+    <!-- Succès d'un membre de la famille, ouverts depuis le livre (lecture seule) -->
+    <MySuccessDialog
+      v-model="personSuccess.show"
+      :badges-history="personSuccess.badgesHistory"
+      :badge-titles="personSuccess.badgeTitles"
+      :badge-rarity="personSuccess.badgeRarity"
+      :years="personSuccess.years.length ? personSuccess.years : successYears"
+      :title="personSuccess.title"
+      readonly
     />
   </div>
 </template>
@@ -506,6 +520,9 @@ export default {
         voteProfiles: {},
         showMySuccessDialog: false,
         showBadgesGallery: false,
+        badgesGalleryView: 'all',
+        // Succès d'un membre ouverts depuis le livre de famille
+        personSuccess: { show: false, title: '', badgesHistory: {}, badgeTitles: {}, badgeRarity: {}, years: [] },
         badgesHistory: {}, // Will hold badge status for each badge from API
         badgeTitles: {}, // Titres des badges accordés au sexe de la personne (nom masculin → titre affiché), fourni par l'API
         badgeRarity: {}, // Rang de mise en avant de chaque badge (plus petit = plus remarquable), fourni par l'API
@@ -1247,6 +1264,29 @@ export default {
                     nominated: myEntry.awards?.nominated || 0
                 };
                 this.myRankChange = myEntry.rankChange !== undefined ? myEntry.rankChange : null;
+            }
+        },
+
+        openBadgesGallery(view) {
+            this.badgesGalleryView = view;
+            this.showBadgesGallery = true;
+        },
+
+        // Ouvre les succès d'un membre de la famille (portrait du livre), en lecture seule
+        async openPersonSuccess(person) {
+            if (!person?.userId) return;
+            try {
+                const data = parseAxiosResponse(await axios.get(`/api/agpa/badges-history/${person.userId}`));
+                this.personSuccess = {
+                    show: true,
+                    title: person.userId === this.user?.id ? 'Mes succès' : `Les succès de ${person.firstname}`,
+                    badgesHistory: data?.badgeHistory || {},
+                    badgeTitles: data?.badgeTitles || {},
+                    badgeRarity: data?.badgeRarity || {},
+                    years: data?.allYears || []
+                };
+            } catch (err) {
+                console.error('Erreur chargement des succès du membre:', err);
             }
         },
 

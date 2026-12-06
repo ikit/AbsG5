@@ -7,7 +7,17 @@
     class="gala-dialog-blur gallery-overlay"
     scrollable
   >
-    <v-card class="gallery">
+    <FamilyBook
+      v-if="currentView === 'book'"
+      :show-view-toggle="isAdmin"
+      @close="show = false"
+      @update:view="currentView = $event"
+      @select="$emit('select-person', $event)"
+    />
+    <v-card
+      v-else
+      class="gallery"
+    >
       <!-- En-tête -->
       <header class="gallery__header">
         <span class="gallery__badge">
@@ -33,6 +43,26 @@
 
       <!-- Filtres -->
       <div class="gallery__filters">
+        <div
+          class="gallery__seg gallery__views"
+          role="group"
+          aria-label="Vue de la galerie"
+        >
+          <button
+            type="button"
+            class="is-active"
+            :aria-pressed="true"
+          >
+            Tous les badges
+          </button>
+          <button
+            type="button"
+            :aria-pressed="false"
+            @click="currentView = 'book'"
+          >
+            Livre de famille
+          </button>
+        </div>
         <v-text-field
           v-model="search"
           prepend-inner-icon="fas fa-search"
@@ -163,6 +193,7 @@
 <script>
 import axios from 'axios';
 import BadgeCard from './BadgeCard.vue';
+import FamilyBook from './badges/FamilyBook.vue';
 import { BADGES_METADATA } from '../middleware/badgesMetadata';
 import { parseAxiosResponse } from '../middleware/CommonHelper';
 
@@ -173,15 +204,21 @@ function normalize(text) {
     return (text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
-// Galerie admin : tous les badges, leur condition et qui les a obtenus
+// Galerie des badges, en deux vues :
+// - « Tous les badges » (admin) : chaque badge, sa condition et qui l'a obtenu ;
+// - « Livre de famille » (tous) : les membres d'une famille par génération, avec leur titre principal.
 export default {
     name: 'BadgesAdminGallery',
-    components: { BadgeCard },
+    components: { BadgeCard, FamilyBook },
     props: {
-        modelValue: { type: Boolean, default: false }
+        modelValue: { type: Boolean, default: false },
+        // Vue affichée à l'ouverture : 'all' (tous les badges) ou 'book' (livre de famille)
+        view: { type: String, default: 'all' },
+        isAdmin: { type: Boolean, default: false }
     },
-    emits: ['update:modelValue'],
+    emits: ['update:modelValue', 'select-person'],
     data: () => ({
+        currentView: 'book',
         loading: false,
         loaded: false,
         error: '',
@@ -228,11 +265,22 @@ export default {
         }
     },
     watch: {
-        modelValue(open) {
-            if (open && !this.loaded) this.load();
+        modelValue: {
+            immediate: true,
+            handler(open) {
+                // La vue « Tous les badges » est réservée aux admins
+                if (open) this.currentView = this.isAdmin ? this.view : 'book';
+                this.loadIfNeeded();
+            }
+        },
+        currentView() {
+            this.loadIfNeeded();
         }
     },
     methods: {
+        loadIfNeeded() {
+            if (this.modelValue && this.currentView === 'all' && this.isAdmin && !this.loaded && !this.loading) this.load();
+        },
         async load() {
             this.loading = true;
             this.error = '';
@@ -385,6 +433,10 @@ export default {
 
     &__seg {
         @include gala-segmented(40px);
+    }
+
+    &__views {
+        flex: 0 0 auto;
     }
 
     &__count {

@@ -18,11 +18,21 @@
             A.G.P.A.
           </div>
           <h2 class="success-dialog__title">
-            Mes succès
+            {{ title }}
           </h2>
         </div>
         <button
-          v-if="isAdmin"
+          v-if="!readonly"
+          type="button"
+          class="success-dialog__gallery-btn"
+          aria-label="Livre de famille"
+          @click="$emit('open-book')"
+        >
+          <i class="fas fa-book-open" />
+          <span class="success-dialog__gallery-label">Livre de famille</span>
+        </button>
+        <button
+          v-if="isAdmin && !readonly"
           type="button"
           class="success-dialog__gallery-btn"
           aria-label="Galerie des badges (admin)"
@@ -290,9 +300,12 @@ export default {
         years: { type: Array, default: () => [] },
         // Dernière année de la période affichée à l'ouverture
         initialYearTo: { type: Number, default: null },
-        isAdmin: { type: Boolean, default: false }
+        isAdmin: { type: Boolean, default: false },
+        title: { type: String, default: 'Mes succès' },
+        // Succès d'une autre personne, ouverts depuis le livre de famille : sans accès aux galeries
+        readonly: { type: Boolean, default: false }
     },
-    emits: ['update:modelValue', 'open-gallery'],
+    emits: ['update:modelValue', 'open-gallery', 'open-book'],
     data: () => ({
         yearTo: null,
         dragging: false
@@ -436,6 +449,9 @@ export default {
         line-height: 1;
         padding: .08em .1em .05em 0;
         white-space: nowrap;
+        // « Les succès de … » : un prénom long ne doit pas déborder
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     &__gallery-btn {
