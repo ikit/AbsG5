@@ -42,6 +42,9 @@ const AGPA_THUMB_MIN_SIDE = 600;
  */
 export type AgpaAlgorithmVersion = "V2010" | "V2026";
 
+// Colonnes du fichier palmares.csv de l'export « Données »
+const PALMARES_EXPORT_COLUMNS = ["year", "userId", "username", "diamond", "gold", "sylver", "bronze", "nominated", "honor", "points"];
+
 class AgpaService {
     photoRepo = null;
     catRepo = null;
@@ -1986,12 +1989,35 @@ class AgpaService {
      * @param year l'année de l'édition à exporter
      * @returns un objet contenant les données CSV pour photos, users, votes, categories, awards et badges
      */
+    /**
+     * Palmarès par participant et par édition, à partir des points enregistrés dans agpa_award
+     * @param year l'édition à exporter (toutes si absente)
+     */
+    private async getPalmaresExportRows(year?: number) {
+        return this.catRepo.query(`
+            SELECT a.year, a."userId", u.username,
+                COUNT(*) FILTER (WHERE a.award = 'diamond') as diamond,
+                COUNT(*) FILTER (WHERE a.award = 'gold') as gold,
+                COUNT(*) FILTER (WHERE a.award = 'sylver') as sylver,
+                COUNT(*) FILTER (WHERE a.award = 'bronze') as bronze,
+                COUNT(*) FILTER (WHERE a.award = 'nominated') as nominated,
+                COUNT(*) FILTER (WHERE a.award = 'honor') as honor,
+                COALESCE(SUM(a.points), 0) as points
+            FROM agpa_award a
+            LEFT JOIN "user" u ON a."userId" = u.id
+            ${year ? "WHERE a.year = $1" : ""}
+            GROUP BY a.year, a."userId", u.username
+            ORDER BY a.year DESC, points DESC, u.username
+        `, year ? [year] : []);
+    }
+
     async getExportData(year: number): Promise<{
         photos: string;
         users: string;
         votes: string;
         categories: string;
         awards: string;
+        palmares: string;
         badges: string;
     }> {
         // Photos de l'édition
@@ -2050,7 +2076,7 @@ class AgpaService {
         // Awards de l'édition
         const awardsQuery = `
             SELECT
-                a.id, a.year, a."categoryId", a."userId", a."photoId", a.award, a."algorithmVersion",
+                a.id, a.year, a."categoryId", a."userId", a."photoId", a.award, a.points, a."algorithmVersion",
                 u.username as "winnerUsername",
                 p.title as "photoTitle"
             FROM agpa_award a
@@ -2095,7 +2121,8 @@ class AgpaService {
             users: toCsv(users, ["id", "username", "rootFamily", "firstname", "lastname", "sex"]),
             votes: toCsv(votes, ["id", "year", "userId", "photoId", "categoryId", "score"]),
             categories: toCsv(categories, ["id", "title", "description", "order", "photoCount", "userCount"]),
-            awards: toCsv(awards, ["id", "year", "categoryId", "userId", "photoId", "award", "algorithmVersion", "winnerUsername", "photoTitle"]),
+            awards: toCsv(awards, ["id", "year", "categoryId", "userId", "photoId", "award", "points", "algorithmVersion", "winnerUsername", "photoTitle"]),
+            palmares: toCsv(await this.getPalmaresExportRows(year), PALMARES_EXPORT_COLUMNS),
             badges: toCsv(badges, ["id", "year", "userId", "badgeName", "badgeType", "badgeTiming", "isActive", "username"])
         };
     }
@@ -2110,6 +2137,7 @@ class AgpaService {
         votes: string;
         categories: string;
         awards: string;
+        palmares: string;
         badges: string;
     }> {
         const photos = await this.catRepo.query(`
@@ -2146,7 +2174,7 @@ class AgpaService {
         `);
 
         const awards = await this.catRepo.query(`
-            SELECT a.id, a.year, a."categoryId", a."userId", a."photoId", a.award, a."algorithmVersion",
+            SELECT a.id, a.year, a."categoryId", a."userId", a."photoId", a.award, a.points, a."algorithmVersion",
                    u.username as "winnerUsername", p.title as "photoTitle"
             FROM agpa_award a
             LEFT JOIN "user" u ON a."userId" = u.id
@@ -2183,7 +2211,8 @@ class AgpaService {
             users: toCsv(users, ["id", "username", "rootFamily", "firstname", "lastname", "sex"]),
             votes: toCsv(votes, ["id", "year", "userId", "photoId", "categoryId", "score"]),
             categories: toCsv(categories, ["id", "title", "description", "order", "color", "from", "to"]),
-            awards: toCsv(awards, ["id", "year", "categoryId", "userId", "photoId", "award", "algorithmVersion", "winnerUsername", "photoTitle"]),
+            awards: toCsv(awards, ["id", "year", "categoryId", "userId", "photoId", "award", "points", "algorithmVersion", "winnerUsername", "photoTitle"]),
+            palmares: toCsv(await this.getPalmaresExportRows(), PALMARES_EXPORT_COLUMNS),
             badges: toCsv(badges, ["id", "year", "userId", "badgeName", "badgeType", "badgeTiming", "isActive", "username"])
         };
     }

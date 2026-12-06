@@ -115,7 +115,7 @@ export class AgpaController {
 
     /**
      * Permet de télécharger au format ZIP les données CSV des AGPA d'une édition
-     * Contient: photos.csv, users.csv, votes.csv, categories.csv, awards.csv, badges.csv
+     * Contient: photos.csv, users.csv, votes.csv, categories.csv, awards.csv, palmares.csv, badges.csv
      * @param year l'année de l'édition
      * @param response la réponse Express
      */
@@ -139,6 +139,7 @@ export class AgpaController {
         archive.append(exportData.votes, { name: `AGPA-${year}/votes.csv` });
         archive.append(exportData.categories, { name: `AGPA-${year}/categories.csv` });
         archive.append(exportData.awards, { name: `AGPA-${year}/awards.csv` });
+        archive.append(exportData.palmares, { name: `AGPA-${year}/palmares.csv` });
         archive.append(exportData.badges, { name: `AGPA-${year}/badges.csv` });
 
         // Finaliser l'archive
@@ -149,7 +150,7 @@ export class AgpaController {
 
     /**
      * Télécharge toutes les données AGPA au format ZIP avec CSVs
-     * Contient: photos.csv, users.csv, votes.csv, categories.csv, awards.csv, badges.csv
+     * Contient: photos.csv, users.csv, votes.csv, categories.csv, awards.csv, palmares.csv, badges.csv
      */
     @Get("/data/export-all")
     async getFullExport(@Res() response: Response) {
@@ -166,6 +167,7 @@ export class AgpaController {
         archive.append(exportData.votes, { name: "AGPA-Export/votes.csv" });
         archive.append(exportData.categories, { name: "AGPA-Export/categories.csv" });
         archive.append(exportData.awards, { name: "AGPA-Export/awards.csv" });
+        archive.append(exportData.palmares, { name: "AGPA-Export/palmares.csv" });
         archive.append(exportData.badges, { name: "AGPA-Export/badges.csv" });
 
         await archive.finalize();

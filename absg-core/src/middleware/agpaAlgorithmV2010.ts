@@ -352,7 +352,7 @@ export async function p4AgpaAttribution(ctx: any) {
     for (const p of raw) {
         // On ne prend en compte que les palmarès des utilisateurs qui ont participés cette année
         if (p.userId in ctx.users) {
-            ctx.users[p.userId].formerPalmares += palmaresPoints(p.award, p.year);
+            ctx.users[p.userId].formerPalmares += Number(p.points) || 0; // points enregistrés à l'attribution
         }
     }
 

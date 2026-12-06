@@ -543,7 +543,7 @@ export async function p4AgpaAttributionV2026(ctx: any) {
     raw = await repo.query(sql);
     for (const p of raw) {
         if (p.userId in ctx.users) {
-            ctx.users[p.userId].formerPalmares += palmaresPoints(p.award, p.year);
+            ctx.users[p.userId].formerPalmares += Number(p.points) || 0; // points enregistrés à l'attribution
         }
     }
 

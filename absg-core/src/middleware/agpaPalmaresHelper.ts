@@ -78,7 +78,7 @@ export async function palmaresData(from: number = null, to: number = null) {
     const repo = getRepository(AgpaPhoto);
     // On récupère les données (pas de filtre par algorithmVersion car le palmarès stocké
     // en base est unique, indépendamment de l'algorithme utilisé pour le calculer)
-    let sql = `SELECT a.year, a.award, a."photoId", a."categoryId", c.title as "catTitle", c.order, c.color, p.title, p.filename, a."userId", u.username, u."rootFamily"
+    let sql = `SELECT a.year, a.award, a.points, a."photoId", a."categoryId", c.title as "catTitle", c.order, c.color, p.title, p.filename, a."userId", u.username, u."rootFamily"
         FROM agpa_award a
         INNER JOIN agpa_category c ON a."categoryId" = c.id
         INNER JOIN public."user" u ON a."userId" = u.id

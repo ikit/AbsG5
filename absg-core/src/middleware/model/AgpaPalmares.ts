@@ -1,4 +1,3 @@
-import { palmaresPoints } from "../agpaPalmaresPoints";
 
 /**
  * Décris une entrée de palmarès pour un user donnée
@@ -63,47 +62,47 @@ export class AgpaPalmares {
                 case "bronze":
                     cat.stats.splice(1, 1, cat.stats[1] + 1);
                     cat.stats.splice(5, 1, cat.stats[5] + 1);
-                    cat.stats.splice(6, 1, cat.stats[6] + palmaresPoints(award.award, award.year));
+                    cat.stats.splice(6, 1, cat.stats[6] + (Number(award.points) || 0));
                     year.stats.splice(2, 1, year.stats[2] + 1);
                     year.stats.splice(6, 1, year.stats[6] + 1);
-                    year.stats.splice(7, 1, year.stats[7] + palmaresPoints(award.award, award.year));
+                    year.stats.splice(7, 1, year.stats[7] + (Number(award.points) || 0));
                     this.awards.bronze += 1;
                     this.awards.total += 1;
                     break;
                 case "sylver":
                     cat.stats.splice(2, 1, cat.stats[2] + 1);
                     cat.stats.splice(5, 1, cat.stats[5] + 1);
-                    cat.stats.splice(6, 1, cat.stats[6] + palmaresPoints(award.award, award.year));
+                    cat.stats.splice(6, 1, cat.stats[6] + (Number(award.points) || 0));
                     year.stats.splice(3, 1, year.stats[3] + 1);
                     year.stats.splice(6, 1, year.stats[6] + 1);
-                    year.stats.splice(7, 1, year.stats[7] + palmaresPoints(award.award, award.year));
+                    year.stats.splice(7, 1, year.stats[7] + (Number(award.points) || 0));
                     this.awards.sylver += 1;
                     this.awards.total += 1;
                     break;
                 case "gold":
                     cat.stats.splice(3, 1, cat.stats[3] + 1);
                     cat.stats.splice(5, 1, cat.stats[5] + 1);
-                    cat.stats.splice(6, 1, cat.stats[6] + palmaresPoints(award.award, award.year));
+                    cat.stats.splice(6, 1, cat.stats[6] + (Number(award.points) || 0));
                     year.stats.splice(4, 1, year.stats[4] + 1);
                     year.stats.splice(6, 1, year.stats[6] + 1);
-                    year.stats.splice(7, 1, year.stats[7] + palmaresPoints(award.award, award.year));
+                    year.stats.splice(7, 1, year.stats[7] + (Number(award.points) || 0));
                     this.awards.gold += 1;
                     this.awards.total += 1;
                     break;
                 case "diamond":
                     cat.stats.splice(4, 1, cat.stats[4] + 1);
                     cat.stats.splice(5, 1, cat.stats[5] + 1);
-                    cat.stats.splice(6, 1, cat.stats[6] + palmaresPoints(award.award, award.year));
+                    cat.stats.splice(6, 1, cat.stats[6] + (Number(award.points) || 0));
                     year.stats.splice(5, 1, year.stats[5] + 1);
                     year.stats.splice(6, 1, year.stats[6] + 1);
-                    year.stats.splice(7, 1, year.stats[7] + palmaresPoints(award.award, award.year));
+                    year.stats.splice(7, 1, year.stats[7] + (Number(award.points) || 0));
                     this.awards.diamond += 1;
                     this.awards.total += 1;
                     break;
             }
 
             this.awards.total += ["nominated", "honor"].find(e => e === award.award) ? 0 : 1;
-            this.totalPoints += palmaresPoints(award.award, award.year);
+            this.totalPoints += (Number(award.points) || 0);
             // On récupère la meilleure année/catégorie pour le jouruer
             this.statsByYears.sort((a: { stats: number[] }, b: { stats: number[] }) => b.stats[7] - a.stats[7]);
             this.statsByCategories.sort((a: { stats: number[] }, b: { stats: number[] }) => b.stats[6] - a.stats[6]);
