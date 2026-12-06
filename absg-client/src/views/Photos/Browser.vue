@@ -32,7 +32,10 @@
             <v-btn-toggle :disabled="isLoading">
               <v-tooltip bottom>
                 <template #activator="{ props }">
-                  <v-btn @click.stop="switchViewDoublon()" v-bind="props">
+                  <v-btn
+                    v-bind="props"
+                    @click.stop="switchViewDoublon()"
+                  >
                     <v-icon>{{ filter.viewDoublon ? "fa-solid fa-eye" : "fa-solid fa-eye-slash" }}</v-icon>
                   </v-btn>
                 </template>

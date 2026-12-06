@@ -19,8 +19,15 @@
 
           <v-tooltip bottom>
             <template #activator="{ props }">
-              <v-btn color="accent" class="mr-2" @click.stop="startMemoryGame()" v-bind="props">
-                <v-icon start>fas fa-th</v-icon>
+              <v-btn
+                color="accent"
+                class="mr-2"
+                v-bind="props"
+                @click.stop="startMemoryGame()"
+              >
+                <v-icon start>
+                  fas fa-th
+                </v-icon>
                 Memory
               </v-btn>
             </template>
@@ -29,8 +36,15 @@
 
           <v-tooltip bottom>
             <template #activator="{ props }">
-              <v-btn color="accent" class="mr-4" @click.stop="startChronoGame()" v-bind="props">
-                <v-icon start>fas fa-sort-numeric-down</v-icon>
+              <v-btn
+                color="accent"
+                class="mr-4"
+                v-bind="props"
+                @click.stop="startChronoGame()"
+              >
+                <v-icon start>
+                  fas fa-sort-numeric-down
+                </v-icon>
                 Chrono
               </v-btn>
             </template>
@@ -42,7 +56,10 @@
           <v-btn-toggle :disabled="isLoading">
             <v-tooltip bottom>
               <template #activator="{ props }">
-                <v-btn @click.stop="displayStats()" v-bind="props">
+                <v-btn
+                  v-bind="props"
+                  @click.stop="displayStats()"
+                >
                   <v-icon>fas fa-chart-pie</v-icon>
                 </v-btn>
               </template>
@@ -51,7 +68,10 @@
 
             <v-tooltip bottom>
               <template #activator="{ props }">
-                <v-btn @click.stop="resetDialog(true)" v-bind="props">
+                <v-btn
+                  v-bind="props"
+                  @click.stop="resetDialog(true)"
+                >
                   <v-icon>fas fa-plus</v-icon>
                 </v-btn>
               </template>
@@ -77,7 +97,10 @@
             {{ p.fullname }}
             <v-spacer />
             {{ p.trombis.length }}/{{ p.trombiMax }}
-            <i class="fas fa-portrait trombi-status-icon" :class="p.cssStatus" />
+            <i
+              class="fas fa-portrait trombi-status-icon"
+              :class="p.cssStatus"
+            />
           </v-expansion-panel-title>
           <v-expansion-panel-text>
             <v-tooltip
@@ -91,7 +114,7 @@
                   :src="t.thumb"
                   v-bind="props"
                   @click="photosGalleryDisplay(t.index)"
-                />
+                >
               </template>
               <span>{{ t.title }}</span>
             </v-tooltip>
@@ -173,7 +196,9 @@
     >
       <v-card>
         <v-card-title class="dialog-header bg-primary">
-          <v-icon start>fas fa-chart-pie</v-icon>
+          <v-icon start>
+            fas fa-chart-pie
+          </v-icon>
           Statistiques des trombinoscopes
         </v-card-title>
         <v-card-text class="stats-content">
@@ -183,10 +208,18 @@
                 <thead>
                   <tr>
                     <th>Famille</th>
-                    <th class="col0-header">0%</th>
-                    <th class="col1-header">&lt; 50%</th>
-                    <th class="col50-header">&gt; 50%</th>
-                    <th class="col100-header">100%</th>
+                    <th class="col0-header">
+                      0%
+                    </th>
+                    <th class="col1-header">
+                      &lt; 50%
+                    </th>
+                    <th class="col50-header">
+                      &gt; 50%
+                    </th>
+                    <th class="col100-header">
+                      100%
+                    </th>
                     <th>Total</th>
                   </tr>
                 </thead>
@@ -196,12 +229,16 @@
                     :key="row.title"
                     :class="{ 'total-row': row.title === 'Total' }"
                   >
-                    <td class="family-cell">{{ row.title }}</td>
+                    <td class="family-cell">
+                      {{ row.title }}
+                    </td>
                     <td>{{ row.col0 }}</td>
                     <td>{{ row.col1 }}</td>
                     <td>{{ row.col50 }}</td>
                     <td>{{ row.col100 }}</td>
-                    <td class="total-cell">{{ row.total }}</td>
+                    <td class="total-cell">
+                      {{ row.total }}
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -234,29 +271,58 @@
     >
       <v-card class="memory-card">
         <v-card-title class="dialog-header bg-primary">
-          <v-icon start>fas fa-th</v-icon>
+          <v-icon start>
+            fas fa-th
+          </v-icon>
           Memory Trombinoscope
           <v-spacer />
-          <div class="memory-timer" :class="{ 'timer-warning': memory.timeLeft <= 30 }">
-            <v-icon size="small" class="mr-1 trombi-timer-icon">fas fa-clock</v-icon>
+          <div
+            class="memory-timer"
+            :class="{ 'timer-warning': memory.timeLeft <= 30 }"
+          >
+            <v-icon
+              size="small"
+              class="mr-1 trombi-timer-icon"
+            >
+              fas fa-clock
+            </v-icon>
             {{ formatTime(memory.timeLeft) }}
           </div>
         </v-card-title>
 
         <v-card-text class="memory-content">
           <!-- État initial: pas encore commencé -->
-          <div v-if="memory.status === 'ready'" class="memory-intro">
-            <v-icon size="64" color="primary" class="mb-4">fas fa-brain</v-icon>
+          <div
+            v-if="memory.status === 'ready'"
+            class="memory-intro"
+          >
+            <v-icon
+              size="64"
+              color="primary"
+              class="mb-4"
+            >
+              fas fa-brain
+            </v-icon>
             <h3>Niveau {{ memory.level }}</h3>
             <p>Retrouvez les {{ memory.pairsCount }} paires de photos en moins de {{ formatTime(memory.totalTime) }} !</p>
-            <v-btn color="accent" size="large" @click="launchMemoryGame()">
-              <v-icon start>fas fa-play</v-icon>
+            <v-btn
+              color="accent"
+              size="large"
+              @click="launchMemoryGame()"
+            >
+              <v-icon start>
+                fas fa-play
+              </v-icon>
               Commencer
             </v-btn>
           </div>
 
           <!-- Grille de jeu -->
-          <div v-else-if="memory.status === 'playing'" class="memory-grid" :style="{ gridTemplateColumns: `repeat(${memory.gridCols}, 1fr)` }">
+          <div
+            v-else-if="memory.status === 'playing'"
+            class="memory-grid"
+            :style="{ gridTemplateColumns: `repeat(${memory.gridCols}, 1fr)` }"
+          >
             <div
               v-for="(card, index) in memory.cards"
               :key="index"
@@ -269,53 +335,112 @@
             >
               <div class="memory-cell-inner">
                 <div class="memory-cell-front">
-                  <v-icon size="32" color="primary">fas fa-question</v-icon>
+                  <v-icon
+                    size="32"
+                    color="primary"
+                  >
+                    fas fa-question
+                  </v-icon>
                 </div>
                 <div class="memory-cell-back">
-                  <img :src="card.thumb" :alt="card.name" />
+                  <img
+                    :src="card.thumb"
+                    :alt="card.name"
+                  >
                 </div>
               </div>
             </div>
           </div>
 
           <!-- Victoire -->
-          <div v-else-if="memory.status === 'won'" class="memory-result memory-won">
-            <v-icon size="64" color="success" class="mb-4">fas fa-trophy</v-icon>
+          <div
+            v-else-if="memory.status === 'won'"
+            class="memory-result memory-won"
+          >
+            <v-icon
+              size="64"
+              color="success"
+              class="mb-4"
+            >
+              fas fa-trophy
+            </v-icon>
             <h3>Niveau {{ memory.level }} réussi !</h3>
             <p>Vous avez trouvé les {{ memory.pairsCount }} paires en {{ formatTime(memory.totalTime - memory.timeLeft) }} !</p>
-            <p class="memory-stats">{{ memory.moves }} coups joués</p>
-            <v-btn color="accent" class="mt-2" @click="nextMemoryLevel()">
-              <v-icon start>fas fa-arrow-right</v-icon>
+            <p class="memory-stats">
+              {{ memory.moves }} coups joués
+            </p>
+            <v-btn
+              color="accent"
+              class="mt-2"
+              @click="nextMemoryLevel()"
+            >
+              <v-icon start>
+                fas fa-arrow-right
+              </v-icon>
               Niveau {{ memory.level + 1 }} ({{ getNextPairsCount() }} paires)
             </v-btn>
-            <v-btn variant="text" class="mt-2 ml-2" @click="resetMemoryToLevel1()">
+            <v-btn
+              variant="text"
+              class="mt-2 ml-2"
+              @click="resetMemoryToLevel1()"
+            >
               Recommencer au niveau 1
             </v-btn>
           </div>
 
           <!-- Défaite -->
-          <div v-else-if="memory.status === 'lost'" class="memory-result memory-lost">
-            <v-icon size="64" color="error" class="mb-4">fas fa-clock</v-icon>
+          <div
+            v-else-if="memory.status === 'lost'"
+            class="memory-result memory-lost"
+          >
+            <v-icon
+              size="64"
+              color="error"
+              class="mb-4"
+            >
+              fas fa-clock
+            </v-icon>
             <h3>Temps écoulé !</h3>
             <p>Niveau {{ memory.level }} : vous avez trouvé {{ memory.matchedPairs }}/{{ memory.pairsCount }} paires.</p>
-            <v-btn color="accent" @click="retryMemoryLevel()">
-              <v-icon start>fas fa-redo</v-icon>
+            <v-btn
+              color="accent"
+              @click="retryMemoryLevel()"
+            >
+              <v-icon start>
+                fas fa-redo
+              </v-icon>
               Réessayer ce niveau
             </v-btn>
-            <v-btn variant="text" class="ml-2" @click="resetMemoryToLevel1()">
+            <v-btn
+              variant="text"
+              class="ml-2"
+              @click="resetMemoryToLevel1()"
+            >
               Recommencer au niveau 1
             </v-btn>
           </div>
         </v-card-text>
 
         <v-card-actions class="dialog-actions">
-          <div v-if="memory.status === 'playing'" class="memory-info">
+          <div
+            v-if="memory.status === 'playing'"
+            class="memory-info"
+          >
             <span class="memory-level-badge">Niv. {{ memory.level }}</span>
-            <span class="ml-3"><v-icon size="small" class="mr-1">fas fa-mouse-pointer</v-icon> {{ memory.moves }} coups</span>
-            <span class="ml-3"><v-icon size="small" class="mr-1">fas fa-check-double</v-icon> {{ memory.matchedPairs }}/{{ memory.pairsCount }}</span>
+            <span class="ml-3"><v-icon
+              size="small"
+              class="mr-1"
+            >fas fa-mouse-pointer</v-icon> {{ memory.moves }} coups</span>
+            <span class="ml-3"><v-icon
+              size="small"
+              class="mr-1"
+            >fas fa-check-double</v-icon> {{ memory.matchedPairs }}/{{ memory.pairsCount }}</span>
           </div>
           <v-spacer />
-          <v-btn variant="text" @click="closeMemoryGame()">
+          <v-btn
+            variant="text"
+            @click="closeMemoryGame()"
+          >
             Fermer
           </v-btn>
         </v-card-actions>
@@ -330,19 +455,36 @@
     >
       <v-card>
         <v-card-title class="dialog-header bg-primary">
-          <v-icon start>fas fa-sort-numeric-down</v-icon>
+          <v-icon start>
+            fas fa-sort-numeric-down
+          </v-icon>
           Chrono Trombi
           <v-spacer />
-          <div class="memory-timer" :class="{ 'timer-warning': chrono.timeLeft <= 30 }">
-            <v-icon size="small" class="mr-1 trombi-timer-icon">fas fa-clock</v-icon>
+          <div
+            class="memory-timer"
+            :class="{ 'timer-warning': chrono.timeLeft <= 30 }"
+          >
+            <v-icon
+              size="small"
+              class="mr-1 trombi-timer-icon"
+            >
+              fas fa-clock
+            </v-icon>
             {{ formatTime(chrono.timeLeft) }}
           </div>
         </v-card-title>
 
         <v-card-text class="chrono-content">
           <!-- État ready -->
-          <div v-if="chrono.status === 'ready'" class="memory-intro">
-            <v-icon size="64" color="primary" class="mb-4">
+          <div
+            v-if="chrono.status === 'ready'"
+            class="memory-intro"
+          >
+            <v-icon
+              size="64"
+              color="primary"
+              class="mb-4"
+            >
               {{ chrono.mode === 'chrono' ? 'fas fa-calendar-alt' : 'fas fa-child' }}
             </v-icon>
             <h3>Niveau {{ chrono.level }}</h3>
@@ -357,9 +499,17 @@
               Classez {{ chrono.photosCount }} photos de {{ chrono.peopleCount }} personnes
               par âge croissant en moins de {{ formatTime(chrono.totalTime) }} !
             </p>
-            <p class="trombi-hint">Cliquez sur deux photos pour les échanger de place.</p>
-            <v-btn color="accent" size="large" @click="launchChronoGame()">
-              <v-icon start>fas fa-play</v-icon>
+            <p class="trombi-hint">
+              Cliquez sur deux photos pour les échanger de place.
+            </p>
+            <v-btn
+              color="accent"
+              size="large"
+              @click="launchChronoGame()"
+            >
+              <v-icon start>
+                fas fa-play
+              </v-icon>
               Commencer
             </v-btn>
           </div>
@@ -379,50 +529,103 @@
                 }"
                 @click="selectChronoCard(index)"
               >
-                <div class="chrono-card-position">{{ index + 1 }}</div>
-                <img :src="card.thumb" :alt="card.name" />
-                <div class="chrono-card-name">{{ card.name }}</div>
-                <div v-if="chrono.validated && chrono.status !== 'playing'" class="chrono-card-year">
+                <div class="chrono-card-position">
+                  {{ index + 1 }}
+                </div>
+                <img
+                  :src="card.thumb"
+                  :alt="card.name"
+                >
+                <div class="chrono-card-name">
+                  {{ card.name }}
+                </div>
+                <div
+                  v-if="chrono.validated && chrono.status !== 'playing'"
+                  class="chrono-card-year"
+                >
                   {{ chrono.mode === 'chrono' ? card.year : card.age + ' ans' }}
                 </div>
               </div>
             </div>
 
             <!-- Bouton valider (pendant le jeu) -->
-            <div v-if="chrono.status === 'playing'" class="chrono-validate">
+            <div
+              v-if="chrono.status === 'playing'"
+              class="chrono-validate"
+            >
               <v-btn
                 color="accent"
                 size="large"
                 @click="validateChronoOrder()"
               >
-                <v-icon start>fas fa-check</v-icon>
+                <v-icon start>
+                  fas fa-check
+                </v-icon>
                 Valider l'ordre
               </v-btn>
             </div>
 
             <!-- Victoire -->
-            <div v-if="chrono.status === 'won'" class="memory-result memory-won pt-4">
-              <v-icon size="48" color="success" class="mb-2">fas fa-trophy</v-icon>
+            <div
+              v-if="chrono.status === 'won'"
+              class="memory-result memory-won pt-4"
+            >
+              <v-icon
+                size="48"
+                color="success"
+                class="mb-2"
+              >
+                fas fa-trophy
+              </v-icon>
               <h3>Niveau {{ chrono.level }} réussi !</h3>
               <p>{{ chrono.moves }} échanges en {{ formatTime(chrono.totalTime - chrono.timeLeft) }}</p>
-              <v-btn color="accent" class="mt-2" @click="nextChronoLevel()">
-                <v-icon start>fas fa-arrow-right</v-icon>
+              <v-btn
+                color="accent"
+                class="mt-2"
+                @click="nextChronoLevel()"
+              >
+                <v-icon start>
+                  fas fa-arrow-right
+                </v-icon>
                 Niveau {{ chrono.level + 1 }}
               </v-btn>
-              <v-btn variant="text" class="mt-2 ml-2" @click="resetChronoToLevel1()">
+              <v-btn
+                variant="text"
+                class="mt-2 ml-2"
+                @click="resetChronoToLevel1()"
+              >
                 Niveau 1
               </v-btn>
             </div>
 
             <!-- Défaite -->
-            <div v-if="chrono.status === 'lost'" class="memory-result memory-lost pt-4">
-              <v-icon size="48" color="error" class="mb-2">fas fa-clock</v-icon>
+            <div
+              v-if="chrono.status === 'lost'"
+              class="memory-result memory-lost pt-4"
+            >
+              <v-icon
+                size="48"
+                color="error"
+                class="mb-2"
+              >
+                fas fa-clock
+              </v-icon>
               <h3>Temps écoulé !</h3>
-              <v-btn color="accent" class="mt-2" @click="retryChronoLevel()">
-                <v-icon start>fas fa-redo</v-icon>
+              <v-btn
+                color="accent"
+                class="mt-2"
+                @click="retryChronoLevel()"
+              >
+                <v-icon start>
+                  fas fa-redo
+                </v-icon>
                 Réessayer
               </v-btn>
-              <v-btn variant="text" class="mt-2 ml-2" @click="resetChronoToLevel1()">
+              <v-btn
+                variant="text"
+                class="mt-2 ml-2"
+                @click="resetChronoToLevel1()"
+              >
                 Niveau 1
               </v-btn>
             </div>
@@ -430,19 +633,27 @@
         </v-card-text>
 
         <v-card-actions class="dialog-actions">
-          <div v-if="chrono.status === 'playing'" class="memory-info">
+          <div
+            v-if="chrono.status === 'playing'"
+            class="memory-info"
+          >
             <span class="memory-level-badge">Niv. {{ chrono.level }}</span>
             <span class="chrono-mode-tag ml-2">{{ chrono.mode === 'chrono' ? 'Chrono' : 'Âge' }}</span>
-            <span class="ml-3"><v-icon size="small" class="mr-1">fas fa-exchange-alt</v-icon> {{ chrono.moves }} échanges</span>
+            <span class="ml-3"><v-icon
+              size="small"
+              class="mr-1"
+            >fas fa-exchange-alt</v-icon> {{ chrono.moves }} échanges</span>
           </div>
           <v-spacer />
-          <v-btn variant="text" @click="closeChronoGame()">
+          <v-btn
+            variant="text"
+            @click="closeChronoGame()"
+          >
             Fermer
           </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
-
   </div>
 </template>
 
@@ -644,17 +855,22 @@ export default {
           title: null,
           subtitle: null,
           chart: {
-              type: 'bar'
+              type: 'bar',
+              backgroundColor: 'transparent'
           },
           xAxis: {
-              categories: ['Gueudelot', 'Guibert', 'Guyomard', 'Autres']
+              categories: ['Gueudelot', 'Guibert', 'Guyomard', 'Autres'],
+              labels: { style: { color: 'var(--gala-silver)' } }
           },
           yAxis: {
               min: 0,
-              title: null
+              title: null,
+              gridLineColor: 'rgba(255, 255, 255, 0.08)',
+              labels: { style: { color: 'var(--gala-muted)' } }
           },
           legend: {
-              reversed: true
+              reversed: true,
+              itemStyle: { color: 'var(--gala-ivory)' }
           },
           plotOptions: {
               series: {

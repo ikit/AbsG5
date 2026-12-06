@@ -16,7 +16,7 @@
  * - rgb(var(--v-theme-group3))
  */
 
-@import url("https://fonts.googleapis.com/css?family=Comfortaa|Tangerine");
+// Les polices (Tangerine, Cormorant Garamond, Comfortaa, Cinzel) sont chargées dans index.html.
 
 // ============================================
 // Classes utilitaires pour les couleurs de groupe (famille)
@@ -70,7 +70,7 @@ h1 {
 
 .stickyHeaderSmall {
     position: sticky;
-    top: 56px;
+    top: var(--gala-appbar-h);
     box-shadow: rgba(0, 0, 0, 0.15) 0px 2px 4px;
     margin: 0px;
     padding: 0px 20px;
@@ -80,7 +80,7 @@ h1 {
 
 .stickyHeader {
     position: sticky;
-    top: 113px;
+    top: calc(var(--gala-appbar-h) + var(--gala-tabs-h));
     box-shadow: rgba(0, 0, 0, 0.15) 0px 2px 4px;
     margin: 0px;
     padding: 0px 20px;
@@ -90,7 +90,7 @@ h1 {
 
 .fixed-tabs-bar {
     position: sticky;
-    top: 64px;
+    top: var(--gala-appbar-h);
     z-index: 100;
 }
 

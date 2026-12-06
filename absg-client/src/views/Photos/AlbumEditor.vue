@@ -150,8 +150,8 @@
                       <v-btn
                         v-if="isAdmin"
                         icon
-                        @click="photosGalleryDisplay(p.order)"
                         v-bind="props"
+                        @click="photosGalleryDisplay(p.order)"
                       >
                         <v-icon size="small">
                           fas fa-pen
@@ -164,8 +164,8 @@
                     <template #activator="{ props }">
                       <v-btn
                         icon
-                        @click="setCover(p)"
                         v-bind="props"
+                        @click="setCover(p)"
                       >
                         <v-icon size="small">
                           fas fa-desktop
@@ -179,8 +179,8 @@
                       <v-btn
                         v-if="isAdmin"
                         icon
-                        @click="deletePhoto(p)"
                         v-bind="props"
+                        @click="deletePhoto(p)"
                       >
                         <v-icon size="small">
                           fas fa-trash
@@ -225,7 +225,7 @@
           input-label="Sélectionnez vos photos"
           input-accept="image/*"
           :upload-url="uploadUrl"
-          @fileUploaded="onPhotoUploaded($event)"
+          @file-uploaded="onPhotoUploaded($event)"
         />
         
         <v-card-actions>

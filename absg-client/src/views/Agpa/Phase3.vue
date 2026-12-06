@@ -1,336 +1,182 @@
 <template>
-  <section id="content">
-    <div :class="{ stickyHeader: $vuetify.display.lgAndUp, stickyHeaderSmall: !$vuetify.display.lgAndUp }">
-      <!-- Desktop Layout -->
-      <v-row v-if="!$vuetify.display.mobile" class="phase3-header-row">
-        <v-tooltip bottom>
-          <template #activator="{ props }">
-            <div
-              class="phase-left-header d-flex align-start"
-              v-bind="props"
-              @click="help.displayed = true; help.page = 3"
-            >
-              <v-icon
-                start
-                class="phase3-help-icon"
-              >
-                far fa-question-circle
-              </v-icon>
-              <div>
-                <h2>Phase n°3 en cours : Votes</h2>
-                <p>Phase n°4 Délibération - à partir du {{ end }}</p>
-              </div>
-            </div>
-          </template>
-          <span>Besoin d'aide sur la phase actuelle du concours ?</span>
-        </v-tooltip>
-
-        <v-spacer />
-
-        <v-tooltip bottom>
-          <template #activator="{ props }">
-            <v-btn
-              icon
-              size="small"
-              :disabled="isLoading"
-              class="phase3-nav-btn"
-              v-bind="props"
-              @click="gotoNextCat(-1)"
-            >
-              <v-icon>fas fa-chevron-left</v-icon>
-            </v-btn>
-          </template>
-          <span>Catégorie précédente</span>
-        </v-tooltip>
-
-        <v-menu
-          v-if="category"
+  <section class="phase3">
+    <PhaseHeader
+      :phase="3"
+      with-help
+      @help="help.displayed = true; help.page = 3"
+    />
+    <CategoryBar
+      :items="catItems"
+      :model-value="category ? category.categoryId : null"
+      :subtitle="catSubtitle"
+      :disabled="isLoading"
+      :loading="isLoading || waitingScreen"
+      @prev="gotoNextCat(-1)"
+      @next="gotoNextCat(1)"
+      @select="gotoCat"
+    >
+      <template
+        v-if="category && category.categoryId > 0"
+        #extra
+      >
+        <span
+          class="p3-counter"
+          :class="totalVotes >= category.maxVotes / 2.0 && totalVotes <= category.maxVotes ? 'is-valid' : 'is-invalid'"
+          title="Vos étoiles dans cette catégorie"
         >
-          <template #activator="{ props }">
-            <v-btn
-              v-bind="props"
-              variant="text"
-              class="text-grey"
-            >
-              {{ category.title }}
-            </v-btn>
-          </template>
-          <v-list>
-            <v-list-item
-              v-for="cat in categories"
-              :key="cat.categoryId"
-              @click="gotoCat(cat.categoryId)"
-            >
-              <v-list-item-title>{{ cat.title }}</v-list-item-title>
-            </v-list-item>
-          </v-list>
-        </v-menu>
+          <v-icon size="13">fas fa-star</v-icon>
+          {{ totalVotes }} / {{ category.maxVotes }}
+        </span>
+        <span
+          class="p3-counter"
+          :class="totalTitleVotes >= 5 && totalTitleVotes <= 10 ? 'is-valid' : 'is-invalid'"
+          title="Vos plumes pour le meilleur titre"
+        >
+          <v-icon size="13">fas fa-feather-alt</v-icon>
+          {{ totalTitleVotes }} / 10
+        </span>
+      </template>
+    </CategoryBar>
 
-        <v-tooltip bottom>
-          <template #activator="{ props }">
-            <v-btn
-              icon
-              size="small"
-              :disabled="isLoading"
-              class="phase3-nav-btn"
-              v-bind="props"
-              @click="gotoNextCat(1)"
-            >
-              <v-icon>fas fa-chevron-right</v-icon>
-            </v-btn>
-          </template>
-          <span>Catégorie suivante</span>
-        </v-tooltip>
-
-        <v-spacer />
-
-        <v-tooltip bottom>
-          <template #activator="{ props }">
-            <div
-              class="phase-right-header"
-              v-bind="props"
-              @click="help.displayed = true; help.page = 4"
-            >
-              <h2>Vos votes</h2>
-              <p v-if="category && category.categoryId > 0">
-                <span :style="{ color: totalVotes >= category.maxVotes / 2.0 && totalVotes <= category.maxVotes ? 'green' : 'red'}">
-                  {{ totalVotes }} / {{ category.maxVotes }}
-                  <i class="fas fa-star" />
-                </span>
-                                &nbsp;
-                <span :style="{ color: totalTitleVotes >= 5 && totalTitleVotes <= 10 ? 'green' : 'red' }">
-                  {{ totalTitleVotes }} / 10
-                  <i class="fas fa-feather-alt" />
-                </span>
-              </p>
-            </div>
-          </template>
-          <span>Besoin d'aide sur le déroulement du concours ?</span>
-        </v-tooltip>
-      </v-row>
-
-      <!-- Mobile Layout -->
-      <div v-else class="phase3-mobile-layout">
-        <!-- Header avec aide et votes -->
-        <div class="phase3-mobile-header">
-          <div
-            class="phase-left-header-mobile"
-            @click="help.displayed = true; help.page = 3"
-          >
-            <v-icon size="small" class="mr-1">far fa-question-circle</v-icon>
-            <div>
-              <h2>Phase 3 : Votes</h2>
-              <p>Phase 4 - dès le {{ end }}</p>
-            </div>
-          </div>
-
-          <div
-            class="phase-right-header-mobile"
-            @click="help.displayed = true; help.page = 4"
-          >
-            <h2>Vos votes</h2>
-            <p v-if="category && category.categoryId > 0">
-              <span :style="{ color: totalVotes >= category.maxVotes / 2.0 && totalVotes <= category.maxVotes ? 'green' : 'red'}">
-                {{ totalVotes }}/{{ category.maxVotes }} <i class="fas fa-star phase3-icon-sm" />
-              </span>
-              &nbsp;
-              <span :style="{ color: totalTitleVotes >= 5 && totalTitleVotes <= 10 ? 'green' : 'red' }">
-                {{ totalTitleVotes }}/10 <i class="fas fa-feather-alt phase3-icon-sm" />
-              </span>
-            </p>
-          </div>
-        </div>
-
-        <!-- Navigation catégories -->
-        <div class="phase3-mobile-nav">
-          <v-btn
-            icon
-            size="small"
-            :disabled="isLoading"
-            @click="gotoNextCat(-1)"
-          >
-            <v-icon size="small">fas fa-chevron-left</v-icon>
-          </v-btn>
-
-          <v-menu v-if="category">
-            <template #activator="{ props }">
-              <v-btn
-                v-bind="props"
-                variant="outlined"
-                size="small"
-                class="phase3-mobile-cat-btn"
+    <div class="p3">
+      <!-- Résumé de mes votes -->
+      <div
+        v-if="category && category.categoryId === 0"
+        class="p3-resume"
+      >
+        <h2 class="p3__section">
+          Résumé de vos votes par catégorie
+        </h2>
+        <div class="p3-resume__table gala-card">
+          <table>
+            <thead>
+              <tr>
+                <th>Catégorie</th>
+                <th>Étoiles</th>
+                <th>Titre</th>
+                <th>Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="item in resume"
+                :key="item.categoryId"
+                :class="{ 'is-total': item.categoryId === 0, 'is-link': item.categoryId > 0 }"
+                @click="item.categoryId > 0 && gotoCat(item.categoryId)"
               >
-                {{ category.title }}
-              </v-btn>
-            </template>
-            <v-list>
-              <v-list-item
-                v-for="cat in categories"
-                :key="cat.categoryId"
-                @click="gotoCat(cat.categoryId)"
-              >
-                <v-list-item-title>{{ cat.title }}</v-list-item-title>
-              </v-list-item>
-            </v-list>
-          </v-menu>
-
-          <v-btn
-            icon
-            size="small"
-            :disabled="isLoading"
-            @click="gotoNextCat(1)"
-          >
-            <v-icon size="small">fas fa-chevron-right</v-icon>
-          </v-btn>
+                <td
+                  class="p3-resume__cat"
+                  :class="item.categoryId > 0 ? `gala-cat-${item.categoryId}` : ''"
+                >
+                  {{ item.title }}
+                </td>
+                <td>
+                  <span
+                    v-if="item.categoryId > 0"
+                    :class="item.votes >= item.maxVotes / 2.0 && item.votes <= item.maxVotes ? 'is-valid' : 'is-invalid'"
+                  >
+                    {{ item.votes }} / {{ item.maxVotes }}
+                  </span>
+                  <b v-else>{{ item.votes }} / {{ item.maxVotes }}</b>
+                </td>
+                <td>
+                  <span v-if="item.categoryId > 0">{{ item.tvotes }}</span>
+                  <b
+                    v-else
+                    :class="item.tvotes >= 5 && item.tvotes <= 10 ? 'is-valid' : 'is-invalid'"
+                  >{{ item.tvotes }} / 10</b>
+                </td>
+                <td class="p3-resume__status">
+                  {{ item.status }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
+        <h2 class="p3__section">
+          Les photos que vous avez sélectionnées pour le meilleur titre
+        </h2>
       </div>
 
-      <v-progress-linear
-        v-if="isLoading"
-        color="accent"
-        indeterminate
-        class="phase3-progress-bar"
-      />
-    </div>
-
-
-    <div v-if="category && category.categoryId === 0">
-      <h2 class="section">
-        Résumé de vos votes par catégorie
-      </h2>
-      <v-data-table
-        :headers="headers"
-        :items="resume"
-        :loading="waitingScreen"
-        disable-filtering
-        disable-sort
-        hide-default-footer
-        loading-text="Mise à jours des données"
-        class="phase3-resume-table"
-        @click:row="gotoCat($event.categoryId)"
-      >
-        <template #[`item.votes`]="{ item }">
-          <span
-            v-if="item.categoryId > 0"
-            :style="{ color: item.votes >= item.maxVotes / 2.0 && item.votes <= item.maxVotes ? 'green' : 'red'}"
-          >
-            {{ item.votes }} / {{ item.maxVotes }}
-          </span>
-          <b v-else>{{ item.votes }} / {{ item.maxVotes }}</b>
-        </template>
-
-        <template #[`item.tvotes`]="{ item }">
-          <span v-if="item.categoryId > 0">
-            {{ item.tvotes }}
-          </span>
-          <b
-            v-else
-            :style="{ color: item.tvotes >= 5 && item.tvotes <= 10 ? 'green' : 'red'}"
-          >{{ item.tvotes }} / 10</b>
-        </template>
-      </v-data-table>
-      <h2 class="section">
-        Les photos que vous avez sélectionnées pour le meilleur titre
-      </h2>
-    </div>
-
-    <v-container fluid>
-      <v-row>
-        <v-col
+      <div class="p3__grid">
+        <article
           v-for="(photo, index) in photosGalery"
           :key="photo.id"
-          :cols="12"
-          :sm="6"
-          :md="4"
-          :lg="3"
-          :xl="2"
-          class="photo-col"
+          class="p3-photo"
+          :class="{
+            'is-voted': photo.userVote > 0 || photo.titleVote > 0,
+            'is-own': isOwnPhoto(photo)
+          }"
         >
-          <div class="photo-wrapper">
-            <div class="photo-container">
-              <div class="photo-inner">
-                <img
-                  class="thumb"
-                  :src="photo.thumb"
-                  @click="photosGalleryDisplay(index)"
-                >
-              </div>
-            </div>
-            <v-card class="card">
-              <div class="thumb-title">
-                {{ photo.title }}
-              </div>
-              <div class="vote-buttons">
-                <v-tooltip bottom>
-                  <template #activator="{ props }">
-                    <v-btn
-                      v-if="photo.enableVotes"
-                      icon
-                      size="small"
-                      :disabled="isLoading"
-                      class="vote-btn"
-                      v-bind="props"
-                      @click="vote(photo, 1)"
-                    >
-                      <v-icon :style="{ color: photo.userVote > 0 ? '#ecce00' : '' }">
-                        fas fa-star
-                      </v-icon>
-                    </v-btn>
-                  </template>
-                  <span>{{ photo.userVote != 1 ? "Mettre 1 étoile sur cette photo" : "Annuler le vote 1 étoile pour cette photo" }}</span>
-                </v-tooltip>
-
-                <v-tooltip bottom>
-                  <template #activator="{ props }">
-                    <v-btn
-                      v-if="photo.enableVotes"
-                      icon
-                      size="small"
-                      :disabled="isLoading"
-                      class="vote-btn"
-                      v-bind="props"
-                      @click="vote(photo, 2)"
-                    >
-                      <v-icon :style="{ color: photo.userVote > 1 ? '#ecce00' : '' }">
-                        fas fa-star
-                      </v-icon>
-                    </v-btn>
-                  </template>
-                  <span>{{ photo.userVote != 2 ? "Mettre 2 étoiles sur cette photo" : "Annuler le vote 2 étoiles pour cette photo" }}</span>
-                </v-tooltip>
-
-                <v-tooltip bottom>
-                  <template #activator="{ props }">
-                    <v-btn
-                      v-if="photo.enableVotes"
-                      icon
-                      size="small"
-                      :disabled="isLoading"
-                      class="vote-btn"
-                      v-bind="props"
-                      @click="vote(photo, -3)"
-                    >
-                      <v-icon :style="{ color: photo.titleVote > 0 ? '#ecce00' : '' }">
-                        fas fa-feather-alt
-                      </v-icon>
-                    </v-btn>
-                  </template>
-                  <span>{{ photo.titleVote == 0 ? "Sélectionner la photo pour le meilleur titre" : "Retirer la photo de votre sélection pour le meilleur titre" }}</span>
-                </v-tooltip>
-              </div>
-            </v-card>
+          <div class="p3-photo__frame">
+            <img
+              class="p3-photo__img"
+              :src="photo.thumb"
+              :alt="photo.title"
+              @click="photosGalleryDisplay(index)"
+            >
+            <span
+              v-if="isOwnPhoto(photo)"
+              class="p3-photo__own"
+            >Votre photo</span>
           </div>
-        </v-col>
-      </v-row>
-    </v-container>
+          <div class="p3-photo__title">
+            {{ photo.title }}
+          </div>
+          <div
+            v-if="photo.enableVotes"
+            class="p3-photo__votes"
+          >
+            <button
+              type="button"
+              class="p3-vote"
+              :class="{ 'is-on': photo.userVote > 0 }"
+              :disabled="isLoading"
+              :title="photo.userVote != 1 ? 'Mettre 1 étoile sur cette photo' : 'Annuler le vote 1 étoile pour cette photo'"
+              @click="vote(photo, 1)"
+            >
+              <v-icon size="15">
+                fas fa-star
+              </v-icon>
+            </button>
+            <button
+              type="button"
+              class="p3-vote"
+              :class="{ 'is-on': photo.userVote > 1 }"
+              :disabled="isLoading"
+              :title="photo.userVote != 2 ? 'Mettre 2 étoiles sur cette photo' : 'Annuler le vote 2 étoiles pour cette photo'"
+              @click="vote(photo, 2)"
+            >
+              <v-icon size="15">
+                fas fa-star
+              </v-icon>
+            </button>
+            <span class="p3-photo__spacer" />
+            <button
+              type="button"
+              class="p3-vote"
+              :class="{ 'is-on': photo.titleVote > 0 }"
+              :disabled="isLoading"
+              :title="photo.titleVote == 0 ? 'Sélectionner la photo pour le meilleur titre' : 'Retirer la photo de votre sélection pour le meilleur titre'"
+              @click="vote(photo, -3)"
+            >
+              <v-icon size="15">
+                fas fa-feather-alt
+              </v-icon>
+            </button>
+          </div>
+        </article>
+      </div>
+    </div>
 
     <!-- Aide -->
     <v-dialog
       v-model="help.displayed"
       width="800px"
+      class="gala-dialog-blur"
     >
       <v-card>
-        <v-card-title class="bg-grey-lighten-4">
+        <v-card-title class="p3-dialog__title">
           Aide sur le déroulement du concours
         </v-card-title>
         <Help :selected-tab="help.page" />
@@ -359,8 +205,12 @@ import { fr } from "date-fns/locale";
 import store from '../../stores/helpers';
 import Help from './components/Help.vue';
 
+import PhaseHeader from './components/PhaseHeader.vue';
+import CategoryBar from './components/CategoryBar.vue';
 export default {
     components: {
+        PhaseHeader,
+        CategoryBar,
         Help
     },
     store,
@@ -368,12 +218,6 @@ export default {
         isLoading: true,
         waitingScreen: false,
         isAdmin: false,
-        headers: [
-            { text: 'Catégorie', value: 'title' },
-            { text: 'Étoiles', value: 'votes' },
-            { text: 'Titre', value: 'tvotes' },
-            { text: 'Statut', value: 'status' }
-        ],
         year: 0,
         totalVotes: 0,
         totalTitleVotes: 0,
@@ -390,10 +234,29 @@ export default {
             page: 0
         }
     }),
-    computed: { ...mapState([
-        'agpaMeta',
-        'user'
-    ])},
+    computed: {
+        ...mapState([
+            'agpaMeta',
+            'user'
+        ]),
+        catItems() {
+            return this.categories.map(c => ({
+                id: c.categoryId,
+                title: c.categoryId === 0 ? "Résumé de mes votes" : c.title
+            }));
+        },
+        catSubtitle() {
+            if (!this.category) {
+                return "";
+            }
+            if (this.category.categoryId === 0) {
+                return "Toutes les catégories";
+            }
+            const real = this.categories.filter(c => c.categoryId > 0);
+            const n = real.findIndex(c => c.categoryId === this.category.categoryId) + 1;
+            return `Catégorie ${n} / ${real.length} · ${this.photosGalery.length} photos`;
+        }
+    },
     watch: {
         $route() {
             this.refreshCategory();
@@ -412,6 +275,10 @@ export default {
         }
     },
     methods: {
+        // Sans vote possible et sans signalement : c'est la photo de l'utilisateur
+        isOwnPhoto(photo) {
+            return !photo.enableVotes && !photo.error;
+        },
         initView() {
             this.isLoading = true;
 
@@ -422,7 +289,8 @@ export default {
                 const data = parseAxiosResponse(response);
                 this.categories = [
                     { categoryId: 0, title: "Résumé", order: 0 },
-                    ...data.categories.map(e => ({
+                    // Le tableau des catégories est indexé par id : on ignore les cases vides
+                    ...data.categories.filter(e => e).map(e => ({
                         ...e,
                         title: this.agpaMeta.categories[e.categoryId].title,
                         order: this.agpaMeta.categoriesOrders.findIndex( catId => e.categoryId == catId)
@@ -635,219 +503,279 @@ export default {
 
 
 <style lang="scss" scoped>
-@use '../../themes/global.scss' as *;
-@use '../../themes/agpa.scss' as *;
+@use '@/themes/gala' as *;
 
-#content {
-    text-align: center;
-}
-
-h2.section {
-    text-align: left;
-    font-weight: bold;
-    color: rgba(var(--v-theme-on-surface), 0.75);
-    text-shadow: 0 1px rgba(var(--v-theme-on-surface), 0.3);
-    font-size: 25px;
-    font-family: "Comfortaa", sans-serif;
-    margin: 30px 0 -20px 25px;
-}
-
-.phase-left-header {
-    margin: -5px 0 -10px 0;
-    cursor: pointer;
-
-    h2 {
-        font-size: 20px;
-        line-height: 20px;
-        text-align: left;
-    }
-    p {
-        text-align: left;
-        font-size: 15px;
-        line-height: 20px;
-        opacity: 0.5;
-        margin: 0;
-    }
-}
-
-.phase-left-header-mobile {
-    display: flex;
-    align-items: flex-start;
-    cursor: pointer;
-    flex: 1;
-
-    h2 {
-        font-size: 14px;
-        line-height: 16px;
-        text-align: left;
-        margin: 0;
-        font-weight: 600;
-    }
-    p {
-        text-align: left;
-        font-size: 11px;
-        line-height: 14px;
-        opacity: 0.6;
-        margin: 0;
-    }
-}
-
-.phase-right-header {
-    margin: -5px 0 -10px 0;
-    opacity: 0.5;
-    cursor: pointer;
-
-    h2 {
-        font-size: 20px;
-        line-height: 20px;
-        text-align: right;
-    }
-    p {
-        text-align: right;
-        font-size: 15px;
-        line-height: 20px;
-        margin: 0;
-    }
-}
-
-.phase-right-header-mobile {
-    opacity: 0.7;
-    cursor: pointer;
-    flex: 0 0 auto;
-    margin-left: 10px;
-
-    h2 {
-        font-size: 14px;
-        line-height: 16px;
-        text-align: right;
-        margin: 0;
-        font-weight: 600;
-    }
-    p {
-        text-align: right;
-        font-size: 11px;
-        line-height: 14px;
-        margin: 0;
-        white-space: nowrap;
-    }
-}
-
-.photo-col {
-    display: flex;
-    justify-content: center;
-}
-
-.photo-wrapper {
-    width: 100%;
-    max-width: 250px;
+.p3 {
+    max-width: 1200px;
     margin: 0 auto;
+    padding: 0 32px 48px;
 }
 
-.photo-container {
-    width: 100%;
-    padding-bottom: 100%; // Aspect ratio 1:1
-    position: relative;
-    margin-bottom: 10px;
-}
-
-.photo-inner {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.thumb {
-    max-width: 100%;
-    max-height: 100%;
-    background: rgb(var(--v-theme-surface));
-    padding: 1px;
-    box-shadow: 0px 2px 4px -1px rgba(0,0,0,0.2), 0px 4px 5px 0px rgba(0,0,0,0.14), 0px 1px 10px 0px rgba(0,0,0,0.12);
-    cursor: pointer;
-}
-
-.card {
-    position: relative;
-    padding-bottom: 30px;
-    margin-bottom: 20px;
-}
-
-.thumb-title {
+.p3__section {
+    @include gala-smallcaps(15px, .24em);
+    color: $gala-gold;
     text-align: center;
-    padding: 8px 8px 4px 8px;
-    min-height: 40px;
+    margin: 8px 0 16px;
+    font-weight: 500;
 }
 
-.vote-buttons {
+// --- Compteurs de la barre ---------------------------------------------------
+.p3-counter {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid;
+    background: rgba(0, 0, 0, .2);
+    font-family: $gala-font-sans;
+    font-size: 14px;
+    font-weight: 500;
+    font-variant-numeric: lining-nums;
+    white-space: nowrap;
+
+    .v-icon {
+        color: $gala-gold;
+    }
+
+    &.is-valid {
+        border-color: $gala-ok;
+        color: $gala-ok;
+        box-shadow: 0 0 8px rgba(127, 201, 122, .3);
+    }
+
+    &.is-invalid {
+        border-color: $gala-ko;
+        color: $gala-ko;
+        box-shadow: 0 0 8px rgba(255, 138, 141, .25);
+    }
+}
+
+// --- Résumé ------------------------------------------------------------------
+.p3-resume__table {
+    padding: 6px 4px;
+    margin-bottom: 28px;
+    overflow-x: auto;
+
+    &:hover {
+        box-shadow: $gala-card-shadow;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        font-variant-numeric: lining-nums;
+    }
+
+    th {
+        @include gala-smallcaps(12px, .2em);
+        color: $gala-muted;
+        text-align: left;
+        padding: 10px 16px;
+        border-bottom: 1px solid rgba(226, 192, 107, .25);
+    }
+
+    td {
+        padding: 10px 16px;
+        border-bottom: 1px solid rgba(255, 255, 255, .05);
+        color: $gala-silver;
+    }
+
+    tr.is-link {
+        cursor: pointer;
+
+        &:hover td {
+            background: rgba(226, 192, 107, .06);
+        }
+    }
+
+    tr.is-total td {
+        border-bottom: none;
+        border-top: 1px solid rgba(226, 192, 107, .25);
+        color: $gala-ivory;
+    }
+
+    .is-valid { color: $gala-ok; }
+    .is-invalid { color: $gala-ko; }
+}
+
+.p3-resume__cat {
+    font-family: $gala-font-script;
+    font-weight: 700;
+    font-size: 26px;
+    line-height: 1;
+}
+
+.p3-resume__status {
+    font-size: 13px;
+}
+
+// --- Grille ------------------------------------------------------------------
+.p3__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 20px;
+}
+
+.p3-photo {
+    @include gala-card;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    // Photo votée : halo doré plus marqué
+    &.is-voted {
+        border-color: rgba(246, 220, 142, .8);
+        box-shadow: $gala-card-shadow, 0 0 16px 2px rgba(226, 192, 107, .55);
+    }
+
+    // Sa propre photo : atténuée
+    &.is-own {
+        opacity: .55;
+    }
+}
+
+.p3-photo__frame {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 3px;
+    overflow: hidden;
+    background: $gala-photo-bg;
+}
+
+.p3-photo__img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    cursor: zoom-in;
+}
+
+.p3-photo__own {
     position: absolute;
-    bottom: -8px;
-    left: 0;
-    right: 0;
-    height: 30px;
-    display: flex;
-    justify-content: center;
-    gap: 4px;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: rgba(10, 10, 11, .75);
+    border: 1px solid $gala-border;
+    @include gala-smallcaps(11px, .16em);
+    color: $gala-gold;
+    white-space: nowrap;
 }
 
-.vote-btn {
-    opacity: 1 !important;
-    background: rgb(var(--v-theme-surface)) !important;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+.p3-photo__title {
+    padding: 10px 4px 0;
+    font-family: $gala-font-serif;
+    font-style: italic;
+    font-weight: 500;
+    font-size: 18px;
+    line-height: 1.2;
+    color: $gala-ivory;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.phase3-header-row {
-    padding: 15px;
-}
-
-.phase3-help-icon {
-    margin-top: -10px;
-    font-size: 30px;
-    margin-right: 10px;
-}
-
-.phase3-nav-btn {
-    margin-top: 3px;
-}
-
-.phase3-mobile-layout {
-    padding: 10px;
-}
-
-.phase3-mobile-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 10px;
-}
-
-.phase3-icon-sm {
-    font-size: 0.8em;
-}
-
-.phase3-mobile-nav {
+.p3-photo__votes {
     display: flex;
     align-items: center;
     gap: 8px;
+    padding: 10px 4px 2px;
 }
 
-.phase3-mobile-cat-btn {
-    flex: 1;
-    text-transform: none;
+.p3-photo__spacer {
+    flex: 1 1 auto;
 }
 
-.phase3-progress-bar {
-    position: absolute;
-    bottom: -5px;
-    left: 0;
-    right: 0;
-    height: 5px;
+// Bouton de vote : fond toujours sombre, seule l'icône s'allume
+.p3-vote {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid rgba(226, 192, 107, .35);
+    background: rgba(0, 0, 0, .3);
+    color: #5d6066;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: color .2s ease, border-color .2s ease;
+
+    &:hover:not(:disabled) {
+        color: $gala-silver;
+        border-color: $gala-border;
+    }
+
+    &.is-on {
+        color: $gala-gold-light;
+        border-color: $gala-border;
+
+        .v-icon {
+            text-shadow: 0 0 8px rgba(246, 220, 142, .9), 0 0 16px rgba(226, 192, 107, .6);
+        }
+    }
+
+    &:disabled {
+        cursor: default;
+    }
 }
 
-.phase3-resume-table {
-    margin: 25px;
+.p3-dialog__title {
+    @include gala-smallcaps(14px, .22em);
+    color: $gala-gold;
+    border-bottom: 1px solid rgba(226, 192, 107, .25);
+}
+
+// ---------------------------------------------------------------------------
+// Téléphone : 2 colonnes
+// ---------------------------------------------------------------------------
+@include gala-mobile {
+    .p3 {
+        padding: 0 10px 32px;
+    }
+
+    .p3__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .p3-photo {
+        padding: 5px;
+    }
+
+    .p3-photo__title {
+        font-size: 15px;
+    }
+
+    .p3-photo__votes {
+        gap: 5px;
+        padding: 8px 0 0;
+    }
+
+    .p3-vote {
+        width: 34px;
+        height: 34px;
+    }
+
+    .p3-counter {
+        height: 32px;
+        padding: 0 12px;
+        font-size: 13px;
+    }
+
+    .p3-resume__table {
+        th, td {
+            padding: 8px 8px;
+        }
+    }
+
+    .p3-resume__cat {
+        font-size: 22px;
+    }
 }
 </style>

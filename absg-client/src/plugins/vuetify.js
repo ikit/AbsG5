@@ -24,40 +24,29 @@ export default createVuetify({
     },
   },
   theme: {
-    defaultTheme: 'light',
+    // Un seul thème : la charte sombre « gala AGPA » (noir et or).
+    // Les valeurs de référence sont dans src/themes/_gala.scss.
+    defaultTheme: 'gala',
     themes: {
-      light: {
-        colors: {
-          primary: '#1E3A5F',
-          secondary: '#152A45',
-          accent: '#FF6B6B',
-          background: '#E8EDF2',
-          surface: '#F5F7FA',
-          'surface-variant': '#DDE4EB',
-          info: '#4fc3f7',
-          success: '#2e7d32',
-          warning: '#ff8f00',
-          error: '#d32f2f',
-          group1: '#039be5', // Gueudelot
-          group2: '#4caf50', // Guibert
-          group3: '#ff7043', // Guyomard
-        },
-      },
-      dark: {
+      gala: {
         dark: true,
         colors: {
-          primary: '#3D5A80',
-          secondary: '#1E3A5F',
-          accent: '#FF8585',
-          background: '#0D1B2A',
-          surface: '#1B2838',
-          'surface-variant': '#243447',
-          'on-background': '#B8C5D3',
-          'on-surface': '#C5D0DB',
-          info: '#4fc3f7',
-          success: '#4caf50',
-          warning: '#ffb74d',
-          error: '#ef5350',
+          primary: '#e2c06b',
+          'on-primary': '#1a1408',
+          secondary: '#a67c1f',
+          'on-secondary': '#f4ecd8',
+          accent: '#f6dc8e',
+          'on-accent': '#1a1408',
+          background: '#242529',
+          'on-background': '#f4ecd8',
+          surface: '#2f3136',
+          'on-surface': '#f4ecd8',
+          'surface-variant': '#3a3c42',
+          'on-surface-variant': '#f4ecd8',
+          info: '#7BB9FF',
+          success: '#7fc97a',
+          warning: '#f0a64a',
+          error: '#ff8a8d',
           group1: '#29b6f6', // Gueudelot
           group2: '#66bb6a', // Guibert
           group3: '#ff8a65', // Guyomard

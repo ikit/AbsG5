@@ -4,26 +4,53 @@
 
     <!-- Participation par famille et catégorie -->
     <v-row class="mb-4">
-      <v-col cols="12" :md="participationGraph ? 6 : 12">
+      <v-col
+        cols="12"
+        :md="participationGraph ? 6 : 12"
+      >
         <v-card>
           <v-card-title>Participation</v-card-title>
           <v-card-text>
-            <v-table density="compact" class="monitoring-stats__compact-table">
+            <v-table
+              density="compact"
+              class="monitoring-stats__compact-table"
+            >
               <thead>
                 <tr>
-                  <th class="text-right">Catégorie</th>
-                  <th class="text-center">Gueudelot</th>
-                  <th class="text-center">Guibert</th>
-                  <th class="text-center">Guyomard</th>
-                  <th class="text-center">Adultes | Enfants</th>
+                  <th class="text-right">
+                    Catégorie
+                  </th>
+                  <th class="text-center">
+                    Gueudelot
+                  </th>
+                  <th class="text-center">
+                    Guibert
+                  </th>
+                  <th class="text-center">
+                    Guyomard
+                  </th>
+                  <th class="text-center">
+                    Adultes | Enfants
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="row in photosStats" :key="row.catId">
-                  <td class="text-right font-weight-bold">{{ row.name }}</td>
-                  <td class="text-center">{{ row.totalByFamilies?.gueudelot || 0 }}</td>
-                  <td class="text-center">{{ row.totalByFamilies?.guibert || 0 }}</td>
-                  <td class="text-center">{{ row.totalByFamilies?.guyomard || 0 }}</td>
+                <tr
+                  v-for="row in photosStats"
+                  :key="row.catId"
+                >
+                  <td class="text-right font-weight-bold">
+                    {{ row.name }}
+                  </td>
+                  <td class="text-center">
+                    {{ row.totalByFamilies?.gueudelot || 0 }}
+                  </td>
+                  <td class="text-center">
+                    {{ row.totalByFamilies?.guibert || 0 }}
+                  </td>
+                  <td class="text-center">
+                    {{ row.totalByFamilies?.guyomard || 0 }}
+                  </td>
                   <td class="text-center">
                     {{ row.totalByAge?.adults || 0 }} | {{ row.totalByAge?.childdren || 0 }}
                   </td>
@@ -34,7 +61,11 @@
         </v-card>
       </v-col>
 
-      <v-col v-if="participationGraph" cols="12" md="6">
+      <v-col
+        v-if="participationGraph"
+        cols="12"
+        md="6"
+      >
         <v-card>
           <v-card-text>
             <highcharts :options="participationGraph" />
@@ -48,7 +79,10 @@
       <v-card-title>Analyse des votes</v-card-title>
       <v-card-text>
         <v-row>
-          <v-col cols="12" md="4">
+          <v-col
+            cols="12"
+            md="4"
+          >
             <v-select
               v-model="selectedUser"
               :items="photographersList"
@@ -58,27 +92,48 @@
               clearable
               density="compact"
             >
-              <template v-slot:item="{ props, item }">
-                <v-list-subheader v-if="item.raw.header" :key="item.raw.header">
+              <template #item="{ props, item }">
+                <v-list-subheader
+                  v-if="item.raw.header"
+                  :key="item.raw.header"
+                >
                   {{ item.raw.header }}
                 </v-list-subheader>
-                <v-list-item v-else v-bind="props" :key="item.raw.username" />
+                <v-list-item
+                  v-else
+                  v-bind="props"
+                  :key="item.raw.username"
+                />
               </template>
             </v-select>
           </v-col>
 
-          <v-col v-if="selectedUser && userStats" cols="12" md="8">
+          <v-col
+            v-if="selectedUser && userStats"
+            cols="12"
+            md="8"
+          >
             <div class="d-flex ga-6 flex-wrap">
               <div>
-                <div class="text-caption text-grey">Points donnés</div>
-                <div class="text-h5 text-primary font-weight-bold">{{ userStats.given.total }}</div>
+                <div class="text-caption text-grey">
+                  Points donnés
+                </div>
+                <div class="text-h5 text-primary font-weight-bold">
+                  {{ userStats.given.total }}
+                </div>
               </div>
               <div>
-                <div class="text-caption text-grey">Points reçus</div>
-                <div class="text-h5 text-success font-weight-bold">{{ userStats.received.total }}</div>
+                <div class="text-caption text-grey">
+                  Points reçus
+                </div>
+                <div class="text-h5 text-success font-weight-bold">
+                  {{ userStats.received.total }}
+                </div>
               </div>
               <div>
-                <div class="text-caption text-grey">Ratio</div>
+                <div class="text-caption text-grey">
+                  Ratio
+                </div>
                 <div class="text-h5 text-warning font-weight-bold">
                   {{ userStats.received.total > 0 ? (userStats.given.total / userStats.received.total).toFixed(2) : '-' }}
                 </div>
@@ -88,8 +143,14 @@
         </v-row>
 
         <!-- Détails des votes -->
-        <v-row v-if="selectedUser && userStats" class="mt-4">
-          <v-col cols="12" md="6">
+        <v-row
+          v-if="selectedUser && userStats"
+          class="mt-4"
+        >
+          <v-col
+            cols="12"
+            md="6"
+          >
             <v-card variant="outlined">
               <v-card-text>
                 <div class="font-weight-bold mb-2 text-center monitoring-stats__section-header">
@@ -98,23 +159,41 @@
 
                 <!-- Par famille -->
                 <div class="mb-3 pa-2 monitoring-stats__family-bg">
-                  <div class="text-body-2 mb-1">Total: {{ userStats.given.total }} pts</div>
-                  <div v-for="fam in userStats.given.byFamily" :key="'g-'+fam.family" class="text-caption text-grey pl-2">
+                  <div class="text-body-2 mb-1">
+                    Total: {{ userStats.given.total }} pts
+                  </div>
+                  <div
+                    v-for="fam in userStats.given.byFamily"
+                    :key="'g-'+fam.family"
+                    class="text-caption text-grey pl-2"
+                  >
                     {{ fam.family }}: {{ fam.points }} pts ({{ Math.round(fam.points / userStats.given.total * 100) || 0 }}%)
                   </div>
                 </div>
 
                 <!-- Par personne -->
-                <v-table density="compact" class="monitoring-stats__v-table">
+                <v-table
+                  density="compact"
+                  class="monitoring-stats__v-table"
+                >
                   <thead>
                     <tr>
-                      <th class="text-left">Personne</th>
-                      <th class="text-right">Points (%)</th>
+                      <th class="text-left">
+                        Personne
+                      </th>
+                      <th class="text-right">
+                        Points (%)
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="person in userStats.given.byPerson" :key="'gp-'+person.username">
-                      <td class="text-left">{{ person.username }}</td>
+                    <tr
+                      v-for="person in userStats.given.byPerson"
+                      :key="'gp-'+person.username"
+                    >
+                      <td class="text-left">
+                        {{ person.username }}
+                      </td>
                       <td class="text-right">
                         {{ person.points }} ({{ Math.round(person.points / userStats.given.total * 100) || 0 }}%)
                       </td>
@@ -125,7 +204,10 @@
             </v-card>
           </v-col>
 
-          <v-col cols="12" md="6">
+          <v-col
+            cols="12"
+            md="6"
+          >
             <v-card variant="outlined">
               <v-card-text>
                 <div class="font-weight-bold mb-2 text-center monitoring-stats__section-header">
@@ -134,23 +216,41 @@
 
                 <!-- Par famille -->
                 <div class="mb-3 pa-2 monitoring-stats__family-bg">
-                  <div class="text-body-2 mb-1">Total: {{ userStats.received.total }} pts</div>
-                  <div v-for="fam in userStats.received.byFamily" :key="'r-'+fam.family" class="text-caption text-grey pl-2">
+                  <div class="text-body-2 mb-1">
+                    Total: {{ userStats.received.total }} pts
+                  </div>
+                  <div
+                    v-for="fam in userStats.received.byFamily"
+                    :key="'r-'+fam.family"
+                    class="text-caption text-grey pl-2"
+                  >
                     {{ fam.family }}: {{ fam.points }} pts ({{ Math.round(fam.points / userStats.received.total * 100) || 0 }}%)
                   </div>
                 </div>
 
                 <!-- Par personne -->
-                <v-table density="compact" class="monitoring-stats__v-table">
+                <v-table
+                  density="compact"
+                  class="monitoring-stats__v-table"
+                >
                   <thead>
                     <tr>
-                      <th class="text-left">Personne</th>
-                      <th class="text-right">Points (%)</th>
+                      <th class="text-left">
+                        Personne
+                      </th>
+                      <th class="text-right">
+                        Points (%)
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="person in userStats.received.byPerson" :key="'rp-'+person.username">
-                      <td class="text-left">{{ person.username }}</td>
+                    <tr
+                      v-for="person in userStats.received.byPerson"
+                      :key="'rp-'+person.username"
+                    >
+                      <td class="text-left">
+                        {{ person.username }}
+                      </td>
                       <td class="text-right">
                         {{ person.points }} ({{ Math.round(person.points / userStats.received.total * 100) || 0 }}%)
                       </td>

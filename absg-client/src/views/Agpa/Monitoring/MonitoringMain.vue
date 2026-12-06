@@ -34,10 +34,17 @@
           @update:model-value="onAlgorithmChange"
         />
 
-        <v-divider v-if="!$vuetify.display.mobile" vertical class="mx-2" />
+        <v-divider
+          v-if="!$vuetify.display.mobile"
+          vertical
+          class="mx-2"
+        />
 
         <!-- Indicateur de phase compact -->
-        <div v-if="editionPhase" class="d-flex align-center ga-1">
+        <div
+          v-if="editionPhase"
+          class="d-flex align-center ga-1"
+        >
           <span class="text-caption mr-1 monitoring-phase-label">Phase:</span>
           <v-chip
             v-for="phase in phaseItems"
@@ -70,37 +77,54 @@
         :stacked="$vuetify.display.mobile"
       >
         <v-tab value="photos">
-          <v-icon :start="!$vuetify.display.mobile">far fa-image</v-icon>
+          <v-icon :start="!$vuetify.display.mobile">
+            far fa-image
+          </v-icon>
           <span v-if="!$vuetify.display.mobile">Photos</span>
         </v-tab>
         <v-tab value="votes">
-          <v-icon :start="!$vuetify.display.mobile">fas fa-vote-yea</v-icon>
+          <v-icon :start="!$vuetify.display.mobile">
+            fas fa-vote-yea
+          </v-icon>
           <span v-if="!$vuetify.display.mobile">Votes</span>
         </v-tab>
         <v-tab value="scores">
-          <v-icon :start="!$vuetify.display.mobile">fas fa-calculator</v-icon>
+          <v-icon :start="!$vuetify.display.mobile">
+            fas fa-calculator
+          </v-icon>
           <span v-if="!$vuetify.display.mobile">Calculs V2026</span>
         </v-tab>
         <v-tab value="palmares">
-          <v-icon :start="!$vuetify.display.mobile">fas fa-trophy</v-icon>
+          <v-icon :start="!$vuetify.display.mobile">
+            fas fa-trophy
+          </v-icon>
           <span v-if="!$vuetify.display.mobile">Palmarès</span>
         </v-tab>
         <v-tab value="sliding">
-          <v-icon :start="!$vuetify.display.mobile">fas fa-chart-line</v-icon>
+          <v-icon :start="!$vuetify.display.mobile">
+            fas fa-chart-line
+          </v-icon>
           <span v-if="!$vuetify.display.mobile">Glissant</span>
         </v-tab>
         <v-tab value="stats">
-          <v-icon :start="!$vuetify.display.mobile">fas fa-chart-pie</v-icon>
+          <v-icon :start="!$vuetify.display.mobile">
+            fas fa-chart-pie
+          </v-icon>
           <span v-if="!$vuetify.display.mobile">Stats</span>
         </v-tab>
         <v-tab value="badges">
-          <v-icon :start="!$vuetify.display.mobile">fas fa-award</v-icon>
+          <v-icon :start="!$vuetify.display.mobile">
+            fas fa-award
+          </v-icon>
           <span v-if="!$vuetify.display.mobile">Badges</span>
         </v-tab>
       </v-tabs>
 
       <!-- Contenu des onglets -->
-      <v-window v-model="currentTab" :touch="false">
+      <v-window
+        v-model="currentTab"
+        :touch="false"
+      >
         <v-window-item value="photos">
           <MonitoringPhotos
             v-if="monitoringData"
@@ -126,9 +150,17 @@
             :year="selectedYear"
             :algorithm="selectedAlgorithm"
           />
-          <div v-else class="pa-4 text-center">
-            <v-progress-circular indeterminate color="primary" />
-            <div class="mt-2">Chargement des données de calcul...</div>
+          <div
+            v-else
+            class="pa-4 text-center"
+          >
+            <v-progress-circular
+              indeterminate
+              color="primary"
+            />
+            <div class="mt-2">
+              Chargement des données de calcul...
+            </div>
           </div>
         </v-window-item>
 
@@ -147,9 +179,17 @@
             :evolution="slidingEvolution"
             :current-year="selectedYear"
           />
-          <div v-else class="pa-4 text-center">
-            <v-progress-circular indeterminate color="primary" />
-            <div class="mt-2">Chargement de l'évolution du palmarès...</div>
+          <div
+            v-else
+            class="pa-4 text-center"
+          >
+            <v-progress-circular
+              indeterminate
+              color="primary"
+            />
+            <div class="mt-2">
+              Chargement de l'évolution du palmarès...
+            </div>
           </div>
         </v-window-item>
 

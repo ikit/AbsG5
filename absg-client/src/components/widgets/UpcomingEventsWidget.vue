@@ -1,11 +1,20 @@
 <template>
   <v-card class="widget-card">
     <v-card-title class="widget-title">
-      <v-icon start color="accent">fas fa-calendar-alt</v-icon>
+      <v-icon
+        start
+        color="accent"
+      >
+        fas fa-calendar-alt
+      </v-icon>
       Événements à venir
     </v-card-title>
     <v-card-text class="pa-0">
-      <v-list v-if="events && events.length > 0" density="compact" class="events-list">
+      <v-list
+        v-if="events && events.length > 0"
+        density="compact"
+        class="events-list"
+      >
         <v-list-item
           v-for="(event, index) in events"
           :key="index"
@@ -17,7 +26,11 @@
               size="40"
               class="event-avatar"
             >
-              <img :src="event.thumb" :alt="event.name" @error="handleImageError">
+              <img
+                :src="event.thumb"
+                :alt="event.name"
+                @error="handleImageError"
+              >
             </v-avatar>
             <v-avatar
               v-else
@@ -25,7 +38,12 @@
               :color="getEventColor(event.type)"
               class="event-avatar"
             >
-              <v-icon color="white" size="small">{{ getEventIcon(event.type) }}</v-icon>
+              <v-icon
+                color="white"
+                size="small"
+              >
+                {{ getEventIcon(event.type) }}
+              </v-icon>
             </v-avatar>
           </template>
 
@@ -47,9 +65,19 @@
           </template>
         </v-list-item>
       </v-list>
-      <div v-else class="no-events pa-4 text-center">
-        <v-icon size="48" color="grey-lighten-1">fas fa-calendar-check</v-icon>
-        <p class="mt-2 text-grey">Aucun événement à venir</p>
+      <div
+        v-else
+        class="no-events pa-4 text-center"
+      >
+        <v-icon
+          size="48"
+          color="grey-lighten-1"
+        >
+          fas fa-calendar-check
+        </v-icon>
+        <p class="mt-2 text-grey">
+          Aucun événement à venir
+        </p>
       </div>
     </v-card-text>
   </v-card>
@@ -124,7 +152,7 @@ export default {
   font-family: "Comfortaa", sans-serif;
   font-size: 1.1em;
   padding: 12px 16px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 
 .events-list {
@@ -133,7 +161,7 @@ export default {
 }
 
 .event-item {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.05);
 
   &:last-child {
     border-bottom: none;
@@ -141,7 +169,7 @@ export default {
 }
 
 .event-avatar {
-  border: 2px solid rgba(0, 0, 0, 0.1);
+  border: 2px solid rgba(var(--v-theme-on-surface), 0.1);
 
   img {
     width: 100%;

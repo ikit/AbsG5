@@ -14,7 +14,10 @@
       elevation="2"
     >
       <v-card-title class="bg-grey-lighten-4">
-        <i class="fas fa-star" style="margin-right: 10px;" />
+        <i
+          class="fas fa-star"
+          style="margin-right: 10px;"
+        />
         Edition spéciale des AGPA {{ settings.agpaSpecialEdition ? settings.agpaSpecialEdition.year : '' }}
       </v-card-title>
       <v-card-text>
@@ -40,7 +43,10 @@
       elevation="2"
     >
       <v-card-title class="bg-grey-lighten-4">
-        <i class="far fa-calendar-alt" style="margin-right: 10px;" />
+        <i
+          class="far fa-calendar-alt"
+          style="margin-right: 10px;"
+        />
         Durées des phases des AGPA
       </v-card-title>
       <v-card-text>
@@ -84,7 +90,10 @@
       elevation="2"
     >
       <v-card-title class="bg-grey-lighten-4">
-        <i class="fas fa-desktop" style="margin-right: 10px;" />
+        <i
+          class="fas fa-desktop"
+          style="margin-right: 10px;"
+        />
         Début de la cérémonie
       </v-card-title>
       <v-card-text>
@@ -93,35 +102,47 @@
         </p>
 
         <div :style="{ margin: $vuetify.display.xs ? '15px 0' : '20px 0' }">
-          <div :style="{
-            fontWeight: 'bold',
-            marginBottom: '10px',
-            textAlign: 'center',
-            fontSize: $vuetify.display.xs ? '1em' : '1.2em',
-            color: '#1976d2'
-          }">
+          <div
+            :style="{
+              fontWeight: 'bold',
+              marginBottom: '10px',
+              textAlign: 'center',
+              fontSize: $vuetify.display.xs ? '1em' : '1.2em',
+              color: '#1976d2'
+            }"
+          >
             Heure de début : {{ ceremonyHourDisplay }}
           </div>
-          <div :style="{
-            fontSize: $vuetify.display.xs ? '0.8em' : '0.9em',
-            color: '#666',
-            textAlign: 'center',
-            marginBottom: '15px'
-          }">
+          <div
+            :style="{
+              fontSize: $vuetify.display.xs ? '0.8em' : '0.9em',
+              color: '#666',
+              textAlign: 'center',
+              marginBottom: '15px'
+            }"
+          >
             La cérémonie débutera le {{ agpaPhase5Start }}
           </div>
         </div>
 
         <v-row>
-          <v-col cols="12" md="6">
+          <v-col
+            cols="12"
+            md="6"
+          >
             <div :style="{ padding: $vuetify.display.xs ? '0 5px' : '0 15px' }">
-              <label :style="{
-                display: 'block',
-                marginBottom: '8px',
-                fontWeight: '500',
-                fontSize: $vuetify.display.xs ? '0.9em' : '1em'
-              }">
-                <i class="far fa-clock" style="margin-right: 5px;"></i>
+              <label
+                :style="{
+                  display: 'block',
+                  marginBottom: '8px',
+                  fontWeight: '500',
+                  fontSize: $vuetify.display.xs ? '0.9em' : '1em'
+                }"
+              >
+                <i
+                  class="far fa-clock"
+                  style="margin-right: 5px;"
+                />
                 Heure : {{ ceremonyHour }}h
               </label>
               <v-slider
@@ -141,15 +162,23 @@
             </div>
           </v-col>
 
-          <v-col cols="12" md="6">
+          <v-col
+            cols="12"
+            md="6"
+          >
             <div :style="{ padding: $vuetify.display.xs ? '0 5px' : '0 15px' }">
-              <label :style="{
-                display: 'block',
-                marginBottom: '8px',
-                fontWeight: '500',
-                fontSize: $vuetify.display.xs ? '0.9em' : '1em'
-              }">
-                <i class="far fa-clock" style="margin-right: 5px;"></i>
+              <label
+                :style="{
+                  display: 'block',
+                  marginBottom: '8px',
+                  fontWeight: '500',
+                  fontSize: $vuetify.display.xs ? '0.9em' : '1em'
+                }"
+              >
+                <i
+                  class="far fa-clock"
+                  style="margin-right: 5px;"
+                />
                 Minutes : {{ ceremonyMinute }}min
               </label>
               <v-slider
@@ -182,7 +211,10 @@
       elevation="2"
       @click="save()"
     >
-      <i class="fas fa-save" style="margin-right: 8px;"></i>
+      <i
+        class="fas fa-save"
+        style="margin-right: 8px;"
+      />
       Sauvegarder les paramètres
     </v-btn>
   </v-container>

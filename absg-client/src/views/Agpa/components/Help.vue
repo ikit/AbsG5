@@ -1,8 +1,8 @@
 <template>
   <v-tabs
     :model-value="selectedTab"
-    @update:model-value="$emit('update:selectedTab', $event)"
     centered
+    @update:model-value="$emit('update:selectedTab', $event)"
   >
     <v-tab key="1">
       <v-icon
@@ -103,10 +103,12 @@
       </v-icon>
       Phase 5
     </v-tab>
-
   </v-tabs>
 
-  <v-window :model-value="selectedTab" @update:model-value="$emit('update:selectedTab', $event)">
+  <v-window
+    :model-value="selectedTab"
+    @update:model-value="$emit('update:selectedTab', $event)"
+  >
     <!-- P1 -->
     <v-window-item :value="0">
       <div class="help-content">

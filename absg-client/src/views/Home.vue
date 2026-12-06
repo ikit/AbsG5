@@ -1,20 +1,49 @@
 <template>
-  <div class="home-hero">
-    <!-- Photo AGPA plein écran -->
-    <img
-      v-if="agpaPhoto"
-      :src="agpaPhoto.url"
-      :alt="agpaPhoto.title"
-      class="hero-photo"
-    >
+  <div
+    class="home-hero"
+    :class="{ 'is-mobile': !isDesktop, 'is-zoomed': zoomed }"
+  >
+    <!-- Téléphone : la même photo, très floutée, en fond -->
+    <div
+      v-if="agpaPhoto && !isDesktop"
+      class="hero-bg"
+      :style="{ backgroundImage: `url('${agpaPhoto.url}')` }"
+    />
 
-    <!-- Fallback si pas de photo -->
-    <div v-else class="hero-empty">
-      <v-icon size="64" color="grey-darken-1">fas fa-camera-retro</v-icon>
+    <!-- Photo AGPA -->
+    <div
+      v-if="agpaPhoto"
+      class="hero-frame"
+    >
+      <img
+        ref="photo"
+        :src="agpaPhoto.url"
+        :alt="agpaPhoto.title"
+        class="hero-photo"
+        @load="onPhotoLoaded"
+        @click="onPhotoTap"
+      >
     </div>
 
-    <!-- Légende en bas -->
-    <div v-if="agpaPhoto" class="hero-legend">
+    <!-- Fallback si pas de photo -->
+    <div
+      v-else
+      class="hero-empty"
+    >
+      <v-icon
+        size="64"
+        class="hero-empty-icon"
+      >
+        fas fa-camera-retro
+      </v-icon>
+    </div>
+
+    <!-- Légende en bas (survol sur ordinateur, toucher sur téléphone) -->
+    <div
+      v-if="agpaPhoto"
+      class="hero-legend"
+      :class="{ 'is-shown': legendShown && !zoomed }"
+    >
       <span class="hero-legend-title">{{ agpaPhoto.title }}</span>
       <span class="hero-legend-sep">&middot;</span>
       <span class="hero-legend-author">{{ agpaPhoto.author }}</span>
@@ -24,9 +53,12 @@
         <span class="hero-legend-sep">&middot;</span>
         <span class="hero-legend-category">{{ agpaPhoto.category }}</span>
       </template>
-      <span v-if="agpaPhoto.award" class="hero-award">
-        <v-icon size="small" class="mr-1">fas fa-trophy</v-icon>
-        {{ awardLabel }}
+      <span
+        v-if="agpaPhoto.award"
+        class="hero-award"
+      >
+        <v-icon size="12">fas fa-trophy</v-icon>
+        <span>{{ awardLabel }}</span>
       </span>
     </div>
 
@@ -35,6 +67,7 @@
       <button
         class="hero-nav-btn"
         :class="{ active: visibleWidget === 'events' }"
+        aria-label="Événements à venir"
         @mouseenter="onIconEnter('events')"
         @mouseleave="onIconLeave()"
         @click="onIconClick('events')"
@@ -44,6 +77,7 @@
       <button
         class="hero-nav-btn"
         :class="{ active: visibleWidget === 'citation' }"
+        aria-label="Citation"
         @mouseenter="onIconEnter('citation')"
         @mouseleave="onIconLeave()"
         @click="onIconClick('citation')"
@@ -53,6 +87,7 @@
       <button
         class="hero-nav-btn"
         :class="{ active: visibleWidget === 'onThisDay' }"
+        aria-label="Culture G"
         @mouseenter="onIconEnter('onThisDay')"
         @mouseleave="onIconLeave()"
         @click="onIconClick('onThisDay')"
@@ -70,9 +105,18 @@
         @mouseenter="onPanelEnter()"
         @mouseleave="onPanelLeave()"
       >
-        <UpcomingEventsWidget v-if="visibleWidget === 'events'" :events="upcomingEvents" />
-        <CitationWidget v-if="visibleWidget === 'citation'" :citation="citation" />
-        <OnThisDayWidget v-if="visibleWidget === 'onThisDay'" :events="onThisDay" />
+        <UpcomingEventsWidget
+          v-if="visibleWidget === 'events'"
+          :events="upcomingEvents"
+        />
+        <CitationWidget
+          v-if="visibleWidget === 'citation'"
+          :citation="citation"
+        />
+        <OnThisDayWidget
+          v-if="visibleWidget === 'onThisDay'"
+          :events="onThisDay"
+        />
       </div>
     </transition>
 
@@ -88,6 +132,7 @@
 
 <script>
 import axios from 'axios';
+import Panzoom from '@panzoom/panzoom';
 import { parseAxiosResponse } from '../middleware/CommonHelper';
 import UpcomingEventsWidget from '../components/widgets/UpcomingEventsWidget.vue';
 import CitationWidget from '../components/widgets/CitationWidget.vue';
@@ -115,7 +160,11 @@ export default {
         agpaPhoto: null,
         hoveredWidget: null,
         lockedWidget: null,
-        closeTimer: null
+        closeTimer: null,
+        // Téléphone : légende affichée au toucher, zoom par pincement
+        legendShown: false,
+        zoomed: false,
+        panzoom: null
     }),
     computed: {
         awardLabel() {
@@ -123,6 +172,16 @@ export default {
         },
         visibleWidget() {
             return this.lockedWidget || this.hoveredWidget;
+        },
+        isDesktop() {
+            return this.$vuetify.display.mdAndUp;
+        }
+    },
+    watch: {
+        isDesktop() {
+            // Changement de mise en page : le zoom n'existe que sur téléphone
+            this.legendShown = false;
+            this.$nextTick(() => this.setupPanzoom());
         }
     },
     mounted() {
@@ -130,6 +189,7 @@ export default {
     },
     beforeUnmount() {
         this.clearTimer();
+        this.destroyPanzoom();
     },
     methods: {
         getHomeData() {
@@ -142,6 +202,52 @@ export default {
                     if (data.agpaPhoto) this.agpaPhoto = data.agpaPhoto;
                 }
             });
+        },
+        onPhotoLoaded() {
+            this.setupPanzoom();
+        },
+        onPhotoTap() {
+            // Sur téléphone, un toucher affiche ou masque la légende (sauf pendant un zoom)
+            if (!this.isDesktop && !this.zoomed) {
+                this.legendShown = !this.legendShown;
+            }
+        },
+        setupPanzoom() {
+            this.destroyPanzoom();
+            const img = this.$refs.photo;
+            if (!img || this.isDesktop) {
+                return;
+            }
+            this.panzoom = Panzoom(img, {
+                minScale: 1,
+                maxScale: 5,
+                startScale: 1,
+                panOnlyWhenZoomed: true,
+                cursor: 'default'
+            });
+            img.addEventListener('panzoomchange', this.onPanzoomChange);
+        },
+        destroyPanzoom() {
+            const img = this.$refs.photo;
+            if (img) {
+                img.removeEventListener('panzoomchange', this.onPanzoomChange);
+            }
+            if (this.panzoom) {
+                this.panzoom.destroy();
+                this.panzoom = null;
+            }
+            this.zoomed = false;
+        },
+        onPanzoomChange(event) {
+            const zoomed = event.detail.scale > 1.01;
+            if (zoomed && !this.zoomed) {
+                this.legendShown = false;
+            }
+            if (!zoomed && this.zoomed && this.panzoom) {
+                // Retour à l'échelle 1 : on recentre la photo
+                this.panzoom.pan(0, 0, { animate: true });
+            }
+            this.zoomed = zoomed;
         },
         clearTimer() {
             if (this.closeTimer) {
@@ -190,73 +296,105 @@ export default {
 
 
 <style lang="scss" scoped>
+@use '@/themes/gala' as *;
+
 .home-hero {
-  height: calc(100vh - 64px);
-  background: #000;
+  height: calc(100vh - var(--gala-appbar-h));
+  height: calc(100dvh - var(--gala-appbar-h));
   position: relative;
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: $gala-photo-bg;
+}
+
+// ---------------------------------------------------------------------------
+// Ordinateur : la photo occupe toute la hauteur, l'excédent en largeur est coupé
+// ---------------------------------------------------------------------------
+.hero-frame {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  transform: translateX(-50%);
 }
 
 .hero-photo {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
   display: block;
+  height: 100%;
+  width: auto;
+  max-width: none;
 }
 
 .hero-empty {
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-// Légende en surimpression bas
+.hero-empty-icon {
+  color: $gala-muted;
+}
+
+// Légende : bandeau en dégradé noir, masqué par défaut
 .hero-legend {
   position: absolute;
   bottom: 0;
   left: 0;
   right: 0;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
-  padding: 32px 24px 16px;
-  color: #fff;
+  z-index: 3;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .88));
+  padding: 40px 24px 18px;
+  color: $gala-ivory;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 0.95em;
+  font-size: .95em;
+  font-variant-numeric: lining-nums;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .3s ease;
+}
+
+.hero-frame:hover + .hero-legend,
+.hero-legend.is-shown {
+  opacity: 1;
 }
 
 .hero-legend-title {
-  font-weight: 700;
-  font-size: 1.1em;
+  font-family: $gala-font-serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.3em;
 }
 
 .hero-legend-sep {
-  opacity: 0.4;
+  color: $gala-gold;
+  opacity: .7;
 }
 
 .hero-legend-author,
 .hero-legend-edition,
 .hero-legend-category {
-  opacity: 0.85;
+  color: $gala-silver;
 }
 
 .hero-award {
   display: inline-flex;
   align-items: center;
-  background: rgba(255, 215, 0, 0.2);
-  color: #ffd700;
-  padding: 2px 10px;
-  border-radius: 12px;
-  font-weight: 600;
-  font-size: 0.85em;
+  gap: 6px;
+  background: rgba(226, 192, 107, .16);
+  border: 1px solid $gala-border;
+  color: $gala-gold-light;
+  padding: 2px 12px;
+  border-radius: 999px;
+  @include gala-smallcaps(12px, .16em);
 }
 
-// Barre d'icônes à droite
+// ---------------------------------------------------------------------------
+// Boutons ronds à droite
+// ---------------------------------------------------------------------------
 .hero-nav {
   position: absolute;
   right: 16px;
@@ -266,27 +404,18 @@ export default {
   flex-direction: column;
   gap: 12px;
   z-index: 5;
+  transition: opacity .3s ease;
 }
 
 .hero-nav-btn {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.12);
-  color: rgba(255, 255, 255, 0.7);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s, color 0.2s, transform 0.2s;
+  @include gala-icon-btn(48px);
+  background: rgba(10, 10, 11, .55);
   backdrop-filter: blur(4px);
 
-  &:hover,
   &.active {
-    background: rgba(255, 255, 255, 0.25);
-    color: #fff;
-    transform: scale(1.1);
+    background: rgba(226, 192, 107, .18);
+    box-shadow: 0 0 12px 1px rgba(226, 192, 107, .52);
+    color: $gala-gold-light;
   }
 }
 
@@ -307,28 +436,63 @@ export default {
   max-height: 70vh;
   overflow-y: auto;
   z-index: 10;
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  border-radius: $gala-radius;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, .5);
 }
 
 // Transition slide depuis la droite
 .slide-right-enter-active,
 .slide-right-leave-active {
-  transition: transform 0.3s ease, opacity 0.3s ease;
+  transition: transform .3s ease, opacity .3s ease;
 }
 
-.slide-right-enter-from {
-  transform: translateY(-50%) translateX(60px);
-  opacity: 0;
-}
-
+.slide-right-enter-from,
 .slide-right-leave-to {
   transform: translateY(-50%) translateX(60px);
   opacity: 0;
 }
 
-// Responsive mobile
-@media (max-width: 960px) {
+// ---------------------------------------------------------------------------
+// Téléphone : photo entière sur fond flouté, légende au toucher, zoom
+// ---------------------------------------------------------------------------
+.home-hero.is-mobile {
+  .hero-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    filter: blur(26px) brightness(.5) saturate(1.1);
+    transform: scale(1.15);
+  }
+
+  .hero-frame {
+    inset: 0;
+    left: 0;
+    transform: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .hero-photo {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .6);
+    touch-action: none;
+  }
+
+  .hero-legend {
+    font-size: .85em;
+    padding: 32px 16px 14px;
+  }
+
+  // La légende ne s'affiche qu'au toucher (pas au survol émulé)
+  .hero-frame:hover + .hero-legend:not(.is-shown) {
+    opacity: 0;
+  }
+
   .hero-nav {
     right: 8px;
     gap: 8px;
@@ -337,6 +501,7 @@ export default {
   .hero-nav-btn {
     width: 40px;
     height: 40px;
+    min-width: 40px;
   }
 
   .hero-widget-panel {
@@ -346,9 +511,10 @@ export default {
     max-height: 60vh;
   }
 
-  .hero-legend {
-    font-size: 0.85em;
-    padding: 24px 16px 12px;
+  // Pendant le zoom, la légende et les boutons s'effacent
+  &.is-zoomed .hero-nav {
+    opacity: 0;
+    pointer-events: none;
   }
 }
 </style>

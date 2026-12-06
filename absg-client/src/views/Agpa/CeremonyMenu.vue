@@ -16,7 +16,10 @@
         <strong>🔧 Mode Debug - Simulation de Phase</strong>
       </div>
       <v-row dense>
-        <v-col cols="12" sm="6">
+        <v-col
+          cols="12"
+          sm="6"
+        >
           <v-btn
             block
             size="small"
@@ -26,7 +29,10 @@
             Phase 1-4 (timer)
           </v-btn>
         </v-col>
-        <v-col cols="12" sm="6">
+        <v-col
+          cols="12"
+          sm="6"
+        >
           <v-btn
             block
             size="small"
@@ -36,7 +42,10 @@
             Phase 5 (revoir)
           </v-btn>
         </v-col>
-        <v-col cols="12" sm="6">
+        <v-col
+          cols="12"
+          sm="6"
+        >
           <v-btn
             block
             size="small"
@@ -46,7 +55,10 @@
             Interlude (annonce)
           </v-btn>
         </v-col>
-        <v-col cols="12" sm="6">
+        <v-col
+          cols="12"
+          sm="6"
+        >
           <v-btn
             block
             size="small"
@@ -207,8 +219,8 @@
       <div class="ceremony-editions-grid">
         <a
           v-for="edition in formerEditions"
-          :key="edition.year"
           v-show="edition.photos && edition.photos.length > 0"
+          :key="edition.year"
           :href="`/agpa/ceremony/${edition.year}`"
           target="_blank"
           class="text-decoration-none ceremony-edition-link"

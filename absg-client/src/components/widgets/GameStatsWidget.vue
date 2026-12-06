@@ -1,14 +1,24 @@
 <template>
   <v-card class="widget-card">
     <v-card-title class="widget-title">
-      <v-icon start color="accent">fas fa-gamepad</v-icon>
+      <v-icon
+        start
+        color="accent"
+      >
+        fas fa-gamepad
+      </v-icon>
       <span class="title-text">Mes Jeux</span>
     </v-card-title>
 
     <v-card-text class="widget-content">
       <!-- Classement familial -->
-      <div v-if="stats" class="ranking-section">
-        <div class="section-title">Classement</div>
+      <div
+        v-if="stats"
+        class="ranking-section"
+      >
+        <div class="section-title">
+          Classement
+        </div>
         <div class="ranking-list">
           <div
             v-for="player in stats.ranking.slice(0, 5)"
@@ -16,7 +26,10 @@
             class="ranking-item"
             :class="{ 'is-current-user': player.userId === currentUserId }"
           >
-            <span class="rank-badge" :class="getRankClass(player.rank)">
+            <span
+              class="rank-badge"
+              :class="getRankClass(player.rank)"
+            >
               {{ player.rank }}
             </span>
             <span class="player-name">{{ player.username }}</span>
@@ -28,12 +41,24 @@
               {{ player.rootFamily.charAt(0) }}
             </v-chip>
             <div class="player-scores">
-              <span class="mini-score" title="Sudokus">
-                <v-icon size="x-small" color="primary">fas fa-th</v-icon>
+              <span
+                class="mini-score"
+                title="Sudokus"
+              >
+                <v-icon
+                  size="x-small"
+                  color="primary"
+                >fas fa-th</v-icon>
                 {{ player.sudokuCount }}
               </span>
-              <span class="mini-score" title="Mots mystères">
-                <v-icon size="x-small" color="accent">fas fa-question-circle</v-icon>
+              <span
+                class="mini-score"
+                title="Mots mystères"
+              >
+                <v-icon
+                  size="x-small"
+                  color="accent"
+                >fas fa-question-circle</v-icon>
                 {{ player.wikiMysteryCount }}
               </span>
             </div>
@@ -41,14 +66,19 @@
         </div>
 
         <!-- Message si pas de classement -->
-        <div v-if="stats.ranking.length === 0" class="no-ranking">
+        <div
+          v-if="stats.ranking.length === 0"
+          class="no-ranking"
+        >
           Complétez un jeu pour apparaître au classement !
         </div>
       </div>
 
       <!-- Jeux externes -->
       <div class="external-games-section">
-        <div class="section-title">Autres jeux sympas</div>
+        <div class="section-title">
+          Autres jeux sympas
+        </div>
         <div class="external-games-grid">
           <a
             v-for="game in externalGames"
@@ -58,7 +88,10 @@
             rel="noopener noreferrer"
             class="external-game-link"
           >
-            <v-icon :color="game.color" size="small">{{ game.icon }}</v-icon>
+            <v-icon
+              :color="game.color"
+              size="small"
+            >{{ game.icon }}</v-icon>
             <span>{{ game.name }}</span>
           </a>
         </div>
@@ -66,8 +99,15 @@
     </v-card-text>
 
     <!-- État de chargement -->
-    <v-card-text v-if="loading" class="loading-state">
-      <v-progress-circular indeterminate color="accent" size="32" />
+    <v-card-text
+      v-if="loading"
+      class="loading-state"
+    >
+      <v-progress-circular
+        indeterminate
+        color="accent"
+        size="32"
+      />
     </v-card-text>
   </v-card>
 </template>

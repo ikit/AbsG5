@@ -30,59 +30,66 @@
     </div>
 
     <v-card style="margin: 20px">
-        <v-card-title class="bg-grey-lighten-4">
-          Configuration de l'album
-          <div style="position: absolute; right: 15px; top: 10px">
-            <v-btn
-              disabled
-              @click.stop="download()"
-            >
-              <v-icon start>
-                fas fa-star
-              </v-icon>Favoris
-            </v-btn>
-          </div>
-        </v-card-title>
-        <div style="display: flex">
-          <div class="bg-grey-lighten-4" style="width: 200px; padding: 10px; border-bottom: 1px solid #ddd">
-            <b>Personnes</b><br/>
-            <span style="opacity: 0.5; font-size: 0._em">Sélectionner les photos en fonction des personnes qui sont dessus.</span>
-          </div>
-          <div style="flex-grow: 1; padding: 10px; border-bottom: 1px solid #eee">
-            Tout le monde
-          </div>
-        </div>
-        <div style="display: flex">
-          <div class="bg-grey-lighten-4" style="width: 200px; padding: 10px; border-bottom: 1px solid #ddd">
-            <b>Lieux</b><br/>
-            <span style="opacity: 0.5; font-size: 0._em">Sélectionner les photos en fonction des lieux.</span>
-          </div>
-          <div style="flex-grow: 1; padding: 10px; border-bottom: 1px solid #eee">
-            Partout
-          </div>
-        </div>
-        <div style="display: flex">
-          <div class="bg-grey-lighten-4" style="width: 200px; padding: 10px; border-bottom: 1px solid #ddd">
-            <b>Date</b><br/>
-            <span style="opacity: 0.5; font-size: 0._em">Sélectionner les photos en fonction de la date de prise de vue</span>
-          </div>
-          <div style="flex-grow: 1; padding: 10px; border-bottom: 1px solid #eee">
-            N'importe quand
-          </div>
-        </div>
-
-        <v-card-actions>
-          <v-spacer />
-          <v-btn>
+      <v-card-title class="bg-grey-lighten-4">
+        Configuration de l'album
+        <div style="position: absolute; right: 15px; top: 10px">
+          <v-btn
+            disabled
+            @click.stop="download()"
+          >
             <v-icon start>
-              fas fa-eye
-            </v-icon>
-            Voir les photos
+              fas fa-star
+            </v-icon>Favoris
           </v-btn>
-        </v-card-actions>
+        </div>
+      </v-card-title>
+      <div style="display: flex">
+        <div
+          class="bg-grey-lighten-4"
+          style="width: 200px; padding: 10px; border-bottom: 1px solid #ddd"
+        >
+          <b>Personnes</b><br>
+          <span style="opacity: 0.5; font-size: 0._em">Sélectionner les photos en fonction des personnes qui sont dessus.</span>
+        </div>
+        <div style="flex-grow: 1; padding: 10px; border-bottom: 1px solid #eee">
+          Tout le monde
+        </div>
+      </div>
+      <div style="display: flex">
+        <div
+          class="bg-grey-lighten-4"
+          style="width: 200px; padding: 10px; border-bottom: 1px solid #ddd"
+        >
+          <b>Lieux</b><br>
+          <span style="opacity: 0.5; font-size: 0._em">Sélectionner les photos en fonction des lieux.</span>
+        </div>
+        <div style="flex-grow: 1; padding: 10px; border-bottom: 1px solid #eee">
+          Partout
+        </div>
+      </div>
+      <div style="display: flex">
+        <div
+          class="bg-grey-lighten-4"
+          style="width: 200px; padding: 10px; border-bottom: 1px solid #ddd"
+        >
+          <b>Date</b><br>
+          <span style="opacity: 0.5; font-size: 0._em">Sélectionner les photos en fonction de la date de prise de vue</span>
+        </div>
+        <div style="flex-grow: 1; padding: 10px; border-bottom: 1px solid #eee">
+          N'importe quand
+        </div>
+      </div>
+
+      <v-card-actions>
+        <v-spacer />
+        <v-btn>
+          <v-icon start>
+            fas fa-eye
+          </v-icon>
+          Voir les photos
+        </v-btn>
+      </v-card-actions>
     </v-card>
-
-
   </div>
 </template>
 

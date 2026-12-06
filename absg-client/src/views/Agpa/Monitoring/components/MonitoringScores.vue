@@ -1,7 +1,9 @@
 <template>
   <div class="monitoring-scores pa-4">
     <div class="d-flex align-center flex-wrap ga-3 mb-4">
-      <h2 class="flex-grow-1">Calcul des notes V2026</h2>
+      <h2 class="flex-grow-1">
+        Calcul des notes V2026
+      </h2>
 
       <!-- Filtres -->
       <v-text-field
@@ -29,12 +31,16 @@
     <v-expansion-panels class="mb-4">
       <v-expansion-panel>
         <v-expansion-panel-title>
-          <v-icon start>fas fa-info-circle</v-icon>
+          <v-icon start>
+            fas fa-info-circle
+          </v-icon>
           Comment fonctionne l'algorithme V2026 ?
         </v-expansion-panel-title>
         <v-expansion-panel-text>
           <div class="text-body-2">
-            <p class="mb-2"><strong>Principe :</strong> Chaque photo est classée indépendamment par chaque famille (Gueudelot, Guibert, Guyomard). Le score final est basé sur la moyenne des rangs obtenus.</p>
+            <p class="mb-2">
+              <strong>Principe :</strong> Chaque photo est classée indépendamment par chaque famille (Gueudelot, Guibert, Guyomard). Le score final est basé sur la moyenne des rangs obtenus.
+            </p>
 
             <ol class="mb-2">
               <li><strong>Étape 1 - Collecte :</strong> Les votes sont comptabilisés par famille pour chaque photo.</li>
@@ -81,7 +87,11 @@
             <template #[`item.author`]="{ item }">
               <div>
                 {{ item.authorName }}
-                <v-chip size="x-small" :color="getFamilyColor(item.authorFamily)" class="ml-1">
+                <v-chip
+                  size="x-small"
+                  :color="getFamilyColor(item.authorFamily)"
+                  class="ml-1"
+                >
                   {{ item.authorFamily?.substring(0, 2).toUpperCase() }}
                 </v-chip>
               </div>
@@ -155,27 +165,37 @@
                 v-if="item.award === 'diamond'"
                 color="cyan-lighten-2"
                 size="small"
-              >fas fa-circle</v-icon>
+              >
+                fas fa-circle
+              </v-icon>
               <v-icon
                 v-else-if="item.award === 'gold'"
                 color="amber-darken-2"
                 size="small"
-              >fas fa-circle</v-icon>
+              >
+                fas fa-circle
+              </v-icon>
               <v-icon
                 v-else-if="item.award === 'sylver'"
                 color="grey"
                 size="small"
-              >fas fa-circle</v-icon>
+              >
+                fas fa-circle
+              </v-icon>
               <v-icon
                 v-else-if="item.award === 'bronze'"
                 color="brown"
                 size="small"
-              >fas fa-circle</v-icon>
+              >
+                fas fa-circle
+              </v-icon>
               <v-icon
                 v-else-if="item.award === 'nominated'"
                 color="grey"
                 size="small"
-              >far fa-circle</v-icon>
+              >
+                far fa-circle
+              </v-icon>
               <span v-else>-</span>
             </template>
           </v-data-table>
@@ -226,27 +246,37 @@
               v-if="item.award === 'diamond'"
               color="cyan-lighten-2"
               size="small"
-            >fas fa-circle</v-icon>
+            >
+              fas fa-circle
+            </v-icon>
             <v-icon
               v-else-if="item.award === 'gold'"
               color="amber-darken-2"
               size="small"
-            >fas fa-circle</v-icon>
+            >
+              fas fa-circle
+            </v-icon>
             <v-icon
               v-else-if="item.award === 'sylver'"
               color="grey"
               size="small"
-            >fas fa-circle</v-icon>
+            >
+              fas fa-circle
+            </v-icon>
             <v-icon
               v-else-if="item.award === 'bronze'"
               color="brown"
               size="small"
-            >fas fa-circle</v-icon>
+            >
+              fas fa-circle
+            </v-icon>
             <v-icon
               v-else-if="item.award === 'nominated'"
               color="grey"
               size="small"
-            >far fa-circle</v-icon>
+            >
+              far fa-circle
+            </v-icon>
             <span v-else>-</span>
           </template>
         </v-data-table>

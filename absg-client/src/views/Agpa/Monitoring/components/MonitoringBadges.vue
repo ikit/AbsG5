@@ -4,11 +4,20 @@
 
     <v-card class="mb-4">
       <v-card-title>
-        <v-icon start color="primary">fas fa-calculator</v-icon>
+        <v-icon
+          start
+          color="primary"
+        >
+          fas fa-calculator
+        </v-icon>
         Recalcul des Badges
       </v-card-title>
       <v-card-text>
-        <v-alert type="info" variant="tonal" class="mb-4">
+        <v-alert
+          type="info"
+          variant="tonal"
+          class="mb-4"
+        >
           <div class="text-body-2">
             <strong>Information:</strong> Cette action va supprimer tous les badges existants pour l'année sélectionnée
             et les recalculer pour tous les utilisateurs en se basant sur les profils de votes et les statistiques disponibles.
@@ -16,7 +25,10 @@
         </v-alert>
 
         <v-row>
-          <v-col cols="12" md="4">
+          <v-col
+            cols="12"
+            md="4"
+          >
             <v-select
               v-model="selectedYear"
               :items="availableYears"
@@ -25,19 +37,32 @@
               prepend-icon="fas fa-calendar"
             />
           </v-col>
-          <v-col cols="12" md="8" class="d-flex align-center ga-3">
+          <v-col
+            cols="12"
+            md="8"
+            class="d-flex align-center ga-3"
+          >
             <v-btn
               color="primary"
               :loading="isComputing"
               :disabled="!selectedYear || isComputing"
               @click="computeBadges"
             >
-              <v-icon start>fas fa-sync</v-icon>
+              <v-icon start>
+                fas fa-sync
+              </v-icon>
               Lancer le calcul
             </v-btn>
 
-            <div v-if="isComputing" class="d-flex align-center ga-2">
-              <v-progress-circular indeterminate color="primary" size="20" />
+            <div
+              v-if="isComputing"
+              class="d-flex align-center ga-2"
+            >
+              <v-progress-circular
+                indeterminate
+                color="primary"
+                size="20"
+              />
               <span class="text-body-2 monitoring-badges__muted">Calcul en cours...</span>
             </div>
           </v-col>
@@ -53,33 +78,71 @@
           @click:close="result = null"
         >
           <div class="text-body-2">
-            <div class="font-weight-bold mb-2">{{ result.message }}</div>
+            <div class="font-weight-bold mb-2">
+              {{ result.message }}
+            </div>
 
-            <div v-if="result.success" class="d-flex flex-wrap ga-4 mt-2">
+            <div
+              v-if="result.success"
+              class="d-flex flex-wrap ga-4 mt-2"
+            >
               <div>
-                <v-icon size="small" color="warning" class="mr-1">fas fa-trash</v-icon>
+                <v-icon
+                  size="small"
+                  color="warning"
+                  class="mr-1"
+                >
+                  fas fa-trash
+                </v-icon>
                 <strong>Supprimés:</strong> {{ result.deletedCount }}
               </div>
               <div>
-                <v-icon size="small" color="success" class="mr-1">fas fa-plus-circle</v-icon>
+                <v-icon
+                  size="small"
+                  color="success"
+                  class="mr-1"
+                >
+                  fas fa-plus-circle
+                </v-icon>
                 <strong>Créés:</strong> {{ result.createdCount }}
               </div>
               <div>
-                <v-icon size="small" color="info" class="mr-1">fas fa-users</v-icon>
+                <v-icon
+                  size="small"
+                  color="info"
+                  class="mr-1"
+                >
+                  fas fa-users
+                </v-icon>
                 <strong>Utilisateurs:</strong> {{ result.processedUsers }}
               </div>
               <div>
-                <v-icon size="small" color="purple" class="mr-1">fas fa-clock</v-icon>
+                <v-icon
+                  size="small"
+                  color="purple"
+                  class="mr-1"
+                >
+                  fas fa-clock
+                </v-icon>
                 <strong>Durée:</strong> {{ (result.duration / 1000).toFixed(2) }}s
               </div>
             </div>
 
-            <div v-if="result.errors && result.errors.length > 0" class="mt-3">
+            <div
+              v-if="result.errors && result.errors.length > 0"
+              class="mt-3"
+            >
               <div class="font-weight-bold text-error mb-1">
-                <v-icon size="small">fas fa-exclamation-triangle</v-icon> Erreurs détectées:
+                <v-icon size="small">
+                  fas fa-exclamation-triangle
+                </v-icon> Erreurs détectées:
               </div>
               <ul class="pl-4">
-                <li v-for="(error, idx) in result.errors" :key="idx" class="text-caption">
+                <li
+                  v-for="(error, idx) in result.errors"
+                  :key="idx"
+                  class="text-caption"
+                >
                   {{ error }}
                 </li>
               </ul>
@@ -92,11 +155,20 @@
     <!-- Section recalcul global -->
     <v-card>
       <v-card-title>
-        <v-icon start color="warning">fas fa-sync-alt</v-icon>
+        <v-icon
+          start
+          color="warning"
+        >
+          fas fa-sync-alt
+        </v-icon>
         Recalcul global des éditions
       </v-card-title>
       <v-card-text>
-        <v-alert type="warning" variant="tonal" class="mb-4">
+        <v-alert
+          type="warning"
+          variant="tonal"
+          class="mb-4"
+        >
           <div class="text-body-2">
             <strong>Attention:</strong> Cette action recalcule les scores, awards et badges pour plusieurs éditions.
             C'est une opération longue qui peut prendre plusieurs minutes.
@@ -104,7 +176,10 @@
         </v-alert>
 
         <v-row>
-          <v-col cols="12" md="3">
+          <v-col
+            cols="12"
+            md="3"
+          >
             <v-text-field
               v-model.number="recalcFromYear"
               label="Année de début"
@@ -113,7 +188,10 @@
               min="2006"
             />
           </v-col>
-          <v-col cols="12" md="3">
+          <v-col
+            cols="12"
+            md="3"
+          >
             <v-text-field
               v-model.number="recalcToYear"
               label="Année de fin"
@@ -122,7 +200,10 @@
               :max="currentYear"
             />
           </v-col>
-          <v-col cols="12" md="3">
+          <v-col
+            cols="12"
+            md="3"
+          >
             <v-select
               v-model="recalcAlgorithm"
               :items="algorithmOptions"
@@ -132,14 +213,20 @@
               density="comfortable"
             />
           </v-col>
-          <v-col cols="12" md="3" class="d-flex align-center">
+          <v-col
+            cols="12"
+            md="3"
+            class="d-flex align-center"
+          >
             <v-btn
               color="warning"
               :loading="isRecalculating"
               :disabled="isRecalculating"
               @click="recalculateAll"
             >
-              <v-icon start>fas fa-calculator</v-icon>
+              <v-icon start>
+                fas fa-calculator
+              </v-icon>
               Recalculer tout
             </v-btn>
           </v-col>
@@ -211,8 +298,8 @@ export default {
     ]
   }),
   mounted() {
-    // Initialiser les années disponibles
-    for (let y = 2006; y <= this.currentYear; y++) {
+    // Initialiser les années disponibles (badges à partir du nouveau système de points, cf. BADGES_FIRST_YEAR côté serveur)
+    for (let y = 2013; y <= this.currentYear; y++) {
       this.availableYears.push(y);
     }
     this.selectedYear = this.year || this.currentYear;

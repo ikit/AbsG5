@@ -1,150 +1,85 @@
 <template>
-  <section id="content">
-    <div :class="{ stickyHeader: $vuetify.display.lgAndUp, stickyHeaderSmall: !$vuetify.display.lgAndUp }">
-      <v-row style="padding: 15px">
-        <v-tooltip
-          v-if="$vuetify.display.mdAndUp"
-          bottom
-        >
-          <template #activator="{ props }">
-            <v-icon
-              left
-              style="margin-top:-10px; font-size: 30px"
-            >
-              far fa-question-circle
-            </v-icon>
-            <div
-              class="phase-left-header"
-              v-bind="props"
-              @click="help.displayed = true; help.page = 3"
-            >
-              <h4>Phase n°1 en cours : Enregistrement des photos</h4>
-              <p>Phase n°2 Vérification - à partir du {{ end }}</p>
-            </div>
-          </template>
-          <span>Besoin d'aide sur la phase actuelle du concours ?</span>
-        </v-tooltip>
+  <section class="phase1">
+    <PhaseHeader :phase="1" />
 
-        <v-spacer />
-      </v-row>
+    <div
+      v-if="agpaMeta"
+      class="phase1__body"
+    >
+      <!-- Bandeau : progression de l'utilisateur -->
+      <div class="phase1__status gala-card">
+        <div class="phase1__status-label">
+          Vos photos
+        </div>
+        <div class="phase1__status-count">
+          {{ userPhotosCount }} <span>/ {{ maxPhotos }}</span>
+        </div>
+        <div
+          class="phase1__gauge"
+          role="progressbar"
+          :aria-valuenow="userPhotosCount"
+          :aria-valuemax="maxPhotos"
+        >
+          <div
+            class="phase1__gauge-fill"
+            :style="{ width: `${maxPhotos ? userPhotosCount / maxPhotos * 100 : 0}%` }"
+          />
+        </div>
+        <a
+          href="#"
+          class="phase1__help"
+          @click.prevent="help.displayed = true"
+        >
+          <v-icon size="14">far fa-question-circle</v-icon>
+          Comment ça marche ?
+        </a>
+      </div>
       <v-progress-linear
         v-if="isLoading"
-        color="accent"
+        color="primary"
         indeterminate
-        style="position: absolute; bottom: -5px; left: 0; right: 0; height: 5px"
       />
-    </div>
-    <div v-if="agpaMeta">
-      <div
-        v-for="catIdx of agpaMeta.categoriesOrders"
-        :key="catIdx"
-        :style="{
-          margin: $vuetify.display.smAndDown ? '10px' : '15px',
-          marginTop: $vuetify.display.smAndDown ? '40px' : '50px'
-        }"
-      >
-        <v-card
-          :style="{
-            margin: $vuetify.display.smAndDown ? '0 auto' : '15px auto',
-            width: $vuetify.display.smAndDown ? '100%' : '650px',
-            maxWidth: $vuetify.display.smAndDown ? '100%' : '650px',
-            minWidth: $vuetify.display.smAndDown ? 'auto' : '400px',
-            display: 'relative',
-            padding: $vuetify.display.smAndDown ? '35px 0 10px 0' : '40px 0 10px 0',
-            overflow: 'visible'
-          }"
+
+      <!-- Cartes des catégories -->
+      <div class="phase1__grid">
+        <article
+          v-for="catIdx of agpaMeta.categoriesOrders"
+          :key="catIdx"
+          class="phase1-cat gala-card"
+          :style="{ '--cat-color': `var(--gala-cat-${catIdx})` }"
         >
-          <img
-            :src="`/img/agpa/cupesMaxi/c${catIdx}.png`"
-            :style="{
-              position: 'absolute',
-              top: $vuetify.display.smAndDown ? '-40px' : '-50px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              width: $vuetify.display.smAndDown ? '80px' : '100px',
-              height: $vuetify.display.smAndDown ? '80px' : '100px',
-              objectFit: 'contain'
-            }"
-          >
-          <v-row
-            :style="{
-              padding: $vuetify.display.smAndDown ? '5px 10px' : '5px 15px',
-              margin: 0,
-              background: '#efefef',
-              border: '1px solid #ddd',
-              borderWidth: '1px 0',
-              flexWrap: $vuetify.display.smAndDown ? 'wrap' : 'nowrap'
-            }"
-          >
-            <span
-              :style="{
-                fontFamily: 'Tangerine, serif',
-                fontSize: $vuetify.display.smAndDown ? '1.5em' : '2em',
-                width: $vuetify.display.smAndDown ? '100%' : 'auto',
-                textAlign: $vuetify.display.smAndDown ? 'center' : 'left'
-              }"
+          <header class="phase1-cat__header">
+            <img
+              :src="`/img/agpa/cupesMaxi/c${catIdx}.png`"
+              alt=""
+              class="phase1-cat__cup"
             >
-              {{ agpaMeta.categories[catIdx].title }}
-            </span>
-            <v-spacer v-if="!$vuetify.display.smAndDown" />
-            <div
-              :style="{
-                display: 'flex',
-                gap: '10px',
-                width: $vuetify.display.smAndDown ? '100%' : 'auto',
-                justifyContent: $vuetify.display.smAndDown ? 'center' : 'flex-end',
-                marginTop: $vuetify.display.smAndDown ? '5px' : '0'
-              }"
-            >
-              <v-tooltip bottom>
-                <template #activator="{ props }">
-                  <span
-                    style="line-height: 48px;"
-                    v-bind="props"
-                  ><i class="far fa-user" /> {{ agpaMeta.categories[catIdx].totalUsers }}</span>
-                </template>
-                <span>Nombre total de participants</span>
-              </v-tooltip>
-              <v-tooltip bottom>
-                <template #activator="{ props }">
-                  <span
-                    style="line-height: 48px"
-                    v-bind="props"
-                  ><i class="far fa-image" /> {{ agpaMeta.categories[catIdx].totalPhotos }}</span>
-                </template>
-                <span>Nombre total de photos</span>
-              </v-tooltip>
+            <div class="phase1-cat__info">
+              <h2 class="phase1-cat__title">
+                {{ agpaMeta.categories[catIdx].title }}
+              </h2>
+              <p class="phase1-cat__desc">
+                {{ agpaMeta.categories[catIdx].description }}
+              </p>
+              <div class="phase1-cat__stats">
+                <span title="Nombre total de participants">
+                  <v-icon size="12">far fa-user</v-icon>
+                  {{ agpaMeta.categories[catIdx].totalUsers }} participants
+                </span>
+                <span title="Nombre total de photos">
+                  <v-icon size="12">far fa-image</v-icon>
+                  {{ agpaMeta.categories[catIdx].totalPhotos }} photos
+                </span>
+              </div>
             </div>
-          </v-row>
-          <p
-            :style="{
-              fontSize: '0.9em',
-              margin: '10px',
-              textAlign: 'center',
-              padding: $vuetify.display.smAndDown ? '0 10px' : '0'
-            }"
-          >
-            {{ agpaMeta.categories[catIdx].description }}
-          </p>
-          <div
-            :style="{
-              display: 'flex',
-              width: '100%',
-              flexWrap: 'wrap',
-              justifyContent: 'center',
-              gap: $vuetify.display.smAndDown ? '10px' : '0'
-            }"
-          >
-            <template v-for="(photo, idx) in photos">
+          </header>
+          <div class="phase1-cat__slots">
+            <template
+              v-for="(photo, idx) in photos"
+              :key="idx"
+            >
               <PhotoWidget
                 v-if="photo.categoryId == catIdx"
-                :key="idx"
-                :style="{
-                  display: 'inline-block',
-                  width: $vuetify.display.smAndDown ? 'calc(50% - 5px)' : '250px',
-                  minWidth: $vuetify.display.smAndDown ? '150px' : '250px',
-                  margin: $vuetify.display.smAndDown ? '0' : '0 auto'
-                }"
                 :photo="photo"
                 @new-photo="onNewPhoto(catIdx)"
                 @edit-photo="onEditPhoto(photo)"
@@ -153,132 +88,85 @@
               />
             </template>
           </div>
-        </v-card>
+        </article>
       </div>
 
       <!-- Enregistrement/Edition photo -->
-      <v-dialog
+      <PhotoUploadDialog
         v-model="photoEditor.open"
-        :width="$vuetify.display.smAndDown ? '100%' : '800px'"
-        :fullscreen="$vuetify.display.xs"
-      >
-        <v-card>
-          <v-card-title class="bg-grey-lighten-4 py-4 title">
-            Nouvelle photo {{ agpaMeta.categories[photoEditor.categoryId].title }}
-          </v-card-title>
-          <v-container
-            grid-list-sm
-            :class="$vuetify.display.smAndDown ? 'pa-2' : 'pa-4'"
-          >
-            <v-text-field
-              v-model="photoEditor.title"
-              prepend-icon="fas fa-feather-alt"
-              label="Titre"
-            />
-            <ImageEditor
-              ref="imgEditor"
-              :former-url="photoEditor.photo ? photoEditor.photo.url : ''"
-              icon="fas fa-camera"
-              style="height: 300px;"
-            />
-            <div
-              v-if="photoEditor.isLoading"
-              class="loading-indicator"
-            >
-              <p v-if="photoEditor.complete < 100">
-                Téléchargement de la photo sur le serveur : {{ photoEditor.complete }}%
-              </p>
-              <p v-if="photoEditor.complete >= 100">
-                Enregistrement de la photo et création des vignettes
-              </p>
-            </div>
-          </v-container>
-          <v-card-actions>
-            <v-spacer />
-            <v-btn
-              variant="text"
-              color="primary"
-              :disabled="photoEditor.isLoading"
-              @click="resetEditor()"
-            >
-              Annuler
-            </v-btn>
-            <v-btn
-              color="accent"
-              :disabled="photoEditor.isLoading"
-              :loading="photoEditor.isLoading"
-              @click="savePhoto()"
-            >
-              Enregistrer
-            </v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-dialog>
+        :category="editorCategory"
+        :photo="photoEditor.photo"
+        :loading="photoEditor.isLoading"
+        :progress="photoEditor.complete"
+        @save="savePhoto"
+      />
 
       <!-- Suppression photo -->
       <v-dialog
         v-model="photoDeletion.open"
-        :width="$vuetify.display.smAndDown ? '95%' : '800px'"
-        :max-width="$vuetify.display.smAndDown ? '400px' : '800px'"
+        max-width="460"
+        class="gala-dialog-blur"
       >
-        <v-card v-if="photoDeletion.photo">
-          <v-card-title class="bg-grey-lighten-4">
-            Êtes vous sûr de vouloir supprimer cette photo ?
-          </v-card-title>
-          <div style="text-align: center; margin-top: 10px">
+        <v-card
+          v-if="photoDeletion.photo"
+          class="phase1-dialog"
+        >
+          <div class="phase1-dialog__title">
+            Supprimer cette photo ?
+          </div>
+          <div class="phase1-dialog__content">
             <img
               :src="photoDeletion.photo.thumb"
-              style="margin:auto"
-              class="thumb"
+              alt=""
+              class="phase1-dialog__thumb"
             >
-            <p style="margin: 10px;">
+            <p class="phase1-dialog__photo-title">
               {{ photoDeletion.photo.title }}
             </p>
           </div>
-          <v-card-actions>
-            <v-spacer />
+          <div class="phase1-dialog__actions">
             <v-btn
-              variant="text"
-              color="primary"
+              class="gala-btn--secondary"
               @click="photoDeletion.open = false"
             >
               Annuler
             </v-btn>
             <v-btn
-              color="accent"
+              class="gala-btn"
               @click="deletePhoto()"
             >
               Supprimer
             </v-btn>
-          </v-card-actions>
+          </div>
         </v-card>
       </v-dialog>
-
 
       <!-- Aide -->
       <v-dialog
         v-model="help.displayed"
         :width="$vuetify.display.smAndDown ? '100%' : '800px'"
         :fullscreen="$vuetify.display.xs"
+        class="gala-dialog-blur"
       >
-        <v-card>
-          <v-card-title class="bg-grey-lighten-4">
-            <v-icon start>
+        <v-card class="phase1-dialog">
+          <div class="phase1-dialog__title">
+            <v-icon
+              size="16"
+              start
+            >
               far fa-question-circle
             </v-icon>
             Aide sur le déroulement du concours
-          </v-card-title>
-          <Help :selected-tab="2" />
-          <v-card-actions>
-            <v-spacer />
+          </div>
+          <Help :selected-tab="0" />
+          <div class="phase1-dialog__actions">
             <v-btn
-              variant="text"
-              color="primary"
+              class="gala-btn--secondary"
               @click="help.displayed = false"
             >
               Fermer
             </v-btn>
-          </v-card-actions>
+          </div>
         </v-card>
       </v-dialog>
     </div>
@@ -296,14 +184,16 @@ import { parseAxiosResponse } from '../../middleware/CommonHelper';
 import { format } from 'date-fns';
 import { fr } from "date-fns/locale";
 import PhotoWidget from './components/PhotoWidget.vue';
-import ImageEditor from '../../components/ImageEditor.vue';
+import PhotoUploadDialog from './components/PhotoUploadDialog.vue';
 import Help from './components/Help.vue';
 
+import PhaseHeader from './components/PhaseHeader.vue';
 export default {
     name: 'Phase1',
     components: {
+        PhaseHeader,
         PhotoWidget,
-        ImageEditor,
+        PhotoUploadDialog,
         Help
     },
     data: () => ({
@@ -339,6 +229,17 @@ export default {
         },
         agpaStore() {
             return useAgpaStore();
+        },
+        userPhotosCount() {
+            return Array.isArray(this.photos) ? this.photos.filter(p => p.id > -1).length : 0;
+        },
+        maxPhotos() {
+            // 2 photos par catégorie
+            return this.agpaMeta ? this.agpaMeta.categoriesOrders.length * 2 : 0;
+        },
+        editorCategory() {
+            const cat = this.agpaMeta && this.agpaMeta.categories[this.photoEditor.categoryId];
+            return cat ? { id: this.photoEditor.categoryId, title: cat.title } : null;
         }
     },
     watch: {
@@ -393,35 +294,19 @@ export default {
             this.photoEditor.categoryId = photo ? photo.categoryId : -1;
             this.photoEditor.title = photo ? photo.title : null;
             this.photoEditor.photo = photo;
-            setTimeout(() => {
-                const { imgEditor } = this.$refs;
-                imgEditor.reset();
-            });
         },
-        savePhoto: function () {
-            const { imgEditor } = this.$refs;
+        /**
+         * Enregistre la photo saisie dans la fenêtre d'enregistrement.
+         * Le fichier d'origine est envoyé tel quel ; la rotation choisie est appliquée par le serveur.
+         * @param {{title: string, file: File|null, rotation: number}} data
+         */
+        savePhoto(data) {
             this.photoEditor.isLoading = true;
-
-            // On récupère l'image
-            const imageUrl = imgEditor.imageUrl();
-            if (imageUrl) {
-                // Nouvelle image enregistrée ou modifiée: on doit d'abord récupérer l'image elle même.
-                axios.get(imageUrl, { responseType: 'blob' }).then(
-                    response => {
-                        const photoId = this.photoEditor.photo ? this.photoEditor.photo.id : null;
-                        this.savePhotoApiCall(this.photoEditor.categoryId, photoId, this.photoEditor.title, response.data);
-                    }
-                ).catch( err => {
-                    this.mainStore.onError(err);
-                    this.photoEditor.isLoading = false;
-                });
-            } else {
-                // Edition d'une photo sans modification de l'image
-                this.savePhotoApiCall(this.photoEditor.categoryId, this.photoEditor.photo.id, this.photoEditor.title, null);
-            }
-
+            this.photoEditor.title = data.title;
+            const photoId = this.photoEditor.photo ? this.photoEditor.photo.id : null;
+            this.savePhotoApiCall(this.photoEditor.categoryId, photoId, data.title, data.file, data.rotation);
         },
-        savePhotoApiCall(catId, photoId, title, imageData) {
+        savePhotoApiCall(catId, photoId, title, imageData, rotation = 0) {
             const formData = new FormData();
             formData.append("catId", catId);
             formData.append("title", title);
@@ -430,6 +315,9 @@ export default {
             }
             if (photoId) {
                 formData.append("id", photoId);
+            }
+            if (rotation) {
+                formData.append("rotation", rotation);
             }
 
             // On envoie tout au serveur pour qu'il enregistre la nouvelle image du moment
@@ -446,6 +334,7 @@ export default {
                 this.resetEditor();
             })
             .catch(err => {
+                this.photoEditor.isLoading = false;
                 this.mainStore.onError(err);
             });
         },
@@ -489,86 +378,221 @@ export default {
 
 
 <style lang="scss" scoped>
-@use '../../themes/global.scss' as *;
+@use '@/themes/gala' as *;
 
-@use '../../themes/global.scss' as *;
-@use '../../themes/agpa.scss' as *;
+.phase1__body {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 8px 32px 48px;
+}
 
-#content {
+// --- Bandeau « Vos photos » ------------------------------------------------
+.phase1__status {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 22px;
+    margin-bottom: 24px;
+}
+
+.phase1__status-label {
+    @include gala-smallcaps(14px, .24em);
+    color: $gala-gold;
+    white-space: nowrap;
+}
+
+.phase1__status-count {
+    font-family: $gala-font-serif;
+    font-weight: 600;
+    font-size: 26px;
+    font-variant-numeric: lining-nums;
+    color: $gala-ivory;
+    white-space: nowrap;
+
+    span {
+        font-size: 18px;
+        color: $gala-muted;
+    }
+}
+
+.phase1__gauge {
+    flex: 1 1 auto;
+    height: 6px;
+    min-width: 60px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, .35);
+    border: 1px solid rgba(226, 192, 107, .25);
+    overflow: hidden;
+}
+
+.phase1__gauge-fill {
+    height: 100%;
+    background: $gala-gold-btn-gradient;
+    box-shadow: 0 0 8px rgba(226, 192, 107, .6);
+    transition: width .4s ease;
+}
+
+.phase1__help {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: $gala-font-serif;
+    font-style: italic;
+    font-size: 17px;
+    color: $gala-gold;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover {
+        color: $gala-gold-light;
+    }
+}
+
+// --- Grille des catégories -------------------------------------------------
+.phase1__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(540px, 100%), 1fr));
+    gap: 24px;
+}
+
+.phase1-cat {
+    position: relative;
+    padding: 18px 20px 20px 22px;
+    // Liseré à la couleur de la catégorie
+    border-left: 3px solid var(--cat-color);
+}
+
+.phase1-cat__header {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    margin-bottom: 16px;
+}
+
+.phase1-cat__cup {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+    flex: 0 0 auto;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .5));
+}
+
+.phase1-cat__info {
+    min-width: 0;
+}
+
+.phase1-cat__title {
+    font-family: $gala-font-script;
+    font-weight: 700;
+    font-size: 44px;
+    line-height: 1;
+    color: var(--cat-color);
+    margin: 0;
+}
+
+.phase1-cat__desc {
+    margin: 4px 0 6px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: $gala-silver;
+}
+
+.phase1-cat__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-size: 13px;
+    color: $gala-muted;
+    font-variant-numeric: lining-nums;
+
+    .v-icon {
+        color: $gala-gold;
+        margin-right: 4px;
+    }
+}
+
+.phase1-cat__slots {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+// --- Dialogues (suppression, aide) -----------------------------------------
+.phase1-dialog {
+    padding: 0;
+}
+
+.phase1-dialog__title {
+    @include gala-smallcaps(14px, .24em);
+    color: $gala-gold;
+    padding: 18px 22px 12px;
+    border-bottom: 1px solid rgba(226, 192, 107, .25);
+}
+
+.phase1-dialog__content {
     text-align: center;
+    padding: 18px 22px 4px;
 }
 
-.phase-left-header {
-    margin: -5px 0 -10px 0;
-    cursor: pointer;
+.phase1-dialog__thumb {
+    max-width: 100%;
+    max-height: 220px;
+    border: 1px solid rgba(226, 192, 107, .3);
+}
 
-    h2 {
-        font-size: 20px;
-        line-height: 20px;
-        text-align: left;
-        font-family: 'Times New Roman', Times, serif;
+.phase1-dialog__photo-title {
+    margin: 10px 0 0;
+    font-family: $gala-font-serif;
+    font-style: italic;
+    font-size: 19px;
+}
+
+.phase1-dialog__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 16px 22px 20px;
+}
+
+// ---------------------------------------------------------------------------
+// Téléphone
+// ---------------------------------------------------------------------------
+@include gala-mobile {
+    .phase1__body {
+        padding: 4px 12px 32px;
     }
-    p {
-        text-align: left;
+
+    .phase1__status {
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        padding: 12px 16px;
+    }
+
+    .phase1__gauge {
+        order: 3;
+        flex-basis: 100%;
+    }
+
+    .phase1__help {
+        margin-left: auto;
         font-size: 15px;
-        line-height: 20px;
-        opacity: 0.5;
-        margin: 0;
     }
-}
-.phase-right-header {
-    margin: -5px 0 -10px 0;
-    opacity: 0.5;
-    cursor: pointer;
 
-    h4 {
-        font-size: 20px;
-        line-height: 20px;
-        text-align: right;
+    .phase1-cat {
+        padding: 14px 14px 16px 16px;
     }
-    p {
-        text-align: right;
-        font-size: 15px;
-        line-height: 20px;
-        margin: 0;
-    }
-}
-.loading-indicator {
-    margin: 10px 0px 10px 33px;
-    border-radius: 3px;
-    background: #eee;
-    text-align: center;
-    padding: 10px;
-    p {
-        margin: 0;
-        padding: 0;
-    }
-}
 
-h2 {
-    font-family: 'Tangerine', serif;
-    color: orange;
-    font-size: 3em;
-}
-h3 {
-    font-family: 'Tangerine', serif;
-    color: rgb(var(--v-theme-accent));
-    font-size: 2.5em;
-}
+    .phase1-cat__cup {
+        width: 52px;
+        height: 52px;
+    }
 
-.emptySlot{
-    display: block;
-    width: 200px;
-    line-height: 200px;
-    background: transparent url('/img/agpa/photoSlot.png') 0 0 no-repeat;
-}
-.emptySlot:hover {
-    cursor: pointer;
-    background-position-y: -200px;
-}
-.thumb {
-    background: rgb(var(--v-theme-surface));
-    padding: 1px;
-    box-shadow: 0px 2px 4px -1px rgba(0,0,0,0.2), 0px 4px 5px 0px rgba(0,0,0,0.14), 0px 1px 10px 0px rgba(0,0,0,0.12);
+    .phase1-cat__title {
+        font-size: 38px;
+    }
+
+    .phase1-cat__slots {
+        gap: 10px;
+    }
 }
 </style>

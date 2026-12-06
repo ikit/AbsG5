@@ -3,57 +3,132 @@
     <h2>Vérification des votes</h2>
 
     <!-- Résumé des votes -->
-    <v-card v-if="votesSummary" class="mb-4" elevation="2">
+    <v-card
+      v-if="votesSummary"
+      class="mb-4"
+      elevation="2"
+    >
       <v-card-text>
-        <h3 class="mb-3 monitoring-section-title">Résumé des votes</h3>
+        <h3 class="mb-3 monitoring-section-title">
+          Résumé des votes
+        </h3>
 
         <v-row dense>
           <!-- Votants par famille -->
-          <v-col cols="12" md="6">
-            <div class="font-weight-bold mb-2 monitoring-subtitle">Votants par famille</div>
-            <v-table density="compact" class="monitoring-compact-table">
+          <v-col
+            cols="12"
+            md="6"
+          >
+            <div class="font-weight-bold mb-2 monitoring-subtitle">
+              Votants par famille
+            </div>
+            <v-table
+              density="compact"
+              class="monitoring-compact-table"
+            >
               <thead>
                 <tr>
-                  <th class="text-left">Famille</th>
-                  <th class="text-center">Votants</th>
-                  <th class="text-center">Votes</th>
+                  <th class="text-left">
+                    Famille
+                  </th>
+                  <th class="text-center">
+                    Votants
+                  </th>
+                  <th class="text-center">
+                    Votes
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="family in votesSummary.byFamily" :key="family.name">
-                  <td class="text-left">{{ family.name }}</td>
-                  <td class="text-center font-weight-medium">{{ family.voters }}</td>
-                  <td class="text-center">{{ family.votes }}</td>
+                <tr
+                  v-for="family in votesSummary.byFamily"
+                  :key="family.name"
+                >
+                  <td class="text-left">
+                    {{ family.name }}
+                  </td>
+                  <td class="text-center font-weight-medium">
+                    {{ family.voters }}
+                  </td>
+                  <td class="text-center">
+                    {{ family.votes }}
+                  </td>
                 </tr>
                 <tr class="monitoring-total-row">
-                  <td class="text-left">Total</td>
-                  <td class="text-center">{{ votesSummary.totalVoters }}</td>
-                  <td class="text-center">{{ votesSummary.totalVotes }}</td>
+                  <td class="text-left">
+                    Total
+                  </td>
+                  <td class="text-center">
+                    {{ votesSummary.totalVoters }}
+                  </td>
+                  <td class="text-center">
+                    {{ votesSummary.totalVotes }}
+                  </td>
                 </tr>
               </tbody>
             </v-table>
           </v-col>
 
           <!-- Votes par catégorie -->
-          <v-col cols="12" md="6">
-            <div class="font-weight-bold mb-2 monitoring-subtitle">Votes par catégorie</div>
-            <v-table density="compact" class="monitoring-compact-table">
+          <v-col
+            cols="12"
+            md="6"
+          >
+            <div class="font-weight-bold mb-2 monitoring-subtitle">
+              Votes par catégorie
+            </div>
+            <v-table
+              density="compact"
+              class="monitoring-compact-table"
+            >
               <thead>
                 <tr>
-                  <th class="text-left">Catégorie</th>
-                  <th class="text-center" title="Famille Gueudelot">Gd</th>
-                  <th class="text-center" title="Famille Guibert">Gb</th>
-                  <th class="text-center" title="Famille Guyomard">Gy</th>
-                  <th class="text-center">Total</th>
+                  <th class="text-left">
+                    Catégorie
+                  </th>
+                  <th
+                    class="text-center"
+                    title="Famille Gueudelot"
+                  >
+                    Gd
+                  </th>
+                  <th
+                    class="text-center"
+                    title="Famille Guibert"
+                  >
+                    Gb
+                  </th>
+                  <th
+                    class="text-center"
+                    title="Famille Guyomard"
+                  >
+                    Gy
+                  </th>
+                  <th class="text-center">
+                    Total
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="cat in votesSummary.byCategory" :key="cat.id">
-                  <td class="text-left">{{ cat.name }}</td>
-                  <td class="text-center">{{ cat.gueudelot || '-' }}</td>
-                  <td class="text-center">{{ cat.guibert || '-' }}</td>
-                  <td class="text-center">{{ cat.guyomard || '-' }}</td>
-                  <td class="text-center font-weight-medium">{{ cat.total }}</td>
+                <tr
+                  v-for="cat in votesSummary.byCategory"
+                  :key="cat.id"
+                >
+                  <td class="text-left">
+                    {{ cat.name }}
+                  </td>
+                  <td class="text-center">
+                    {{ cat.gueudelot || '-' }}
+                  </td>
+                  <td class="text-center">
+                    {{ cat.guibert || '-' }}
+                  </td>
+                  <td class="text-center">
+                    {{ cat.guyomard || '-' }}
+                  </td>
+                  <td class="text-center font-weight-medium">
+                    {{ cat.total }}
+                  </td>
                 </tr>
               </tbody>
             </v-table>
@@ -111,7 +186,10 @@
     </v-table>
 
     <!-- Dialog détails du vote -->
-    <v-dialog v-model="voteDetailsDialog" width="800px">
+    <v-dialog
+      v-model="voteDetailsDialog"
+      width="800px"
+    >
       <v-card v-if="selectedVote">
         <v-card-title class="bg-grey-lighten-4">
           Votes {{ selectedVote.username }}, catégorie {{ selectedVote.categoryTitle }}
@@ -123,15 +201,25 @@
           </p>
           <div class="monitoring-dialog-layout">
             <div class="monitoring-dialog-col">
-              <v-table density="compact" class="monitoring-votes-table">
+              <v-table
+                density="compact"
+                class="monitoring-votes-table"
+              >
                 <thead>
                   <tr>
-                    <th class="text-left">Photo</th>
-                    <th class="text-center">Vote</th>
+                    <th class="text-left">
+                      Photo
+                    </th>
+                    <th class="text-center">
+                      Vote
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="vote of selectedVote.votes" :key="vote.id">
+                  <tr
+                    v-for="vote of selectedVote.votes"
+                    :key="vote.id"
+                  >
                     <td class="text-left">
                       {{ vote.photoId }} - {{ vote.title }}<br>
                       <span class="monitoring-muted monitoring-compact-text">
@@ -139,7 +227,10 @@
                       </span>
                     </td>
                     <td class="text-center">
-                      <i v-if="selectedVote.categoryId === -3" class="fas fa-feather-alt" />
+                      <i
+                        v-if="selectedVote.categoryId === -3"
+                        class="fas fa-feather-alt"
+                      />
                       <template v-else>
                         <i class="fas fa-star" /> {{ vote.score }}
                       </template>
@@ -165,7 +256,10 @@
 
               <b>Erreurs détectées:</b>
               <ul v-if="selectedVote.errors">
-                <li v-for="(val, key) in selectedVote.errors" :key="key">
+                <li
+                  v-for="(val, key) in selectedVote.errors"
+                  :key="key"
+                >
                   {{ key }}: <span :class="val ? 'text-error' : 'text-success'">{{ val }}</span>
                 </li>
               </ul>
@@ -174,7 +268,11 @@
         </v-card-text>
         <v-card-actions>
           <v-spacer />
-          <v-btn variant="text" color="primary" @click="voteDetailsDialog = false">
+          <v-btn
+            variant="text"
+            color="primary"
+            @click="voteDetailsDialog = false"
+          >
             Fermer
           </v-btn>
         </v-card-actions>
