@@ -1,73 +1,105 @@
 <template>
-  <v-container>
-    <v-card style="width: 400px; padding:50px; margin: auto; margin: 50px auto">
+  <div class="gala-login">
+    <!-- Fond : photo AGPA très floutée et assombrie, avec vignettage -->
+    <div class="gala-login__bg" />
+    <div class="gala-login__vignette" />
+
+    <div class="gala-login__card">
+      <img
+        src="/img/zaffa/password-forgotten.png"
+        alt=""
+        class="gala-login__zaffa gala-login__zaffa--forgotten"
+      >
+      <h1 class="gala-login__title">
+        Absolument <span class="gala-login__g">G</span>
+      </h1>
+      <div class="gala-login__subtitle">
+        <span class="gala-login__rule" />
+        <span>Mot de passe oublié</span>
+        <span class="gala-login__rule" />
+      </div>
+
       <v-form
         v-if="!sent"
         ref="form"
         v-model="valid"
+        class="gala-login__form"
+        @submit.prevent="valid && go()"
       >
+        <p class="gala-login__text">
+          Indique l'adresse email de ton compte : tu recevras un lien pour choisir un nouveau mot de passe.
+        </p>
         <v-text-field
           v-model="email"
-          label="Votre adresse email"
+          prepend-inner-icon="fas fa-envelope"
+          label="Adresse email"
           :rules="rules"
           required
-          outlined
+          variant="outlined"
           type="email"
+          autocomplete="email"
           data-cy="forgotten-email"
+          class="gala-login__field"
         />
-        <div style="text-align: center">
-          <v-btn
-            color="accent"
-            :disabled="!valid"
-            data-cy="forgotten-button"
-            @click="go()"
-          >
-            Réinitialiser mon mot de passe
-          </v-btn>
-        </div>
+        <v-btn
+          class="gala-btn gala-login__submit"
+          block
+          type="submit"
+          :disabled="!valid"
+          data-cy="forgotten-button"
+        >
+          Réinitialiser mon mot de passe
+        </v-btn>
       </v-form>
       <div
-        v-if="sent"
-        style="text-align: center"
+        v-else
+        class="gala-login__sent"
       >
-        <h3>Merci.</h3>
-        <p>Un message a été envoyé à l'adresse email indiqué afin de vous expliquer la marche à suivre pour réinitialiser votre mot de passe.</p>
-        <p>Vous devez déjà l'avoir reçu. Pensez à regarder dans <span style="font-weight: bold">vos SPAMS</span> si vous ne le voyez pas.</p>
+        <i class="fas fa-envelope-open-text" />
+        <h2>Merci.</h2>
+        <p>Si un compte utilise l'adresse <strong>{{ sentTo }}</strong>, un email vient de lui être envoyé avec un lien pour choisir un nouveau mot de passe. Ce lien est valable 10 minutes.</p>
+        <p>Pense à regarder dans <strong>tes spams</strong> si tu ne le vois pas.</p>
       </div>
-    </v-card>
-  </v-container>
+
+      <router-link
+        to="/login"
+        class="gala-login__forgot"
+      >
+        Retour à la connexion
+      </router-link>
+    </div>
+  </div>
 </template>
+
 
 <script>
 import axios from 'axios';
 import store from "../../store";
-import { parseAxiosResponse } from '../../middleware/CommonHelper';
+import { EMAIL_RULES } from '../../middleware/passwordReset';
 
 export default {
     store,
     data: () => ({
         sent: false,
+        sentTo: "",
 
         valid: false,
         email: "",
-        rules: [
-            v => !!v || "L'e-mail est obligatoire",
-            v => /.+@.+\..+/.test(v) || "Cette adresse email n'est pas valide",
-        ],
+        rules: EMAIL_RULES,
     }),
     mounted() {
         localStorage.removeItem('user');
     },
     methods: {
         go() {
-            axios.post("/api/auth/ask-new-pwd", { email: this.email })
+            const email = this.email.trim();
+            axios.post("/api/auth/ask-new-pwd", { email })
             .then(response => {
-                const user = parseAxiosResponse(response);
-                if (user) {
-                    this.sent = true;
-                } else {
-                    store.commit('onNotif', ["Email inconnu", "Aucun membre du site ne correspond avec l'adresse email indiqué."]);
-                }
+                // Erreur serveur déjà affichée par l'intercepteur
+                if (!response) return;
+                // Même réponse que l'adresse soit connue ou non : on ne révèle pas qui est inscrit
+                this.sentTo = email;
+                this.sent = true;
             }).catch(err => {
                 store.commit('onError', err);
             });
@@ -75,18 +107,3 @@ export default {
     }
 }
 </script>
-
-
-<style lang="scss" scoped>
-@use '../../themes/global.scss' as *;
-
-.code {
-    font-family: monospace;
-    border: 1px solid rgba(0,0,0,0.1);
-    padding: 3px;
-    background: rgba(0,0,0, 0.05);
-}
-.section {
-    text-decoration: underline
-}
-</style>

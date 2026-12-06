@@ -7,7 +7,8 @@ const E404 = () => import("./views/E404.vue")
 const Login = () => import("./views/User/Login.vue")
 import axios from "axios"
 import store from "./store"
-import { checkAutentication, logoutUser, logUser } from "./middleware/AuthHelper"
+import { checkAutentication, logoutUser } from "./middleware/AuthHelper"
+import { isResetRequiredError, storeResetToken } from "./middleware/passwordReset"
 
 export const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
@@ -241,7 +242,7 @@ export const router = createRouter({
         },
         {
             path: "/resetpwd",
-            component: () => import("./views/Admin/NewPassword.vue"),
+            component: () => import("./views/User/ResetPassword.vue"),
         },
         // VoyaG removed - leaflet dependency removed
         // {
@@ -266,33 +267,23 @@ export const router = createRouter({
 })
 
 router.beforeEach((to) => {
-    // Si la page nécessite une authent ou non
-    const publicPages = ["/login", "/forgotten"]
-    if (publicPages.includes(to.path)) {
-        return true
+    // Lien de réinitialisation reçu par email : on garde le jeton le temps de l'onglet
+    // et on le retire de l'adresse (historique, partage d'écran)
+    if (to.path === "/resetpwd" && to.query.session) {
+        storeResetToken(String(to.query.session))
+        return { path: "/resetpwd", replace: true }
     }
 
-    // Si session de secours
-    const rescueSession = to.query.session
-    if (rescueSession) {
-        logUser(store, { id: -1, rescue: true, token: decodeURI(rescueSession) })
-        return "/resetpwd"
+    // Si la page nécessite une authent ou non
+    const publicPages = ["/login", "/forgotten", "/resetpwd"]
+    if (publicPages.includes(to.path)) {
+        return true
     }
 
     // Si pas d"authent, on redirige vers la page de login
     const user = checkAutentication(store)
     if (!user) {
         return "/login"
-    }
-
-
-    // TODO: Si session marquée comme rescue
-    //       On l'emepche de faire autre chose que d'aller changer son mot de passe
-
-
-    // // Si accès restreint et pas le role, on redirige vers l"accueil
-    if (rescueSession) {
-        return "/resetpwd"
     }
 
     return true
@@ -329,9 +320,9 @@ axios.interceptors.response.use(
         }
         // Erreur du serveur
         if (status === 400 || status === 500) {
-            // Cas spéciale de l'erreur mot de passe à réinitialiser
-            if (error.response.data && error.response.data.message === "Réinitialisation du mot de passe requis.") {
-                return error;
+            // Cas spécial du compte sans mot de passe : la page de connexion prévient l'utilisateur
+            if (isResetRequiredError(error)) {
+                return Promise.reject(error);
             }
 
             store.commit("onError", error);

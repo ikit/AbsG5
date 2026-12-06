@@ -10,8 +10,8 @@
           label="Nouveau mot de passe"
           :rules="rules"
           required
-          outlined
-          validate-on-blur
+          variant="outlined"
+          validate-on="blur"
           type="password"
           autocomplete="new-password"
         />
@@ -20,7 +20,7 @@
           label="Confirmer le mot de passe"
           :rules="rules"
           required
-          outlined
+          variant="outlined"
           type="password"
           autocomplete="new-password"
         />
@@ -28,6 +28,7 @@
           <v-btn
             color="accent"
             :disabled="!valid"
+            :loading="isLoading"
             @click="changePwd()"
           >
             Valider
@@ -42,6 +43,8 @@
 import axios from 'axios';
 import store from "../../store";
 import { parseAxiosResponse } from '../../middleware/CommonHelper';
+import { logUser } from '../../middleware/AuthHelper';
+import { newPasswordError, PASSWORD_RULES } from '../../middleware/passwordReset';
 
 export default {
     store,
@@ -50,16 +53,13 @@ export default {
         valid: false,
         pwd: "",
         pwd2: "",
-        rules: [
-            value => {
-                return (value && value.length >= 8) || "Trop court (au moins 8 caractères)"
-            }
-        ],
+        rules: PASSWORD_RULES,
     }),
     methods: {
         changePwd() {
-            if (this.pwd != this.pwd2) {
-                store.commit('onWarning', "Vos deux mots de passe ne sont pas identique.");
+            const error = newPasswordError(this.pwd, this.pwd2);
+            if (error) {
+                store.commit('onWarning', error);
                 return;
             }
             this.isLoading = true;
@@ -67,8 +67,9 @@ export default {
             .then(response => {
                 const user = parseAxiosResponse(response);
                 if (user) {
-                    // Le changement de mot de passe s'est bien déroulé, on met à jour la session de l'utilisateur
-                    store.commit("logUser", user);
+                    // Le serveur a ouvert une session normale (fin de la session de secours) : on l'enregistre
+                    logUser(store, user);
+                    store.commit('onSnack', "Ton mot de passe a bien été modifié.");
 
                     // On redirige vers la page d'accueil
                     this.$router.push('/');
