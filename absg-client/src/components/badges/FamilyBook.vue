@@ -78,22 +78,69 @@
         </p>
       </div>
 
+      <!-- Chargement : squelettes de portraits -->
       <div
         v-if="loading"
-        class="family-book__state"
+        class="family-book__skeleton"
+        aria-busy="true"
+        aria-label="Ouverture du livre"
       >
-        <v-progress-circular
-          indeterminate
-          color="#e2c06b"
-        />
-        Ouverture du livre...
+        <section
+          v-for="row in 2"
+          :key="row"
+          class="generation"
+        >
+          <div class="generation__heading">
+            <span class="generation__line" />
+            <span class="generation__medal skeleton-shimmer" />
+            <span class="skeleton-bar skeleton-shimmer" />
+            <span class="generation__line" />
+          </div>
+          <div class="generation__households">
+            <div
+              v-for="n in 5"
+              :key="n"
+              class="skeleton-portrait"
+            >
+              <span class="skeleton-portrait__oval skeleton-shimmer" />
+              <span class="skeleton-bar skeleton-shimmer" />
+              <span class="skeleton-bar skeleton-bar--short skeleton-shimmer" />
+            </div>
+          </div>
+        </section>
       </div>
+
+      <!-- Erreur -->
       <div
         v-else-if="error"
         class="family-book__state"
       >
+        <i class="fas fa-book family-book__state-icon" />
         {{ error }}
+        <v-btn
+          class="gala-btn gala-btn--secondary"
+          @click="load"
+        >
+          Réessayer
+        </v-btn>
       </div>
+
+      <!-- Famille vide -->
+      <div
+        v-else-if="book && !sections.length"
+        class="family-book__state family-book__state--empty"
+      >
+        <img
+          src="/img/zaffa-notfound.png"
+          alt=""
+          class="family-book__zaffa"
+        >
+        <p>
+          Le livre de la famille {{ familyName }} est encore vierge :
+          personne n'y a encore sa place.
+        </p>
+      </div>
+
       <template v-else-if="book">
         <section
           v-for="section in sections"
@@ -233,6 +280,12 @@ export default {
 @use '@/themes/gala' as *;
 
 .family-book {
+    // Dimensions des portraits (cf. FamilyPortrait), réduites sur téléphone
+    --portrait-frame-w: 118px;
+    --portrait-frame-h: 148px;
+    --portrait-frame-border: 7px;
+    --portrait-title-size: 25px;
+    --ring-size: 30px;
     @include gala-dialog;
     display: flex;
     flex-direction: column;
@@ -332,10 +385,74 @@ export default {
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 12px;
-        padding: 60px 0;
+        gap: 14px;
+        padding: 50px 0;
         color: $gala-muted;
+        font-family: $gala-font-serif;
         font-style: italic;
+        font-size: 18px;
+        text-align: center;
+
+        p {
+            max-width: 420px;
+            margin: 0;
+        }
+    }
+
+    &__state-icon {
+        font-size: 34px;
+        color: rgba(226, 192, 107, .45);
+    }
+
+    &__zaffa {
+        width: 150px;
+        height: auto;
+        filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .5));
+    }
+}
+
+// Squelettes de chargement : ovales dorés qui scintillent
+.skeleton-shimmer {
+    background: linear-gradient(100deg, rgba(226, 192, 107, .10) 30%, rgba(246, 220, 142, .28) 50%, rgba(226, 192, 107, .10) 70%);
+    background-size: 220% 100%;
+    animation: family-book-shimmer 1.4s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
+@keyframes family-book-shimmer {
+    from { background-position: 120% 0; }
+    to { background-position: -120% 0; }
+}
+
+.skeleton-bar {
+    display: block;
+    width: 110px;
+    height: 14px;
+    border-radius: 4px;
+
+    &--short {
+        width: 60px;
+        height: 10px;
+    }
+}
+
+.skeleton-portrait {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: calc(var(--portrait-frame-w) + 2 * var(--portrait-frame-border) + 24px);
+
+    &__oval {
+        display: block;
+        width: calc(var(--portrait-frame-w) + 2 * var(--portrait-frame-border));
+        height: calc(var(--portrait-frame-h) + 2 * var(--portrait-frame-border));
+        border-radius: 50%;
+        border: 2px solid rgba(226, 192, 107, .3);
+        margin-bottom: 4px;
     }
 }
 
@@ -419,10 +536,10 @@ export default {
 
     &__ring {
         flex: 0 0 auto;
-        width: 30px;
-        height: 30px;
-        // Centré sur la hauteur des cadres (148 + 2 × 7 px)
-        margin-top: calc((148px + 14px) / 2 - 15px);
+        width: var(--ring-size);
+        height: var(--ring-size);
+        // Centré sur la hauteur des cadres
+        margin-top: calc((var(--portrait-frame-h) + 2 * var(--portrait-frame-border) - var(--ring-size)) / 2);
         margin-inline: -8px;
         position: relative;
         z-index: 1;
@@ -434,6 +551,126 @@ export default {
         color: $gala-btn-text;
         font-size: 12px;
         box-shadow: 0 0 0 1px #2a1d00, 0 0 10px rgba(226, 192, 107, .45);
+    }
+}
+
+// Téléphone : plein écran, bascules sur toute la largeur, environ 3 portraits par ligne
+@include gala-mobile {
+    .family-book {
+        --portrait-frame-w: 84px;
+        --portrait-frame-h: 106px;
+        --portrait-frame-border: 5px;
+        --portrait-title-size: 20px;
+        --portrait-plate-size: 12px;
+        --portrait-gutter: 12px;
+        --ring-size: 24px;
+        height: 100%;
+        border-radius: 0 !important;
+        border-left: none !important;
+        border-right: none !important;
+
+        &::after {
+            display: none;
+        }
+
+        &__header {
+            padding: 12px 14px 10px;
+            gap: 10px;
+        }
+
+        &__badge {
+            width: 38px;
+            height: 38px;
+            font-size: 16px;
+        }
+
+        &__kicker {
+            font-size: 10px;
+            letter-spacing: .18em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        &__title {
+            font-size: 38px;
+        }
+
+        &__filters {
+            padding: 10px 12px 6px;
+            gap: 8px;
+        }
+
+        &__seg {
+            flex: 1 1 100%;
+
+            > button {
+                flex: 1 1 0;
+                min-width: 0;
+                padding: 0 6px;
+                font-size: 14px;
+            }
+        }
+
+        &__families {
+            margin-left: 0;
+        }
+
+        &__body {
+            padding: 4px 10px 22px;
+        }
+
+        &__family {
+            font-size: 42px;
+        }
+
+        &__subtitle {
+            font-size: 15px;
+        }
+    }
+
+    .generation {
+        margin-top: 20px;
+
+        &__heading {
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        &__medal {
+            width: 34px;
+            height: 34px;
+            font-size: 15px;
+        }
+
+        &__label {
+            font-size: 17px;
+        }
+
+        &__households {
+            gap: 12px 6px;
+        }
+    }
+
+    .household {
+        padding: 10px 2px;
+
+        &__ring {
+            margin-inline: -6px;
+            font-size: 10px;
+        }
+    }
+
+    .skeleton-portrait {
+        width: calc(var(--portrait-frame-w) + 2 * var(--portrait-frame-border) + 12px);
+
+        &:nth-child(n + 4) {
+            display: none;
+        }
+    }
+
+    .skeleton-bar {
+        width: 80px;
     }
 }
 </style>

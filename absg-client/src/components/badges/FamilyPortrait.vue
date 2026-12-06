@@ -113,15 +113,16 @@ export default {
 @use '@/themes/gala' as *;
 
 .portrait {
-    --frame-w: 118px;
-    --frame-h: 148px;
-    --frame-border: 7px;
-    --title-size: 25px;
+    // Dimensions réglables par le conteneur (réduites sur téléphone)
+    --frame-w: var(--portrait-frame-w, 118px);
+    --frame-h: var(--portrait-frame-h, 148px);
+    --frame-border: var(--portrait-frame-border, 7px);
+    --title-size: var(--portrait-title-size, 25px);
     display: inline-flex;
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    width: calc(var(--frame-w) + 2 * var(--frame-border) + 24px);
+    width: calc(var(--frame-w) + 2 * var(--frame-border) + var(--portrait-gutter, 24px));
     min-width: 0;
     padding: 0;
     border: none;
@@ -203,7 +204,7 @@ export default {
         color: #2a1d00;
         font-family: $gala-font-serif;
         font-weight: 600;
-        font-size: 14px;
+        font-size: var(--portrait-plate-size, 14px);
         line-height: 1.2;
         letter-spacing: .03em;
         overflow-wrap: anywhere;
