@@ -21,6 +21,9 @@ import { ceremonyData } from "../middleware/agpaCeremonyHelper";
 import { analyzeVoteProfiles, BADGES_FIRST_YEAR, badgeTitle, badgeTitlesFor, rankedBadges, pickDistinctBadges, badgeRarityRank, analyzeSlidingProfiles, UserData, UserProfiles, YearData } from "../middleware/agpaVoteProfilesHelper";
 import { EditionExtras } from "../middleware/agpaExtraBadgesHelper";
 import { groupBadgesHolders } from "../middleware/agpaBadgesHoldersHelper";
+import { buildFamilyBook, FAMILY_BOOK_FAMILIES, yearOf } from "../middleware/familyBookHelper";
+import { getBadgeMetadata } from "../middleware/agpaBadgesMetadata";
+import { BadRequestError } from "routing-controllers";
 import { logger } from "../middleware/logger";
 import { Equal } from "typeorm";
 import { getRepository } from "../middleware/database";
@@ -1592,153 +1595,170 @@ class AgpaService {
     }
 
     /**
-     * Récupère les membres actifs d'une famille avec leurs badges principaux
-     * Un membre est considéré actif s'il a participé aux AGPA ces 3 dernières années
-     * Le badge principal est le badge le plus rare obtenu récemment
+     * Badges des membres actifs d'une famille, et le badge principal de chacun
+     * Un membre est retenu s'il a participé aux AGPA ces 3 dernières années, même si son compte est inactif
+     * Le badge principal est le badge le plus rare obtenu récemment, distinct au sein de la famille autant que possible
+     * @param family le nom de la famille (gueudelot, guyomard, guibert)
+     * @param profilesByYear cache des profils de vote par édition, partagé entre plusieurs familles
+     */
+    private async computeFamilyMainBadges(family: string, profilesByYear = new Map<number, Record<string, UserProfiles>>()) {
+        const maxYear = getMaxArchiveEdition();
+        const last3Years = [maxYear - 2, maxYear - 1, maxYear].filter(y => y >= 2006);
+
+        // Récupérer tous les utilisateurs de la famille, comptes inactifs compris :
+        // une personne décédée ou partie de la famille garde son historique AGPA
+        const userRepo = getRepository(User);
+        const users = await userRepo
+            .createQueryBuilder('user')
+            .innerJoin('user.person', 'person')
+            .where('LOWER(person.rootFamily) = LOWER(:family)', { family })
+            .select(['user.id', 'user.username', 'person.rootFamily', 'person.sex'])
+            .getMany();
+
+        // Pour chaque utilisateur, récupérer ses badges récents
+        const familyMembersData = [];
+        const frequency = await this.getBadgeFrequency();
+
+        // Profils de vote de chaque édition, calculés une seule fois pour toute la famille
+        for (const year of last3Years) {
+            if (!profilesByYear.has(year)) {
+                profilesByYear.set(year, await this.getVoteProfiles(year));
+            }
+        }
+
+        for (const user of users) {
+            // Vérifier si l'utilisateur a participé aux AGPA ces 3 dernières années
+            let hasParticipated = false;
+            const allBadges = [];
+            const sex = user.person?.sex as unknown as string;
+
+            for (const year of last3Years) {
+                const profiles = profilesByYear.get(year);
+
+                if (profiles && profiles[user.id]) {
+                    hasParticipated = true;
+                    const userProfiles = profiles[user.id];
+
+                    // Collecter tous les badges de cette année
+                    if (userProfiles.voterProfile) {
+                        allBadges.push({
+                            badge: userProfiles.voterProfile.badge,
+                            title: badgeTitle(userProfiles.voterProfile.badge, sex),
+                            type: 'voter',
+                            year,
+                            icon: userProfiles.voterProfile.icon,
+                            description: userProfiles.voterProfile.description,
+                            color: userProfiles.voterProfile.color
+                        });
+                    }
+
+                    if (userProfiles.photographerProfile) {
+                        allBadges.push({
+                            badge: userProfiles.photographerProfile.badge,
+                            title: badgeTitle(userProfiles.photographerProfile.badge, sex),
+                            type: 'photographer',
+                            year,
+                            icon: userProfiles.photographerProfile.icon,
+                            description: userProfiles.photographerProfile.description,
+                            color: userProfiles.photographerProfile.color
+                        });
+                    }
+
+                    if (userProfiles.comboProfile) {
+                        allBadges.push({
+                            badge: userProfiles.comboProfile.badge,
+                            title: badgeTitle(userProfiles.comboProfile.badge, sex),
+                            type: 'combo',
+                            year,
+                            icon: userProfiles.comboProfile.icon,
+                            description: userProfiles.comboProfile.description,
+                            color: userProfiles.comboProfile.color
+                        });
+                    }
+                }
+            }
+
+            // Si l'utilisateur a participé, l'ajouter à la liste avec TOUS ses badges
+            if (hasParticipated && allBadges.length > 0) {
+                // Tri des badges du plus remarquable au plus commun, puis par année
+                allBadges.sort((a, b) =>
+                    badgeRarityRank(a.badge, frequency) - badgeRarityRank(b.badge, frequency) || b.year - a.year);
+
+                // Dédupliquer les badges : garder seulement la version la plus récente de chaque badge unique
+                const uniqueBadgesMap = new Map<string, any>();
+                for (const badge of allBadges) {
+                    const badgeKey = `${badge.badge}_${badge.type}`; // Clé unique par nom + type
+                    if (!uniqueBadgesMap.has(badgeKey)) {
+                        uniqueBadgesMap.set(badgeKey, badge); // Garde le premier (le plus récent grâce au tri)
+                    }
+                }
+                const uniqueBadges = Array.from(uniqueBadgesMap.values());
+
+                familyMembersData.push({
+                    userId: user.id,
+                    username: user.username,
+                    allBadges: uniqueBadges, // Badges uniques pour l'affichage
+                    totalBadges: uniqueBadges.length
+                });
+            }
+        }
+
+        // Tri par nombre de badges décroissant, puis par nom
+        familyMembersData.sort((a, b) => {
+            if (b.totalBadges !== a.totalBadges) {
+                return b.totalBadges - a.totalBadges;
+            }
+            return a.username.localeCompare(b.username);
+        });
+
+        // Attribution intelligente des badges pour garantir la diversité
+        // Chaque membre doit avoir un badge différent au sein de la famille
+        // Note: les badges sont déjà uniques par membre (pas de doublons d'années)
+        const usedBadges = new Set<string>();
+        const familyMembers = [];
+
+        for (const memberData of familyMembersData) {
+            // Chercher le badge le plus prioritaire qui n'est pas déjà utilisé
+            let selectedBadge = null;
+
+            for (const badge of memberData.allBadges) {
+                const badgeKey = `${badge.badge}_${badge.type}`; // Clé sans année (déjà unique)
+                if (!usedBadges.has(badgeKey)) {
+                    selectedBadge = badge;
+                    usedBadges.add(badgeKey);
+                    break;
+                }
+            }
+
+            // Si tous les badges sont déjà pris, prendre le premier quand même
+            // (cas très rare où il y a plus de membres que de badges uniques)
+            if (!selectedBadge && memberData.allBadges.length > 0) {
+                selectedBadge = memberData.allBadges[0];
+            }
+
+            familyMembers.push({
+                userId: memberData.userId,
+                username: memberData.username,
+                mainBadge: selectedBadge,
+                totalBadges: memberData.totalBadges,
+                allBadges: memberData.allBadges // Inclure TOUS les badges pour l'affichage détaillé
+            });
+        }
+
+        return { last3Years, members: familyMembers };
+    }
+
+    /**
+     * Récupère les membres actifs d'une famille avec leurs badges principaux (cf. computeFamilyMainBadges)
      * @param family le nom de la famille (gueudelot, guyomard, guibert)
      */
     async getFamilyBadges(family: string) {
         try {
-            const maxYear = getMaxArchiveEdition();
-            const last3Years = [maxYear - 2, maxYear - 1, maxYear].filter(y => y >= 2006);
-
-            // Récupérer tous les utilisateurs de la famille
-            const userRepo = getRepository(User);
-            const users = await userRepo
-                .createQueryBuilder('user')
-                .innerJoin('user.person', 'person')
-                .where('LOWER(person.rootFamily) = LOWER(:family)', { family })
-                .andWhere('user.isActive = :isActive', { isActive: true })
-                .select(['user.id', 'user.username', 'person.rootFamily', 'person.sex'])
-                .getMany();
-
-            // Pour chaque utilisateur, récupérer ses badges récents
-            const familyMembersData = [];
-            const frequency = await this.getBadgeFrequency();
-
-            for (const user of users) {
-                // Vérifier si l'utilisateur a participé aux AGPA ces 3 dernières années
-                let hasParticipated = false;
-                const allBadges = [];
-                const sex = user.person?.sex as unknown as string;
-
-                for (const year of last3Years) {
-                    const profiles = await this.getVoteProfiles(year);
-
-                    if (profiles && profiles[user.id]) {
-                        hasParticipated = true;
-                        const userProfiles = profiles[user.id];
-
-                        // Collecter tous les badges de cette année
-                        if (userProfiles.voterProfile) {
-                            allBadges.push({
-                                badge: userProfiles.voterProfile.badge,
-                                title: badgeTitle(userProfiles.voterProfile.badge, sex),
-                                type: 'voter',
-                                year,
-                                icon: userProfiles.voterProfile.icon,
-                                description: userProfiles.voterProfile.description,
-                                color: userProfiles.voterProfile.color
-                            });
-                        }
-
-                        if (userProfiles.photographerProfile) {
-                            allBadges.push({
-                                badge: userProfiles.photographerProfile.badge,
-                                title: badgeTitle(userProfiles.photographerProfile.badge, sex),
-                                type: 'photographer',
-                                year,
-                                icon: userProfiles.photographerProfile.icon,
-                                description: userProfiles.photographerProfile.description,
-                                color: userProfiles.photographerProfile.color
-                            });
-                        }
-
-                        if (userProfiles.comboProfile) {
-                            allBadges.push({
-                                badge: userProfiles.comboProfile.badge,
-                                title: badgeTitle(userProfiles.comboProfile.badge, sex),
-                                type: 'combo',
-                                year,
-                                icon: userProfiles.comboProfile.icon,
-                                description: userProfiles.comboProfile.description,
-                                color: userProfiles.comboProfile.color
-                            });
-                        }
-                    }
-                }
-
-                // Si l'utilisateur a participé, l'ajouter à la liste avec TOUS ses badges
-                if (hasParticipated && allBadges.length > 0) {
-                    // Tri des badges du plus remarquable au plus commun, puis par année
-                    allBadges.sort((a, b) =>
-                        badgeRarityRank(a.badge, frequency) - badgeRarityRank(b.badge, frequency) || b.year - a.year);
-
-                    // Dédupliquer les badges : garder seulement la version la plus récente de chaque badge unique
-                    const uniqueBadgesMap = new Map<string, any>();
-                    for (const badge of allBadges) {
-                        const badgeKey = `${badge.badge}_${badge.type}`; // Clé unique par nom + type
-                        if (!uniqueBadgesMap.has(badgeKey)) {
-                            uniqueBadgesMap.set(badgeKey, badge); // Garde le premier (le plus récent grâce au tri)
-                        }
-                    }
-                    const uniqueBadges = Array.from(uniqueBadgesMap.values());
-
-                    familyMembersData.push({
-                        userId: user.id,
-                        username: user.username,
-                        allBadges: uniqueBadges, // Badges uniques pour l'affichage
-                        totalBadges: uniqueBadges.length
-                    });
-                }
-            }
-
-            // Tri par nombre de badges décroissant, puis par nom
-            familyMembersData.sort((a, b) => {
-                if (b.totalBadges !== a.totalBadges) {
-                    return b.totalBadges - a.totalBadges;
-                }
-                return a.username.localeCompare(b.username);
-            });
-
-            // Attribution intelligente des badges pour garantir la diversité
-            // Chaque membre doit avoir un badge différent au sein de la famille
-            // Note: les badges sont déjà uniques par membre (pas de doublons d'années)
-            const usedBadges = new Set<string>();
-            const familyMembers = [];
-
-            for (const memberData of familyMembersData) {
-                // Chercher le badge le plus prioritaire qui n'est pas déjà utilisé
-                let selectedBadge = null;
-
-                for (const badge of memberData.allBadges) {
-                    const badgeKey = `${badge.badge}_${badge.type}`; // Clé sans année (déjà unique)
-                    if (!usedBadges.has(badgeKey)) {
-                        selectedBadge = badge;
-                        usedBadges.add(badgeKey);
-                        break;
-                    }
-                }
-
-                // Si tous les badges sont déjà pris, prendre le premier quand même
-                // (cas très rare où il y a plus de membres que de badges uniques)
-                if (!selectedBadge && memberData.allBadges.length > 0) {
-                    selectedBadge = memberData.allBadges[0];
-                }
-
-                familyMembers.push({
-                    userId: memberData.userId,
-                    username: memberData.username,
-                    mainBadge: selectedBadge,
-                    totalBadges: memberData.totalBadges,
-                    allBadges: memberData.allBadges // Inclure TOUS les badges pour l'affichage détaillé
-                });
-            }
-
+            const { last3Years, members } = await this.computeFamilyMainBadges(family);
             return {
                 success: true,
                 family,
-                members: familyMembers,
+                members,
                 last3Years
             };
         } catch (error) {
@@ -1749,6 +1769,110 @@ class AgpaService {
                 members: []
             };
         }
+    }
+
+    /**
+     * Livre de famille : les personnes d'une famille regroupées en générations et en foyers,
+     * chacune avec sa photo et son titre principal (cf. computeFamilyMainBadges) ; pour les anciens participants
+     * sans badge sur les 3 dernières éditions, le plus rare de leur dernière édition avec badge
+     * @param family le nom de la famille (gueudelot, guyomard, guibert)
+     */
+    async getFamilyBook(family: string) {
+        const familyKey = (family ?? "").toLowerCase();
+        if (!FAMILY_BOOK_FAMILIES.includes(familyKey)) {
+            throw new BadRequestError(`Famille inconnue : ${family}`);
+        }
+
+        const rows: any[] = await this.catRepo.query(`
+            SELECT p.id, p.firstname, p.lastname, p.sex, p."dateOfBirth", p."dateOfDeath", p."rootFamily",
+                p."fatherId", p."motherId", p."spouseId", p.trombis, u.id as "userId"
+            FROM person p
+            LEFT JOIN public."user" u ON u."personId" = p.id
+            ORDER BY p.id, u."isActive" DESC, u.id
+        `);
+        // Une personne peut être liée à plusieurs comptes : on garde le premier (actif de préférence)
+        const persons = new Map<number, any>();
+        rows.forEach(row => persons.has(row.id) || persons.set(row.id, row));
+
+        // Seules les personnes qui ont un compte figurent dans le livre (les ancêtres sans compte
+        // n'ont jamais participé aux AGPA, mais servent de lien entre les générations)
+        const book = buildFamilyBook(Array.from(persons.values()), familyKey, p => !!p.userId);
+        const households = [...book.generations.flatMap(g => g.households), ...book.others];
+
+        // Titres principaux : chaque personne reçoit celui calculé dans sa propre famille
+        const placedFamilies = new Set<string>([familyKey]);
+        households.forEach(h => h.members.forEach(m => {
+            const f = (m.rootFamily ?? "").toLowerCase();
+            if (m.userId && FAMILY_BOOK_FAMILIES.includes(f)) placedFamilies.add(f);
+        }));
+        const profilesByYear = new Map<number, Record<string, UserProfiles>>();
+        const titles = new Map<number, any>();
+        let last3Years: number[] = [];
+        for (const f of placedFamilies) {
+            const result = await this.computeFamilyMainBadges(f, profilesByYear);
+            if (f === familyKey) last3Years = result.last3Years;
+            result.members.forEach(m => m.mainBadge && !titles.has(m.userId) && titles.set(m.userId, m.mainBadge));
+        }
+
+        // Anciens participants (décédés, partis…) sans badge sur les 3 dernières éditions : leur dernier titre
+        const sexByUser = new Map<number, string>();
+        households.forEach(h => h.members.forEach(m => m.userId && sexByUser.set(m.userId, m.sex)));
+        const withoutTitle = Array.from(sexByUser.keys()).filter(userId => !titles.has(userId));
+        if (withoutTitle.length > 0) {
+            const frequency = await this.getBadgeFrequency();
+            const rows: any[] = await this.catRepo.query(`
+                SELECT "userId", year, "badgeName", "badgeType" FROM agpa_user_badge
+                WHERE year >= ${BADGES_FIRST_YEAR} AND "userId" = ANY($1)
+            `, [withoutTitle]);
+            const lastBadges = new Map<number, any[]>();
+            rows.forEach(row => {
+                const current = lastBadges.get(row.userId);
+                if (!current || row.year > current[0].year) lastBadges.set(row.userId, [row]);
+                else if (row.year === current[0].year) current.push(row);
+            });
+            lastBadges.forEach((badges, userId) => {
+                const best = badges.sort((a, b) => badgeRarityRank(a.badgeName, frequency) - badgeRarityRank(b.badgeName, frequency))[0];
+                const meta = getBadgeMetadata(best.badgeName);
+                titles.set(userId, {
+                    badge: best.badgeName,
+                    title: badgeTitle(best.badgeName, sexByUser.get(userId)),
+                    type: best.badgeType,
+                    icon: meta?.icon ?? "fas fa-award",
+                    color: meta?.color ?? "#c9a24a",
+                    year: best.year
+                });
+            });
+        }
+
+        const urlFiles = process.env.URL_FILES ?? "/files/";
+        const toPortrait = (p: any) => {
+            const trombis = Array.isArray(p.trombis) ? p.trombis.filter((t: any) => Number.isInteger(+t?.year)) : [];
+            const lastTrombi = trombis.length > 0 ? trombis.reduce((a: any, b: any) => (+b.year > +a.year ? b : a)) : null;
+            const badge = p.userId ? titles.get(p.userId) : null;
+            return {
+                id: p.id,
+                firstname: p.firstname,
+                lastname: p.lastname,
+                sex: p.sex,
+                birthYear: yearOf(p.dateOfBirth),
+                deathYear: yearOf(p.dateOfDeath),
+                photo: lastTrombi
+                    ? `${urlFiles}trombi/mini/${p.id}_${lastTrombi.year}.jpg`
+                    : p.userId ? `${urlFiles}avatars/${String(p.userId).padStart(3, "0")}.png` : null,
+                userId: p.userId ?? null,
+                title: badge
+                    ? { badge: badge.badge, title: badge.title, type: badge.type, icon: badge.icon, color: badge.color, year: badge.year }
+                    : null
+            };
+        };
+        const toHousehold = (h: { members: any[] }) => ({ members: h.members.map(toPortrait) });
+
+        return {
+            family: familyKey,
+            last3Years,
+            generations: book.generations.map(g => ({ index: g.index, households: g.households.map(toHousehold) })),
+            others: book.others.map(toHousehold)
+        };
     }
 
     /**
