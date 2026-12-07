@@ -48,6 +48,12 @@ const AGPA_THUMB_MIN_SIDE = 600;
 export type AgpaAlgorithmVersion = "V2010" | "V2026";
 
 // Colonnes du fichier palmares.csv de l'export « Données »
+/**
+ * Dernière édition attribuée avec l'algorithme V2010 : ses AGPA (et ceux des éditions antérieures)
+ * sont figés et ne sont jamais recalculés.
+ */
+const LAST_V2010_EDITION = 2025;
+
 const PALMARES_EXPORT_COLUMNS = ["year", "userId", "username", "diamond", "gold", "sylver", "bronze", "nominated", "honor", "points"];
 
 /**
@@ -1874,26 +1880,28 @@ class AgpaService {
     }
 
     /**
-     * Recalcule les scores, les awards et les badges pour toutes les éditions existantes
-     * Cette méthode SUPPRIME et RECALCULE :
-     * - Les scores (V2010 et V2026)
-     * - Les awards de l'année (supprimés puis recréés avec l'algo choisi)
-     * - Les badges de l'année (supprimés puis recréés)
+     * Recalcule le palmarès V2026 de toutes les éditions (algorithme V2026 uniquement).
+     *
+     * Pour chaque année :
+     * - les scores et classements V2026 des photos (scoreV2026, rankingV2026, scoreDetails) sont recalculés ;
+     * - les colonnes V2010 des photos (votes, score, scoreV2010, rankingV2010...) ne sont JAMAIS modifiées ;
+     * - les AGPA et badges ne sont recalculés que pour les éditions attribuées en V2026
+     *   (postérieures à LAST_V2010_EDITION et dont tous les AGPA en base sont en V2026).
+     *   Les AGPA V2010 (2006-2025) ne sont jamais supprimés ni recréés.
      *
      * @param fromYear année de début (défaut: 2006)
      * @param toYear année de fin (défaut: année courante)
-     * @param algorithm l'algorithme à utiliser pour les awards (V2010 ou V2026, défaut: V2026)
      * @returns un résumé du recalcul pour chaque année
      */
     async recalculateAllEditions(
         fromYear: number = 2006,
-        toYear: number = new Date().getFullYear(),
-        algorithm: AgpaAlgorithmVersion = "V2026"
+        toYear: number = new Date().getFullYear()
     ) {
         const results: Array<{
             year: number;
             success: boolean;
             photosUpdated: number;
+            awardsStatus?: "recalculated" | "protected" | "none";
             awardsDeleted?: number;
             awardsCreated?: number;
             badgesCreated?: number;
@@ -1901,11 +1909,11 @@ class AgpaService {
             error?: string;
         }> = [];
 
-        logger.info(`Début du recalcul ${algorithm} pour les éditions ${fromYear} à ${toYear}`);
+        logger.info(`Début du recalcul V2026 pour les éditions ${fromYear} à ${toYear}`);
 
         for (let year = fromYear; year <= toYear; year++) {
             try {
-                logger.info(`Recalcul ${algorithm} pour l'année ${year}...`);
+                logger.info(`Recalcul V2026 pour l'année ${year}...`);
 
                 // Récupérer le contexte de l'année
                 let context = await getMetaData(year, true);
@@ -1924,28 +1932,58 @@ class AgpaService {
                 // Vérifier les votes
                 context = await p4CheckVotes(context);
 
-                // Calculer les scores V2010 (nécessaire pour initialiser ctx.photos)
+                // Initialise ctx.photos et le nombre de votes valides (en mémoire uniquement : rien n'est écrit en V2010)
                 context = await p4ComputeNotes(context);
 
-                // Calculer les scores V2026 (toujours calculé pour avoir les détails)
+                // Calculer les scores V2026
                 context = await computeScoresV2026(context);
 
-                // Attribution des AGPA selon l'algorithme choisi
-                if (algorithm === "V2026") {
-                    context = await p4AgpaAttributionV2026(context);
-                    context = await p4DiamondAttributionV2026(context);
-                    context = await p4HonorAttributionV2026(context);
-                } else {
-                    context = await p4AgpaAttribution(context);
-                    context = await p4DiamondAttribution(context);
-                    context = await p4HonorAttribution(context);
+                // Sauvegarder uniquement les colonnes V2026 des photos
+                const updateQueries: string[] = [];
+                for (const photoId in context.photos) {
+                    const photo = context.photos[photoId];
+                    const scoreDetailsJson = photo.scoreDetails
+                        ? `'${JSON.stringify(photo.scoreDetails).replace(/'/g, "''")}'`
+                        : "NULL";
+                    updateQueries.push(`
+                        UPDATE agpa_photo SET
+                            "scoreV2026" = ${photo.scoreV2026 ?? "NULL"},
+                            "rankingV2026" = ${photo.rankingV2026 ?? "NULL"},
+                            "scoreDetails" = ${scoreDetailsJson}
+                        WHERE id = ${photo.id}
+                    `);
+                }
+                if (updateQueries.length > 0) {
+                    await this.photoRepo.query(updateQueries.join(";"));
+                }
+                const photosUpdated = updateQueries.length;
+
+                // Les AGPA ne sont recalculés que pour les éditions attribuées en V2026
+                const existing = await this.catRepo.query(
+                    `SELECT "algorithmVersion", COUNT(*)::int AS count FROM agpa_award WHERE year = $1 GROUP BY "algorithmVersion"`,
+                    [year]
+                );
+                const hasV2010Awards = existing.some(r => r.algorithmVersion !== "V2026");
+                const hasV2026Awards = existing.some(r => r.algorithmVersion === "V2026");
+
+                if (year <= LAST_V2010_EDITION || hasV2010Awards || !hasV2026Awards) {
+                    const awardsStatus = year <= LAST_V2010_EDITION || hasV2010Awards ? "protected" : "none";
+                    results.push({ year, success: true, photosUpdated, awardsStatus });
+                    logger.info(`Année ${year}: ${photosUpdated} photos (scores V2026), AGPA ${awardsStatus === "protected" ? "protégés (V2010)" : "non attribués"}`);
+                    continue;
                 }
 
-                // Supprimer les awards existants pour cette année
-                logger.info(`Suppression des awards existants pour ${year}...`);
-                const deleteResult = await this.catRepo.query(`DELETE FROM agpa_award WHERE year = ${year}`);
-                const awardsDeleted = deleteResult?.rowCount || 0;
-                logger.info(`${awardsDeleted} awards supprimés pour ${year}`);
+                context = await p4AgpaAttributionV2026(context);
+                context = await p4DiamondAttributionV2026(context);
+                context = await p4HonorAttributionV2026(context);
+
+                // Supprimer les awards V2026 existants pour cette année
+                const deleteResult = await this.catRepo.query(
+                    `DELETE FROM agpa_award WHERE year = $1 AND "algorithmVersion" = 'V2026'`,
+                    [year]
+                );
+                const awardsDeleted = deleteResult?.[1] ?? deleteResult?.rowCount ?? 0;
+                logger.info(`${awardsDeleted} awards V2026 supprimés pour ${year}`);
 
                 // Collecter les nouveaux awards
                 let awards = [];
@@ -1975,51 +2013,16 @@ class AgpaService {
                     const sqlValues = [];
                     for (const a of awards) {
                         if (a.categoryId === -1) {
-                            sqlValues.push(`(${year}, ${a.categoryId}, ${a.userId}, NULL, '${a.award}', '${algorithm}', ${palmaresPoints(a.award, year)})`);
+                            sqlValues.push(`(${year}, ${a.categoryId}, ${a.userId}, NULL, '${a.award}', 'V2026', ${palmaresPoints(a.award, year)})`);
                         } else {
-                            sqlValues.push(`(${year}, ${a.categoryId}, ${a.userId}, ${a.photoId}, '${a.award}', '${algorithm}', ${palmaresPoints(a.award, year)})`);
+                            sqlValues.push(`(${year}, ${a.categoryId}, ${a.userId}, ${a.photoId}, '${a.award}', 'V2026', ${palmaresPoints(a.award, year)})`);
                         }
                     }
                     await this.catRepo.query(
                         `INSERT INTO agpa_award (year, "categoryId", "userId", "photoId", award, "algorithmVersion", points) VALUES ${sqlValues.join(",")};`
                     );
                     awardsCreated = awards.length;
-                    logger.info(`${awardsCreated} awards créés pour ${year} (algo ${algorithm})`);
-                }
-
-                // Sauvegarder les scores en base (V2010 et V2026)
-                let photosUpdated = 0;
-                const updateQueries: string[] = [];
-
-                for (const photoId in context.photos) {
-                    const photo = context.photos[photoId];
-                    const scoreDetailsJson = photo.scoreDetails
-                        ? `'${JSON.stringify(photo.scoreDetails).replace(/'/g, "''")}'`
-                        : 'NULL';
-
-                    // Calcul du ranking V2010
-                    const rankingV2010 = context.photosOrder
-                        ? context.photosOrder.findIndex(e => e === photo.id) + 1
-                        : null;
-
-                    updateQueries.push(`
-                        UPDATE agpa_photo SET
-                            "rankingV2010" = ${rankingV2010 ?? 'NULL'},
-                            votes = ${photo.votes ?? 'NULL'},
-                            "votesTitle" = ${photo.votesTitle ?? 'NULL'},
-                            score = ${photo.score ?? 'NULL'},
-                            "scoreV2010" = ${photo.gscore ?? 'NULL'},
-                            "scoreV2026" = ${photo.scoreV2026 ?? 'NULL'},
-                            "rankingV2026" = ${photo.rankingV2026 ?? 'NULL'},
-                            "scoreDetails" = ${scoreDetailsJson}
-                        WHERE id = ${photo.id}
-                    `);
-                    photosUpdated++;
-                }
-
-                // Exécuter les mises à jour par batch
-                if (updateQueries.length > 0) {
-                    await this.photoRepo.query(updateQueries.join(";"));
+                    logger.info(`${awardsCreated} awards V2026 créés pour ${year}`);
                 }
 
                 // Recalculer les badges pour cette année
@@ -2042,6 +2045,7 @@ class AgpaService {
                     year,
                     success: true,
                     photosUpdated,
+                    awardsStatus: "recalculated",
                     awardsDeleted,
                     awardsCreated,
                     badgesCreated,
@@ -2051,7 +2055,7 @@ class AgpaService {
                 logger.info(`Année ${year}: ${photosUpdated} photos, ${awardsCreated} awards, ${badgesCreated} badges`);
 
             } catch (error) {
-                logger.error(`Erreur lors du recalcul ${algorithm} pour l'année ${year}:`, error);
+                logger.error(`Erreur lors du recalcul V2026 pour l'année ${year}:`, error);
                 results.push({
                     year,
                     success: false,
@@ -2068,11 +2072,11 @@ class AgpaService {
         const totalAwardsCreated = results.reduce((sum, r) => sum + (r.awardsCreated || 0), 0);
         const totalBadges = results.reduce((sum, r) => sum + (r.badgesCreated || 0), 0);
 
-        logger.info(`Recalcul ${algorithm} terminé: ${successCount}/${results.length} années, ${totalPhotos} photos, ${totalAwardsCreated} awards, ${totalBadges} badges`);
+        logger.info(`Recalcul V2026 terminé: ${successCount}/${results.length} années, ${totalPhotos} photos, ${totalAwardsCreated} awards, ${totalBadges} badges`);
 
         return {
             summary: {
-                algorithm,
+                algorithm: "V2026",
                 yearsProcessed: results.length,
                 yearsSuccess: successCount,
                 yearsFailed: results.length - successCount,

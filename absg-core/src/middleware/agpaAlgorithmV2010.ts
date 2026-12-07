@@ -79,7 +79,7 @@ export async function p4CheckVotes(ctx) {
     const repo = getRepository(AgpaVote);
 
     // Récupérer votes, avec les données des photos associées
-    const sql = `SELECT v.*, p."categoryId" as "pCategoryId", p."userId" as "pUserId", p.year as "pYear", p.title, u.username, a."dateOfBirth" 
+    const sql = `SELECT v.*, p."categoryId" as "pCategoryId", p."userId" as "pUserId", p.year as "pYear", p.title, u.username, u."rootFamily", a."dateOfBirth"
         FROM agpa_vote v, agpa_photo p, "user" u, person a 
         WHERE v.year=${ctx.year}
         AND p.id = v."photoId" 

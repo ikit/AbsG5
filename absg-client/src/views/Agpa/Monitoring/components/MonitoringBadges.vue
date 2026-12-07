@@ -175,7 +175,7 @@
         >
           fas fa-sync-alt
         </v-icon>
-        Recalcul de l'édition en cours
+        Recalcul du palmarès V2026
       </v-card-title>
       <v-card-text>
         <v-alert
@@ -184,29 +184,15 @@
           class="mb-4"
         >
           <div class="text-body-2">
-            <strong>Attention :</strong> cette action recalcule les scores, les AGPA et les badges de l'édition {{ recalcYear }}
-            et remplace ceux déjà enregistrés. Les éditions passées ne sont jamais recalculées :
-            leurs résultats restent tels qu'ils ont été proclamés.
+            <strong>Attention :</strong> cette action recalcule les scores et classements V2026 de toutes les éditions
+            (2006 à {{ recalcYear }}). Les AGPA et les badges ne sont recalculés que pour les éditions attribuées en V2026.
+            Les AGPA et classements V2010 (2006-2025) ne sont jamais modifiés.
           </div>
         </v-alert>
 
         <v-row>
           <v-col
             cols="12"
-            md="4"
-          >
-            <v-select
-              v-model="recalcAlgorithm"
-              :items="algorithmOptions"
-              item-title="title"
-              item-value="value"
-              label="Algorithme"
-              density="comfortable"
-            />
-          </v-col>
-          <v-col
-            cols="12"
-            md="8"
             class="d-flex align-center"
           >
             <v-btn
@@ -218,7 +204,7 @@
               <v-icon start>
                 fas fa-calculator
               </v-icon>
-              Recalculer l'édition {{ recalcYear }}
+              Recalculer le palmarès V2026
             </v-btn>
           </v-col>
         </v-row>
@@ -234,7 +220,9 @@
         >
           <div class="text-body-2">
             <div class="font-weight-bold mb-2">
-              {{ recalcResult.summary.yearsFailed === 0 ? `Édition ${recalcYear} recalculée` : `Échec du recalcul de l'édition ${recalcYear}` }}
+              {{ recalcResult.summary.yearsFailed === 0
+                ? `Palmarès V2026 recalculé (${recalcResult.summary.yearsProcessed} éditions)`
+                : `Échec du recalcul pour ${recalcResult.summary.yearsFailed} édition(s)` }}
             </div>
 
             <div v-if="recalcResult.error">
@@ -257,6 +245,17 @@
                 <strong>Badges:</strong> {{ recalcResult.summary.totalBadgesCreated }}
               </div>
             </div>
+            <ul
+              v-if="recalcResult.details"
+              class="pl-4 mt-2 text-caption"
+            >
+              <li
+                v-for="d in recalcResult.details"
+                :key="d.year"
+              >
+                {{ d.year }} : {{ d.success ? `${d.photosUpdated} photos, AGPA ${awardsStatusLabel(d.awardsStatus)}` : `erreur (${d.error})` }}
+              </li>
+            </ul>
           </div>
         </v-alert>
       </v-card-text>
@@ -282,16 +281,11 @@ export default {
     isComputingAll: false,
     result: null,
 
-    // Recalcul de l'édition en cours (le serveur ne recalcule que celle-ci)
-    recalcAlgorithm: 'V2026',
+    // Recalcul du palmarès V2026 (les AGPA V2010 ne sont jamais modifiés)
     isRecalculating: false,
     recalcResult: null,
 
-    currentYear: new Date().getFullYear(),
-    algorithmOptions: [
-      { title: 'V2026 (Familles)', value: 'V2026' },
-      { title: 'V2010 (Classique)', value: 'V2010' }
-    ]
+    currentYear: new Date().getFullYear()
   }),
   computed: {
     // Dernière édition commencée : une édition démarre le 1er octobre et dure jusqu'à fin septembre suivant
@@ -359,15 +353,19 @@ export default {
       }
     },
 
+    awardsStatusLabel(status) {
+      if (status === 'recalculated') return 'recalculés (V2026)';
+      if (status === 'protected') return 'inchangés (V2010)';
+      return 'non attribués';
+    },
+
     async recalculateAll() {
-      if (!window.confirm(`Recalculer l'édition ${this.recalcYear} ? Ses scores, AGPA et badges seront remplacés.`)) return;
+      if (!window.confirm('Recalculer le palmarès V2026 de toutes les éditions ? Les AGPA V2010 ne seront pas modifiés.')) return;
       this.isRecalculating = true;
       this.recalcResult = null;
 
       try {
-        const response = await axios.post('/api/agpa/recalculate', {
-          algorithm: this.recalcAlgorithm
-        });
+        const response = await axios.post('/api/agpa/recalculate');
         this.recalcResult = parseAxiosResponse(response);
       } catch (error) {
         this.recalcResult = {

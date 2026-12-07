@@ -10,6 +10,8 @@ L'algorithme V2026 calcule le score de chaque photo en **moyennant les classemen
 
 ### Étape 1 : Agrégation des votes par famille
 
+Seuls les votes des **jurés valides** sont pris en compte, comme pour l'algorithme V2010 : un juré dont les votes d'une catégorie sont rejetés (moins de 12 ans, nombre de points hors des bornes, vote pour ses propres photos, mauvaise catégorie ou mauvaise année) ne compte pas dans cette catégorie. Les votes « meilleur titre » ne comptent pas.
+
 Pour chaque photo, on calcule :
 - **Nombre de votes** reçus de chaque famille (Gueudelot, Guibert, Guyomard)
 - **Nombre de points** reçus de chaque famille (somme des scores 1 ou 2)
@@ -83,7 +85,9 @@ Si une famille n'a pas voté dans une catégorie :
 
 ### Règle de vote
 
-Seul l'**auteur** ne peut pas voter pour ses propres photos. Les membres d'une même famille peuvent voter les uns pour les autres.
+Seuls les votes valides comptent (cf. étape 1) : l'**auteur** ne peut pas voter pour ses propres photos, les moins de 12 ans et les jurés au nombre de points insuffisant ou excessif ne sont pas comptés. Les membres d'une même famille peuvent voter les uns pour les autres.
+
+Le nombre de votes utilisé pour départager les ex æquo est donc le même partout : celui des jurés valides.
 
 Exemple : Si Jean Gueudelot a posté une photo, les autres Gueudelot peuvent voter pour cette photo, mais pas Jean lui-même.
 

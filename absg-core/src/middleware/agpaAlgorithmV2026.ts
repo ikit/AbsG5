@@ -57,33 +57,30 @@ interface PhotoCalcData {
  * 4. Avantage à la photo dont l'auteur a le plus petit palmarès sur les 3 éditions précédentes
  * 5. Tirage au sort
  *
- * Règle de vote : Seul l'auteur ne peut pas voter pour ses propres photos.
- * Les membres d'une même famille peuvent voter les uns pour les autres.
+ * Règle de vote : seuls les votes des jurés jugés valides par p4CheckVotes sont pris en compte
+ * (12 ans révolus, nombre de points dans les bornes, pas de vote pour ses propres photos, etc.),
+ * comme pour l'algorithme V2010. Les membres d'une même famille peuvent voter les uns pour les autres.
+ *
+ * Prérequis : p4CheckVotes doit avoir été appelé sur le contexte (ctx.categories[catId].votes).
  */
 export async function computeScoresV2026(ctx: any): Promise<any> {
     const repo = getRepository(AgpaVote);
 
-    // Étape 1 : Récupérer tous les votes valides avec la famille du votant
-    const votesQuery = `
-        SELECT
-            v.id as "voteId",
-            v."photoId",
-            v."userId" as "voterId",
-            v.score,
-            v."categoryId",
-            p."userId" as "authorId",
-            p."categoryId" as "photoCategoryId",
-            u."rootFamily" as "voterFamily"
-        FROM agpa_vote v
-        INNER JOIN agpa_photo p ON p.id = v."photoId"
-        INNER JOIN "user" u ON u.id = v."userId"
-        WHERE v.year = $1
-        AND v.score > 0
-        AND p.error IS NULL
-        AND v."userId" != p."userId"
-    `;
-
-    const votes = await repo.query(votesQuery, [ctx.year]);
+    // Étape 1 : Récupérer les votes "étoile" des jurés valides (déjà vérifiés par p4CheckVotes)
+    const votes: { photoId: number; score: number; voterFamily: string }[] = [];
+    for (const catId in ctx.categories) {
+        if (+catId <= 0) continue; // Catégories spéciales (meilleur titre, etc.) exclues
+        const judges = ctx.categories[catId].votes;
+        if (!Array.isArray(judges)) continue;
+        for (const judge of judges) {
+            if (!judge.valid) continue;
+            for (const vote of judge.votes) {
+                if (vote.score > 0) {
+                    votes.push({ photoId: vote.photoId, score: vote.score, voterFamily: vote.rootFamily });
+                }
+            }
+        }
+    }
 
     // Étape 2 : Récupérer toutes les photos de l'année
     const photosQuery = `
@@ -125,10 +122,6 @@ export async function computeScoresV2026(ctx: any): Promise<any> {
 
         const family = vote.voterFamily as FamilyName;
         if (!FAMILIES.includes(family)) continue;
-
-        // Seule la catégorie du vote correspondant à la catégorie de la photo est prise en compte
-        // (sauf catégorie -3 meilleur titre qui peut voter pour n'importe quelle photo)
-        if (vote.categoryId !== vote.photoCategoryId && vote.categoryId !== -3) continue;
 
         photo.families[family].votes += 1;
         photo.families[family].points += vote.score;

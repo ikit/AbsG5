@@ -7,7 +7,6 @@ import {
     Authorized,
     CurrentUser,
     Post,
-    Body,
     Req,
     Res
 } from "routing-controllers";
@@ -385,20 +384,17 @@ export class AgpaController {
     }
 
     /**
-     * Recalcule les scores, awards et badges de l'édition en cours (admin only).
-     * Seule la dernière édition commencée peut être recalculée : les résultats des éditions passées
-     * restent tels qu'ils ont été calculés et ne sont jamais réécrits.
-     * @param algorithm l'algorithme à utiliser (V2010 ou V2026, défaut: V2026)
+     * Recalcule le palmarès V2026 de toutes les éditions (admin only).
+     * Seuls les scores et classements V2026 sont recalculés ; les AGPA ne le sont que pour les éditions
+     * attribuées en V2026. Les AGPA et classements V2010 (2006-2025) ne sont jamais modifiés.
      * @param user l'utilisateur qui effectue la demande
      */
     @Post("/recalculate")
-    async recalculate(@Body() body: { algorithm?: string }, @CurrentUser() user: User) {
+    async recalculate(@CurrentUser() user: User) {
         if (!user.is("admin")) {
             throw new Error("Accès refusé - Admin uniquement");
         }
-        const year = getLastStartedEdition();
-        const algo: AgpaAlgorithmVersion = body?.algorithm === "V2010" ? "V2010" : "V2026";
-        return agpaService.recalculateAllEditions(year, year, algo);
+        return agpaService.recalculateAllEditions(2006, getLastStartedEdition());
     }
 
     /**
