@@ -327,24 +327,24 @@
             <li>Pour chaque photo, les votes et points sont comptabilisés séparément pour chaque famille;</li>
             <li>Dans chaque catégorie, un classement est établi pour chaque famille en fonction des points attribués par ses membres;</li>
             <li>Le rang moyen des trois familles est calculé pour chaque photo;</li>
-            <li>Ce rang moyen est converti en score sur 100 (100 = meilleur, 0 = dernier).</li>
+            <li>Ce rang moyen est converti en score sur 100 (100 = classée 1re par toutes les familles, 0 = classée dernière par toutes les familles).</li>
           </ol>
 
           <p><strong>Formule de conversion :</strong></p>
           <v-card class="rules-formula-card">
-            Score = 100 × (RangMax - RangMoyen) / (RangMax - RangMin)
+            Score = 100 × (1 - (RangMoyen - 1) / (NbPhotos - 1))
           </v-card>
 
           <table class="rules-info-table rules-info-table--spaced">
             <tbody>
               <tr><td><i>RangMoyen</i></td><td>moyenne des rangs attribués par les trois familles</td></tr>
-              <tr><td><i>RangMin</i></td><td>meilleur rang moyen de la catégorie (généralement proche de 1)</td></tr>
-              <tr><td><i>RangMax</i></td><td>plus mauvais rang moyen de la catégorie</td></tr>
+              <tr><td><i>NbPhotos</i></td><td>nombre de photos de la catégorie</td></tr>
             </tbody>
           </table>
 
           <p>
-            Le score est arrondi à l'unité. Dans chaque catégorie, la photo la mieux classée obtient donc 100 et la moins bien classée 0.
+            Le score est arrondi à l'unité. Une photo n'obtient 100 que si elle est classée 1re par chacune des familles :
+            la note d'une photo traduit donc sa place dans sa catégorie, et non son écart avec la meilleure photo.
           </p>
 
           <p>
@@ -353,10 +353,9 @@
           </p>
 
           <p>
-            <strong>Votes pris en compte :</strong> le classement par famille utilise toutes les étoiles attribuées dans la catégorie
-            de la photo, y compris celles des jurés de moins de 12 ans et celles des jurés qui n'ont pas attribué le bon nombre de points
-            (cf. II.4.). Ces conditions de validité servent uniquement au décompte du nombre de votes reçus par chaque photo
-            (utilisé pour départager les ex-æquo et pour l'AGPA de diamant de la meilleure photo) et au vote du meilleur titre.
+            <strong>Votes pris en compte :</strong> seuls les votes valides comptent (cf. II.4.) : les étoiles des jurés de moins de 12 ans
+            et celles des jurés qui n'ont pas attribué le bon nombre de points dans une catégorie ne sont pas prises en compte,
+            ni pour le classement par famille, ni pour le nombre de votes servant à départager les ex-æquo.
           </p>
 
           <p>

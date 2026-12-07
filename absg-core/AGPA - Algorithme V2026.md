@@ -51,24 +51,24 @@ Photo A :
 
 ### Étape 4 : Conversion en score 0-100
 
-Le rang moyen est converti en pourcentage :
-- **100** = meilleure photo (rang moyen le plus bas)
-- **0** = dernière photo (rang moyen le plus haut)
+Le rang moyen est converti en note sur 100, à partir du nombre de photos de la catégorie :
 
 ```
-Score = 100 × (rangMax - rangMoyen) / (rangMax - rangMin)
+Note = 100 × (1 - (rangMoyen - 1) / (nbPhotos - 1))
 ```
 
-Où :
-- `rangMin` = rang moyen minimal de la catégorie (meilleure photo)
-- `rangMax` = rang moyen maximal de la catégorie (pire photo)
+- **100** = photo classée 1re par toutes les familles (rang moyen = 1)
+- **0** = photo classée dernière par toutes les familles (rang moyen = nbPhotos)
+
+La note est arrondie à l'unité, sans jamais donner 100 à une photo dont le rang moyen dépasse 1. Une catégorie d'une seule photo donne 100.
 
 **Exemple** :
 ```
 Catégorie avec 10 photos :
-  - Photo A : rang moyen = 1.5 → Score = 100
-  - Photo B : rang moyen = 5.0 → Score = 58
-  - Photo C : rang moyen = 9.0 → Score = 0
+  - Photo A : rang moyen = 1.0 → Note = 100
+  - Photo B : rang moyen = 1.5 → Note = 94
+  - Photo C : rang moyen = 5.0 → Note = 56
+  - Photo D : rang moyen = 9.0 → Note = 11
 ```
 
 ---
@@ -116,8 +116,8 @@ Si deux photos ont le même rang moyen, on départage par :
 
         // Résultat
         avgRank: number;        // Rang moyen des 3 familles
-        rankMin: number;        // Meilleur rang moyen de la catégorie
-        rankMax: number;        // Pire rang moyen de la catégorie
+        rankMin: number;        // Meilleur rang moyen de la catégorie (informatif)
+        rankMax: number;        // Pire rang moyen de la catégorie (informatif)
         rankInCategory: number; // Classement dans la catégorie (1 = 1er)
 
         calculatedAt: string;
@@ -187,15 +187,20 @@ Catégorie "Portrait" avec 4 photos :
 
 ### Conversion en score 0-100
 
-- Rang min = 2.00 (Photo B)
-- Rang max = 3.00 (Photo D)
-
 ```
-Score = 100 × (rangMax - rangMoyen) / (rangMax - rangMin)
+Note = 100 × (1 - (rangMoyen - 1) / (nbPhotos - 1)),  nbPhotos = 4
 ```
 
 | Photo | Rang moyen | Calcul | Score V2026 |
 |-------|------------|--------|-------------|
+| B | 2.00 | 100 × (1 - 1.00 / 3) | 67 |
+| C | 2.33 | 100 × (1 - 1.33 / 3) | 56 |
+| A | 2.67 | 100 × (1 - 1.67 / 3) | 44 |
+| D | 3.00 | 100 × (1 - 2.00 / 3) | 33 |
+
+**Classement final** : B (67) > C (56) > A (44) > D (33)
+
+-------|------------|--------|-------------|
 | B | 2.00 | 100 × (3.00 - 2.00) / 1.00 | 100 |
 | C | 2.33 | 100 × (3.00 - 2.33) / 1.00 | 67 |
 | A | 2.67 | 100 × (3.00 - 2.67) / 1.00 | 33 |

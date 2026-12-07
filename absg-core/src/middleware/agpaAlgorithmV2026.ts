@@ -42,13 +42,29 @@ interface PhotoCalcData {
 }
 
 /**
+ * Convertit le rang moyen d'une photo en note sur 100 :
+ * Note = 100 × (1 - (rang moyen - 1) / (nb photos de la catégorie - 1)), arrondie à l'unité.
+ * Seule une photo classée 1re par toutes les familles obtient 100 : l'arrondi ne la donne jamais
+ * à une photo dont le rang moyen est supérieur à 1.
+ * @param avgRank rang moyen de la photo (1 = meilleur)
+ * @param photosCount nombre de photos de la catégorie
+ */
+export function scoreFromAvgRank(avgRank: number, photosCount: number): number {
+    if (photosCount <= 1) return 100;
+    const score = Math.round(100 * (1 - (avgRank - 1) / (photosCount - 1)));
+    if (score >= 100 && avgRank > 1) return 99;
+    return Math.max(0, Math.min(100, score));
+}
+
+/**
  * Algorithme V2026 : Calcul des scores basé sur la moyenne des rangs par famille
  *
  * Principe :
  * 1. Pour chaque photo, calculer votes et points par famille
  * 2. Dans chaque catégorie, classer les photos par points de chaque famille
  * 3. Calculer le rang moyen des 3 familles
- * 4. Convertir en score 0-100 (100 = meilleur, 0 = dernier)
+ * 4. Convertir en score 0-100 : Note = 100 × (1 - (rang moyen - 1) / (nb photos de la catégorie - 1))
+ *    (100 = 1er chez toutes les familles, 0 = dernier chez toutes les familles)
  *
  * Règles de départage des ex-aequo (pour attribution AGPA) :
  * 1. Avantage à la photo qui a un titre
@@ -211,19 +227,14 @@ export async function computeScoresV2026(ctx: any): Promise<any> {
     for (const [categoryId, categoryPhotos] of photosByCategory) {
         if (categoryId < 0) continue;
 
-        // Trouver le rang moyen min et max de la catégorie
+        // Rang moyen min et max de la catégorie (informatifs, stockés dans scoreDetails)
         const avgRanks = categoryPhotos.map(p => p.avgRank);
         const rankMin = Math.min(...avgRanks);
         const rankMax = Math.max(...avgRanks);
+        const photosCount = categoryPhotos.length;
 
         for (const photo of categoryPhotos) {
-            if (rankMax === rankMin) {
-                // Toutes les photos ont le même rang moyen
-                photo.scoreV2026 = 100;
-            } else {
-                // Score = 100 × (rangMax - rangMoyen) / (rangMax - rangMin)
-                photo.scoreV2026 = Math.round(100 * (rankMax - photo.avgRank) / (rankMax - rankMin));
-            }
+            photo.scoreV2026 = scoreFromAvgRank(photo.avgRank, photosCount);
         }
 
         // Trier les photos de la catégorie par score décroissant pour calculer le rang dans la catégorie

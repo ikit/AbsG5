@@ -20,7 +20,7 @@ vi.mock('../../src/middleware/database', () => ({
     })
 }));
 
-import { computeScoresV2026 } from '../../src/middleware/agpaAlgorithmV2026';
+import { computeScoresV2026, scoreFromAvgRank } from '../../src/middleware/agpaAlgorithmV2026';
 
 function vote(userId: number, photoId: number, score: number, rootFamily: string) {
     return { userId, photoId, score, rootFamily, categoryId: 1 };
@@ -76,5 +76,23 @@ describe('computeScoresV2026', () => {
         ctx.categories[-3] = { id: -3, votes: [judge(40, true, 'gueudelot', [[4, 1], [4, 1]])] };
         const res = await computeScoresV2026(ctx);
         expect(res.photos[4].scoreDetails.v2026.gueudelot.points).toBe(0);
+    });
+});
+
+describe('scoreFromAvgRank', () => {
+    it('applique Note = 100 × (1 - (rang moyen - 1) / (nb photos - 1))', () => {
+        expect(scoreFromAvgRank(1, 10)).toBe(100);
+        expect(scoreFromAvgRank(1.5, 10)).toBe(94);
+        expect(scoreFromAvgRank(5, 10)).toBe(56);
+        expect(scoreFromAvgRank(10, 10)).toBe(0);
+        expect(scoreFromAvgRank(2, 4)).toBe(67);
+    });
+
+    it("ne donne 100 qu'à une photo classée 1re par toutes les familles", () => {
+        expect(scoreFromAvgRank(4 / 3, 80)).toBe(99);
+    });
+
+    it("donne 100 dans une catégorie d'une seule photo", () => {
+        expect(scoreFromAvgRank(1, 1)).toBe(100);
     });
 });
