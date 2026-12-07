@@ -304,48 +304,43 @@ export default {
       return [...this.data.categoriesOrders, -3];
     },
     formattedVotes() {
-      if (!this.data || !this.data.users || !this.data.categories) return [];
+      if (!this.data || !this.data.categories) return [];
 
-      // Transformer les données de votes pour l'affichage
-      const voters = [];
-      for (const userId in this.data.users) {
-        const user = this.data.users[userId];
-        if (!user.votesDetails) continue;
-
-        const voterData = {
-          id: userId,
-          username: user.username,
-          age: user.age,
-          votes: []
-        };
-
-        // Pour chaque catégorie
-        for (const catId of this.votesCategories) {
-          const catVotes = user.votesDetails?.[catId];
-          if (catVotes) {
-            voterData.votes.push({
-              categoryId: catId,
-              categoryTitle: this.data.categories[catId]?.title || `Cat ${catId}`,
-              votes: catVotes.votes || [],
-              valid: catVotes.valid !== false,
-              errors: catVotes.errors || {},
-              maxVote: catVotes.maxVote || 0,
-              userId: userId,
-              username: user.username,
-              age: user.age
-            });
-          } else {
-            voterData.votes.push(null);
+      // Le backend (p4CheckVotes) range les votes par catégorie : categories[catId].votes
+      // est un tableau de stats par juré. On le réorganise en tableau "jurés x catégories".
+      const nbCategories = this.votesCategories.length;
+      const voters = {};
+      this.votesCategories.forEach((catId, idx) => {
+        const cat = this.data.categories[catId];
+        for (const stats of cat?.votes ?? []) {
+          if (!voters[stats.userId]) {
+            voters[stats.userId] = {
+              id: stats.userId,
+              username: stats.username,
+              age: stats.age,
+              // data.users ne contient que les auteurs : on se rabat sur la famille portée par les votes
+              rootFamily: this.data.users?.[stats.userId]?.rootFamily || stats.votes?.[0]?.rootFamily || null,
+              votes: Array(nbCategories).fill(null)
+            };
           }
+          voters[stats.userId].votes[idx] = {
+            categoryId: catId,
+            categoryTitle: cat.title || `Cat ${catId}`,
+            votes: stats.votes || [],
+            valid: stats.valid,
+            errors: stats.errors || {},
+            maxVote: cat.maxVotePhoto || 0,
+            userId: stats.userId,
+            username: stats.username,
+            age: stats.age
+          };
         }
+      });
 
-        voters.push(voterData);
-      }
-
-      return voters.sort((a, b) => a.username.localeCompare(b.username));
+      return Object.values(voters).sort((a, b) => (a.username || '').localeCompare(b.username || ''));
     },
     votesSummary() {
-      if (!this.formattedVotes || !this.data.users || !this.data.categories) return null;
+      if (!this.formattedVotes || !this.data.categories) return null;
 
       const familyStats = {
         gueudelot: { voters: new Set(), votes: 0 },
@@ -366,9 +361,8 @@ export default {
       });
 
       this.formattedVotes.forEach(voter => {
-        const user = this.data.users[voter.id];
-        if (user && user.rootFamily) {
-          const family = user.rootFamily.toLowerCase();
+        if (voter.rootFamily) {
+          const family = voter.rootFamily.toLowerCase();
           if (familyStats[family]) {
             familyStats[family].voters.add(voter.id);
 
