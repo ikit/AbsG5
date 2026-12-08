@@ -584,7 +584,7 @@ class AgpaService {
 
     /**
      * Récupère les statistiques "palmarès glissant" pour les 3 dernières éditions
-     * avec calcul de la variation du rang par rapport à la période précédente
+     * avec calcul de la variation du rang par rapport à la période précédente (décalée d'une édition)
      */
     async getSlidingPalmaresData(yearFrom?: number, yearTo?: number) {
         const maxYear = yearTo || getMaxArchiveEdition();
@@ -593,9 +593,9 @@ class AgpaService {
         // Palmarès de la période actuelle
         const currentPalmares = await palmaresData(fromYear, maxYear);
 
-        // Palmarès de la période précédente (3 éditions d'avant)
-        const prevFromYear = Math.max(2006, fromYear - 3);
-        const prevToYear = Math.max(2006, maxYear - 3);
+        // Palmarès de la période précédente (même fenêtre, décalée d'une édition)
+        const prevFromYear = Math.max(2006, fromYear - 1);
+        const prevToYear = maxYear - 1;
         const previousPalmares = prevToYear >= 2006 ? await palmaresData(prevFromYear, prevToYear) : [];
 
         // Créer un mapping userId -> rang pour la période précédente
