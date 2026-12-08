@@ -157,7 +157,7 @@
             </template>
 
             <template #[`item.scoreV2026`]="{ item }">
-              <strong>{{ item.scoreV2026 }}</strong>
+              <strong>{{ item.scoreV2026 != null ? Number(item.scoreV2026).toFixed(2) : '' }}</strong>
             </template>
 
             <template #[`item.award`]="{ item }">
@@ -238,7 +238,7 @@
           </template>
 
           <template #[`item.scoreV2026`]="{ item }">
-            <strong>{{ item.scoreV2026 }}</strong>
+            <strong>{{ item.scoreV2026 != null ? Number(item.scoreV2026).toFixed(2) : '' }}</strong>
           </template>
 
           <template #[`item.award`]="{ item }">

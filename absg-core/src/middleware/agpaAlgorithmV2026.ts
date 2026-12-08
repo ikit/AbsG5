@@ -15,6 +15,7 @@ export interface PhotoV2026Details {
     gueudelot: FamilyStats;
     guibert: FamilyStats;
     guyomard: FamilyStats;
+    votes: number;
     avgRank: number;
     rankMin: number;
     rankMax: number;
@@ -42,8 +43,15 @@ interface PhotoCalcData {
 }
 
 /**
+ * Première édition dont les votes suivent le barème actuel (1 ou 2 étoiles, nombre de points borné) :
+ * à partir de celle-ci, seuls les votes des jurés valides comptent. Avant, les votes de l'ancien barème
+ * ne passent pas la validation actuelle : on les prend tous (hors vote pour ses propres photos).
+ */
+export const FIRST_VALID_VOTES_EDITION = 2013;
+
+/**
  * Convertit le rang moyen d'une photo en note sur 100 :
- * Note = 100 × (1 - (rang moyen - 1) / (nb photos de la catégorie - 1)), arrondie à l'unité.
+ * Note = 100 × (1 - (rang moyen - 1) / (nb photos de la catégorie - 1)), arrondie à 2 décimales.
  * Seule une photo classée 1re par toutes les familles obtient 100 : l'arrondi ne la donne jamais
  * à une photo dont le rang moyen est supérieur à 1.
  * @param avgRank rang moyen de la photo (1 = meilleur)
@@ -51,9 +59,62 @@ interface PhotoCalcData {
  */
 export function scoreFromAvgRank(avgRank: number, photosCount: number): number {
     if (photosCount <= 1) return 100;
-    const score = Math.round(100 * (1 - (avgRank - 1) / (photosCount - 1)));
-    if (score >= 100 && avgRank > 1) return 99;
+    const score = Math.round(10000 * (1 - (avgRank - 1) / (photosCount - 1))) / 100;
+    if (score >= 100 && avgRank > 1) return 99.99;
     return Math.max(0, Math.min(100, score));
+}
+
+/** Une photo est titrée si son titre n'est ni vide ni « (sans titre) » */
+export function hasValidTitle(title: string): boolean {
+    return !!title && title.trim() !== "" && title !== "(sans titre)";
+}
+
+/** Votes retenus pour une photo, toutes familles confondues */
+function totalVotes(p: PhotoCalcData): number {
+    return FAMILIES.reduce((sum, f) => sum + p.families[f].votes, 0);
+}
+
+/**
+ * Étape 1 - ordre des photos d'une catégorie pour une famille :
+ * points de la famille décroissants, puis photo titrée, puis votes de la famille décroissants.
+ * Renvoie 0 si les photos restent à égalité (rang partagé).
+ */
+function compareForFamily(a: PhotoCalcData, b: PhotoCalcData, family: FamilyName): number {
+    const fa = a.families[family];
+    const fb = b.families[family];
+    if (fb.points !== fa.points) return fb.points - fa.points;
+    const titleDiff = (hasValidTitle(b.title) ? 1 : 0) - (hasValidTitle(a.title) ? 1 : 0);
+    if (titleDiff !== 0) return titleDiff;
+    return fb.votes - fa.votes;
+}
+
+/**
+ * Sélectionne les votes "étoile" pris en compte pour une édition.
+ * - À partir de FIRST_VALID_VOTES_EDITION : votes des jurés jugés valides par p4CheckVotes.
+ * - Avant : tous les votes (ancien barème), hors vote pour ses propres photos,
+ *   hors vote d'une autre catégorie ou d'une autre année.
+ */
+function selectStarVotes(ctx: any): { photoId: number; score: number; voterFamily: string }[] {
+    const votes: { photoId: number; score: number; voterFamily: string }[] = [];
+    const onlyValid = ctx.year >= FIRST_VALID_VOTES_EDITION;
+    for (const catId in ctx.categories) {
+        if (+catId <= 0) continue; // Catégories spéciales (meilleur titre, etc.) exclues
+        const judges = ctx.categories[catId].votes;
+        if (!Array.isArray(judges)) continue;
+        for (const judge of judges) {
+            if (onlyValid && !judge.valid) continue;
+            for (const vote of judge.votes) {
+                if (!(vote.score > 0)) continue;
+                if (!onlyValid) {
+                    if (vote.pUserId === vote.userId) continue;
+                    if (vote.pCategoryId !== undefined && vote.categoryId != vote.pCategoryId) continue;
+                    if (vote.pYear !== undefined && vote.year != vote.pYear) continue;
+                }
+                votes.push({ photoId: vote.photoId, score: vote.score, voterFamily: vote.rootFamily });
+            }
+        }
+    }
+    return votes;
 }
 
 /**
@@ -61,42 +122,31 @@ export function scoreFromAvgRank(avgRank: number, photosCount: number): number {
  *
  * Principe :
  * 1. Pour chaque photo, calculer votes et points par famille
- * 2. Dans chaque catégorie, classer les photos par points de chaque famille
+ * 2. Dans chaque catégorie, classer les photos pour chaque famille : points de la famille,
+ *    puis photo titrée, puis votes de la famille ; s'il reste une égalité, le rang est partagé (1, 1, 3)
  * 3. Calculer le rang moyen des 3 familles
- * 4. Convertir en score 0-100 : Note = 100 × (1 - (rang moyen - 1) / (nb photos de la catégorie - 1))
+ * 4. Convertir en note 0-100 (2 décimales) : Note = 100 × (1 - (rang moyen - 1) / (nb photos de la catégorie - 1))
  *    (100 = 1er chez toutes les familles, 0 = dernier chez toutes les familles)
  *
- * Règles de départage des ex-aequo (pour attribution AGPA) :
+ * Règles de départage à note égale (classement de catégorie, classement global et attribution des AGPA) :
  * 1. Avantage à la photo qui a un titre
  * 2. Avantage à la photo dont la catégorie a le plus de photos
  * 3. Avantage à la photo qui a reçu le plus de votes
  * 4. Avantage à la photo dont l'auteur a le plus petit palmarès sur les 3 éditions précédentes
  * 5. Tirage au sort
  *
- * Règle de vote : seuls les votes des jurés jugés valides par p4CheckVotes sont pris en compte
- * (12 ans révolus, nombre de points dans les bornes, pas de vote pour ses propres photos, etc.),
- * comme pour l'algorithme V2010. Les membres d'une même famille peuvent voter les uns pour les autres.
+ * Règle de vote : à partir de FIRST_VALID_VOTES_EDITION, seuls les votes des jurés jugés valides
+ * par p4CheckVotes sont pris en compte (12 ans révolus, nombre de points dans les bornes, etc.).
+ * Avant, tous les votes de l'ancien barème comptent. Dans tous les cas, l'auteur ne peut pas voter
+ * pour ses propres photos ; les membres d'une même famille peuvent voter les uns pour les autres.
  *
  * Prérequis : p4CheckVotes doit avoir été appelé sur le contexte (ctx.categories[catId].votes).
  */
 export async function computeScoresV2026(ctx: any): Promise<any> {
     const repo = getRepository(AgpaVote);
 
-    // Étape 1 : Récupérer les votes "étoile" des jurés valides (déjà vérifiés par p4CheckVotes)
-    const votes: { photoId: number; score: number; voterFamily: string }[] = [];
-    for (const catId in ctx.categories) {
-        if (+catId <= 0) continue; // Catégories spéciales (meilleur titre, etc.) exclues
-        const judges = ctx.categories[catId].votes;
-        if (!Array.isArray(judges)) continue;
-        for (const judge of judges) {
-            if (!judge.valid) continue;
-            for (const vote of judge.votes) {
-                if (vote.score > 0) {
-                    votes.push({ photoId: vote.photoId, score: vote.score, voterFamily: vote.rootFamily });
-                }
-            }
-        }
-    }
+    // Étape 1 : Sélectionner les votes "étoile" pris en compte (cf. selectStarVotes)
+    const votes = selectStarVotes(ctx);
 
     // Étape 2 : Récupérer toutes les photos de l'année
     const photosQuery = `
@@ -171,30 +221,16 @@ export async function computeScoresV2026(ctx: any): Promise<any> {
                 continue;
             }
 
-            // Trier les photos par points décroissants pour cette famille
-            const sortedPhotos = [...categoryPhotos].sort((a, b) =>
-                b.families[family].points - a.families[family].points
-            );
+            // Trier les photos pour cette famille : points, puis titre, puis votes de la famille
+            const sortedPhotos = [...categoryPhotos].sort((a, b) => compareForFamily(a, b, family));
 
-            // Attribuer les rangs avec gestion des ex-aequo
-            let currentRank = 1;
-            let previousPoints = -1;
-            let sameRankCount = 0;
-
+            // Attribuer les rangs : une photo encore à égalité avec la précédente partage son rang (1, 1, 3)
             for (let i = 0; i < sortedPhotos.length; i++) {
                 const photo = sortedPhotos[i];
-                const points = photo.families[family].points;
-
-                if (points === previousPoints) {
-                    // Ex-aequo : même rang que le précédent
-                    photo.families[family].rank = currentRank;
-                    sameRankCount++;
+                if (i > 0 && compareForFamily(sortedPhotos[i - 1], photo, family) === 0) {
+                    photo.families[family].rank = sortedPhotos[i - 1].families[family].rank;
                 } else {
-                    // Nouveau rang = rang actuel + nombre d'ex-aequo
-                    currentRank = currentRank + sameRankCount;
-                    photo.families[family].rank = currentRank;
-                    sameRankCount = 1;
-                    previousPoints = points;
+                    photo.families[family].rank = i + 1;
                 }
             }
         }
@@ -223,6 +259,25 @@ export async function computeScoresV2026(ctx: any): Promise<any> {
         }
     }
 
+    // Nombre de photos par catégorie (critère de départage n°2)
+    const photosCountByCategory: Map<number, number> = new Map();
+    for (const [categoryId, categoryPhotos] of photosByCategory) {
+        if (categoryId > 0) {
+            photosCountByCategory.set(categoryId, categoryPhotos.length);
+        }
+    }
+
+    // Étape 2 - ordre à note égale : photo titrée, puis catégorie la plus fournie, puis votes reçus.
+    // Renvoie 0 si les photos restent à égalité.
+    const compareV2026 = (a: PhotoCalcData, b: PhotoCalcData): number => {
+        if (b.scoreV2026 !== a.scoreV2026) return b.scoreV2026 - a.scoreV2026;
+        const titleDiff = (hasValidTitle(b.title) ? 1 : 0) - (hasValidTitle(a.title) ? 1 : 0);
+        if (titleDiff !== 0) return titleDiff;
+        const catDiff = (photosCountByCategory.get(b.categoryId) || 0) - (photosCountByCategory.get(a.categoryId) || 0);
+        if (catDiff !== 0) return catDiff;
+        return totalVotes(b) - totalVotes(a);
+    };
+
     // Étape 6 : Convertir le rang moyen en score 0-100 par catégorie et calculer le classement par catégorie
     for (const [categoryId, categoryPhotos] of photosByCategory) {
         if (categoryId < 0) continue;
@@ -238,30 +293,8 @@ export async function computeScoresV2026(ctx: any): Promise<any> {
         }
 
         // Trier les photos de la catégorie par score décroissant pour calculer le rang dans la catégorie
-        const sortedCategoryPhotos = [...categoryPhotos].sort((a, b) => {
-            // Tri par score décroissant
-            if (b.scoreV2026 !== a.scoreV2026) {
-                return b.scoreV2026 - a.scoreV2026;
-            }
-            // Départage par rang moyen croissant
-            if (a.avgRank !== b.avgRank) {
-                return a.avgRank - b.avgRank;
-            }
-            // Règle 1 : Avantage à la photo qui a un titre
-            const hasValidTitleA = a.title && a.title.trim() !== "" && a.title !== "(sans titre)" ? 1 : 0;
-            const hasValidTitleB = b.title && b.title.trim() !== "" && b.title !== "(sans titre)" ? 1 : 0;
-            if (hasValidTitleB !== hasValidTitleA) {
-                return hasValidTitleB - hasValidTitleA;
-            }
-            // Règle 3 : Avantage à la photo qui a reçu le plus de votes
-            const totalVotesA = FAMILIES.reduce((sum, f) => sum + a.families[f].votes, 0);
-            const totalVotesB = FAMILIES.reduce((sum, f) => sum + b.families[f].votes, 0);
-            if (totalVotesB !== totalVotesA) {
-                return totalVotesB - totalVotesA;
-            }
-            // Tirage au sort
-            return Math.random() - 0.5;
-        });
+        // (note, puis titre, puis votes reçus ; le critère "taille de catégorie" est neutre ici)
+        const sortedCategoryPhotos = [...categoryPhotos].sort((a, b) => compareV2026(a, b) || Math.random() - 0.5);
 
         // Attribuer le rang dans la catégorie à chaque photo
         const categoryRankMap: Map<number, number> = new Map();
@@ -273,11 +306,13 @@ export async function computeScoresV2026(ctx: any): Promise<any> {
         for (const photo of categoryPhotos) {
             if (ctx.photos && ctx.photos[photo.id]) {
                 ctx.photos[photo.id].scoreV2026 = photo.scoreV2026;
+                ctx.photos[photo.id].votesV2026 = totalVotes(photo); // Votes retenus (départage)
                 ctx.photos[photo.id].scoreDetails = ctx.photos[photo.id].scoreDetails || {};
                 ctx.photos[photo.id].scoreDetails.v2026 = {
                     gueudelot: { ...photo.families.gueudelot },
                     guibert: { ...photo.families.guibert },
                     guyomard: { ...photo.families.guyomard },
+                    votes: totalVotes(photo),
                     avgRank: Math.round(photo.avgRank * 100) / 100, // Arrondir à 2 décimales
                     rankMin: Math.round(rankMin * 100) / 100,
                     rankMax: Math.round(rankMax * 100) / 100,
@@ -307,48 +342,13 @@ export async function computeScoresV2026(ctx: any): Promise<any> {
         authorPalmares.set(row.userId, parseInt(row.palmaresPoints) || 0);
     }
 
-    // Calculer le nombre de photos par catégorie
-    const photosCountByCategory: Map<number, number> = new Map();
-    for (const [categoryId, categoryPhotos] of photosByCategory) {
-        if (categoryId > 0) {
-            photosCountByCategory.set(categoryId, categoryPhotos.length);
-        }
-    }
-
     // Étape 8 : Calculer le classement global V2026 (toutes catégories confondues)
     const allPhotosWithScores = Array.from(photoData.values())
         .filter(p => p.categoryId > 0) // Exclure catégories spéciales
         .sort((a, b) => {
-            // Tri par score décroissant
-            if (b.scoreV2026 !== a.scoreV2026) {
-                return b.scoreV2026 - a.scoreV2026;
-            }
-
-            // Départage par rang moyen croissant (meilleur rang = plus petit)
-            if (a.avgRank !== b.avgRank) {
-                return a.avgRank - b.avgRank;
-            }
-
-            // Règle 1 : Avantage à la photo qui a un titre
-            const hasValidTitleA = a.title && a.title.trim() !== "" && a.title !== "(sans titre)" ? 1 : 0;
-            const hasValidTitleB = b.title && b.title.trim() !== "" && b.title !== "(sans titre)" ? 1 : 0;
-            if (hasValidTitleB !== hasValidTitleA) {
-                return hasValidTitleB - hasValidTitleA;
-            }
-
-            // Règle 2 : Avantage à la photo dont la catégorie a le plus de photos
-            const catPhotosA = photosCountByCategory.get(a.categoryId) || 0;
-            const catPhotosB = photosCountByCategory.get(b.categoryId) || 0;
-            if (catPhotosB !== catPhotosA) {
-                return catPhotosB - catPhotosA;
-            }
-
-            // Règle 3 : Avantage à la photo qui a reçu le plus de votes
-            const totalVotesA = FAMILIES.reduce((sum, f) => sum + a.families[f].votes, 0);
-            const totalVotesB = FAMILIES.reduce((sum, f) => sum + b.families[f].votes, 0);
-            if (totalVotesB !== totalVotesA) {
-                return totalVotesB - totalVotesA;
-            }
+            // Note, puis règles 1 à 3 : titre, taille de la catégorie, votes reçus
+            const res = compareV2026(a, b);
+            if (res !== 0) return res;
 
             // Règle 4 : Avantage à l'auteur avec le plus petit palmarès sur les 3 éditions précédentes
             const palmaresA = authorPalmares.get(a.userId) || 0;
@@ -562,17 +562,15 @@ export async function p4AgpaAttributionV2026(ctx: any) {
         if (res !== 0) return res;
 
         // Règle 1 : Avantage à la photo qui a un titre
-        const hasValidTitleA = a.title && a.title.trim() !== "" && a.title !== "(sans titre)" ? 1 : 0;
-        const hasValidTitleB = b.title && b.title.trim() !== "" && b.title !== "(sans titre)" ? 1 : 0;
-        res = hasValidTitleB - hasValidTitleA;
+        res = (hasValidTitle(b.title) ? 1 : 0) - (hasValidTitle(a.title) ? 1 : 0);
         if (res !== 0) return res;
 
         // Règle 2 : Avantage à la photo de la catégorie avec le plus de photos
         res = (ctx.categories[b.categoryId]?.totalPhotos || 0) - (ctx.categories[a.categoryId]?.totalPhotos || 0);
         if (res !== 0) return res;
 
-        // Règle 3 : Avantage à la photo qui a reçu le plus de votes
-        res = (b.votes || 0) - (a.votes || 0);
+        // Règle 3 : Avantage à la photo qui a reçu le plus de votes (votes retenus par l'algorithme V2026)
+        res = (b.votesV2026 ?? b.votes ?? 0) - (a.votesV2026 ?? a.votes ?? 0);
         if (res !== 0) return res;
 
         // Règle 4 : Avantage au photographe ayant le moins bon palmarès sur les éditions précédentes

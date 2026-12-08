@@ -45,7 +45,7 @@ export class AgpaPhoto {
     rankingV2010: number;
 
     // ========== Scores V2026 (nouvel algorithme) ==========
-    @Column({ comment: "Score homogénéisé V2026", nullable: true })
+    @Column("double precision", { comment: "Note V2026 sur 100 (2 décimales)", nullable: true })
     scoreV2026: number;
 
     @Column({ comment: "Classement V2026 (toutes catégories confondues)", nullable: true })
@@ -72,6 +72,7 @@ export class AgpaPhoto {
             gueudelot: { votes: number; points: number; rank: number };
             guibert: { votes: number; points: number; rank: number };
             guyomard: { votes: number; points: number; rank: number };
+            votes: number;          // Votes retenus, toutes familles (départage)
             avgRank: number;        // Rang moyen des 3 familles
             rankMin: number;        // Meilleur rang moyen de la catégorie
             rankMax: number;        // Pire rang moyen de la catégorie

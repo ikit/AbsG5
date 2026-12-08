@@ -90,15 +90,15 @@
       </template>
 
       <template #[`item.scoreOf8`]="{ item }">
-        <strong>{{ item.scoreOf8?.toFixed(0) }}</strong> pts
+        <strong>{{ item.scoreOf8?.toFixed(2) }}</strong> pts
       </template>
 
       <template #[`item.average`]="{ item }">
-        {{ item.average?.toFixed(1) }} pts
+        {{ item.average?.toFixed(2) }} pts
       </template>
 
       <template #[`item.lower`]="{ item }">
-        {{ item.lower?.toFixed(0) }} pts
+        {{ item.lower?.toFixed(2) }} pts
       </template>
 
       <template #[`item.score`]="{ item }">

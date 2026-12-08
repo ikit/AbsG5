@@ -325,7 +325,11 @@
           <p><strong>Principe de calcul :</strong></p>
           <ol>
             <li>Pour chaque photo, les votes et points sont comptabilisés séparément pour chaque famille;</li>
-            <li>Dans chaque catégorie, un classement est établi pour chaque famille en fonction des points attribués par ses membres;</li>
+            <li>
+              Dans chaque catégorie, un classement est établi pour chaque famille en fonction des points attribués par ses membres.
+              À points égaux, la photo titrée passe devant, puis celle qui a reçu le plus de votes de cette famille ;
+              si l'égalité persiste, les photos partagent le même rang (1, 1, 3...);
+            </li>
             <li>Le rang moyen des trois familles est calculé pour chaque photo;</li>
             <li>Ce rang moyen est converti en score sur 100 (100 = classée 1re par toutes les familles, 0 = classée dernière par toutes les familles).</li>
           </ol>
@@ -343,7 +347,7 @@
           </table>
 
           <p>
-            Le score est arrondi à l'unité. Une photo n'obtient 100 que si elle est classée 1re par chacune des familles :
+            Le score est arrondi à 2 décimales. Une photo n'obtient 100 que si elle est classée 1re par chacune des familles :
             la note d'une photo traduit donc sa place dans sa catégorie, et non son écart avec la meilleure photo.
           </p>
 
@@ -353,9 +357,10 @@
           </p>
 
           <p>
-            <strong>Votes pris en compte :</strong> seuls les votes valides comptent (cf. II.4.) : les étoiles des jurés de moins de 12 ans
-            et celles des jurés qui n'ont pas attribué le bon nombre de points dans une catégorie ne sont pas prises en compte,
+            <strong>Votes pris en compte :</strong> depuis l'édition 2013, seuls les votes valides comptent (cf. II.4.) : les étoiles des jurés
+            de moins de 12 ans et celles des jurés qui n'ont pas attribué le bon nombre de points dans une catégorie ne sont pas prises en compte,
             ni pour le classement par famille, ni pour le nombre de votes servant à départager les ex-æquo.
+            Pour les éditions antérieures, dont les votes suivaient un autre barème, tous les votes sont pris en compte.
           </p>
 
           <p>
@@ -364,7 +369,7 @@
           </p>
 
           <p>
-            En cas de scores équivalents, deux photos sont départagées par les critères suivants (par ordre d'application):<ul>
+            En cas de scores équivalents (classement de la catégorie, classement général et attribution des AGPA), deux photos sont départagées par les critères suivants (par ordre d'application):<ul>
               <li>Présence ou non de titre (avantage à la photo titrée);</li>
               <li>Nombre total de photos de la catégorie (avantage à la photo provenant de la plus grande catégorie);</li>
               <li>Nombre total de votes reçus (avantage à la photo ayant reçu le plus de votes);</li>

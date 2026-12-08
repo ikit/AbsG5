@@ -10,7 +10,9 @@ L'algorithme V2026 calcule le score de chaque photo en **moyennant les classemen
 
 ### Étape 1 : Agrégation des votes par famille
 
-Seuls les votes des **jurés valides** sont pris en compte, comme pour l'algorithme V2010 : un juré dont les votes d'une catégorie sont rejetés (moins de 12 ans, nombre de points hors des bornes, vote pour ses propres photos, mauvaise catégorie ou mauvaise année) ne compte pas dans cette catégorie. Les votes « meilleur titre » ne comptent pas.
+À partir de l'édition **2013**, seuls les votes des **jurés valides** sont pris en compte, comme pour l'algorithme V2010 : un juré dont les votes d'une catégorie sont rejetés (moins de 12 ans, nombre de points hors des bornes, vote pour ses propres photos, mauvaise catégorie ou mauvaise année) ne compte pas dans cette catégorie. Les votes « meilleur titre » ne comptent pas.
+
+Avant 2013, les votes suivaient un autre barème (notes au-delà de 2, autre nombre de votes par juré) que la validation actuelle rejette : pour ces éditions, **tous les votes** sont pris en compte, sauf ceux d'un auteur pour ses propres photos.
 
 Pour chaque photo, on calcule :
 - **Nombre de votes** reçus de chaque famille (Gueudelot, Guibert, Guyomard)
@@ -35,7 +37,7 @@ Catégorie "Portrait" - Classement Gueudelot :
   Photo D : 8 pts  → Rang 4
 ```
 
-**Règle des ex-aequo** : Si N photos sont à égalité au rang R, la photo suivante a le rang R+N.
+**Départage** : à points égaux, la photo **titrée** passe devant, puis celle qui a reçu le plus de **votes de cette famille**. Si l'égalité persiste, les photos partagent le rang : si N photos sont à égalité au rang R, la photo suivante a le rang R+N.
 
 ### Étape 3 : Calcul du rang moyen
 
@@ -60,15 +62,15 @@ Note = 100 × (1 - (rangMoyen - 1) / (nbPhotos - 1))
 - **100** = photo classée 1re par toutes les familles (rang moyen = 1)
 - **0** = photo classée dernière par toutes les familles (rang moyen = nbPhotos)
 
-La note est arrondie à l'unité, sans jamais donner 100 à une photo dont le rang moyen dépasse 1. Une catégorie d'une seule photo donne 100.
+La note est arrondie à **2 décimales**, sans jamais donner 100 à une photo dont le rang moyen dépasse 1 (99,99 au plus). Une catégorie d'une seule photo donne 100.
 
 **Exemple** :
 ```
 Catégorie avec 10 photos :
   - Photo A : rang moyen = 1.0 → Note = 100
-  - Photo B : rang moyen = 1.5 → Note = 94
-  - Photo C : rang moyen = 5.0 → Note = 56
-  - Photo D : rang moyen = 9.0 → Note = 11
+  - Photo B : rang moyen = 1.5 → Note = 94.44
+  - Photo C : rang moyen = 5.0 → Note = 55.56
+  - Photo D : rang moyen = 9.0 → Note = 11.11
 ```
 
 ---
@@ -91,13 +93,13 @@ Le nombre de votes utilisé pour départager les ex æquo est donc le même part
 
 Exemple : Si Jean Gueudelot a posté une photo, les autres Gueudelot peuvent voter pour cette photo, mais pas Jean lui-même.
 
-### Égalité de rang moyen (règles de départage)
+### Égalité de note (règles de départage)
 
-Si deux photos ont le même rang moyen, on départage par :
+Si deux photos ont la même note (classement de la catégorie, classement général, attribution des AGPA), on départage par :
 1. Avantage à la photo qui a un titre
 2. Avantage à la photo dont la catégorie a le plus de photos
-3. Avantage à la photo qui a reçu le plus de votes
-4. Avantage à la photo dont l'auteur a le plus petit palmarès sur les 3 éditions précédentes
+3. Avantage à la photo qui a reçu le plus de votes (votes retenus ci-dessus)
+4. Avantage à la photo dont l'auteur a le plus petit palmarès sur les éditions précédentes
 5. Tirage au sort
 
 ---
@@ -193,12 +195,12 @@ Note = 100 × (1 - (rangMoyen - 1) / (nbPhotos - 1)),  nbPhotos = 4
 
 | Photo | Rang moyen | Calcul | Score V2026 |
 |-------|------------|--------|-------------|
-| B | 2.00 | 100 × (1 - 1.00 / 3) | 67 |
-| C | 2.33 | 100 × (1 - 1.33 / 3) | 56 |
-| A | 2.67 | 100 × (1 - 1.67 / 3) | 44 |
-| D | 3.00 | 100 × (1 - 2.00 / 3) | 33 |
+| B | 2.00 | 100 × (1 - 1.00 / 3) | 66.67 |
+| C | 2.33 | 100 × (1 - 1.33 / 3) | 55.56 |
+| A | 2.67 | 100 × (1 - 1.67 / 3) | 44.44 |
+| D | 3.00 | 100 × (1 - 2.00 / 3) | 33.33 |
 
-**Classement final** : B (67) > C (56) > A (44) > D (33)
+**Classement final** : B (66.67) > C (55.56) > A (44.44) > D (33.33)
 
 -------|------------|--------|-------------|
 | B | 2.00 | 100 × (3.00 - 2.00) / 1.00 | 100 |
