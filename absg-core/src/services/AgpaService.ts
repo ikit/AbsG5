@@ -587,8 +587,15 @@ class AgpaService {
      * avec calcul de la variation du rang par rapport à la période précédente (décalée d'une édition)
      */
     async getSlidingPalmaresData(yearFrom?: number, yearTo?: number) {
-        const maxYear = yearTo || getMaxArchiveEdition();
-        const fromYear = yearFrom || Math.max(2006, maxYear - 2); // 3 dernières années
+        const lastEdition = getMaxArchiveEdition();
+        let maxYear = yearTo || lastEdition;
+        let fromYear = yearFrom || Math.max(2006, maxYear - 2); // 3 dernières années
+        // Une fenêtre qui déborde sur l'édition en cours (pas encore attribuée) est ramenée
+        // sur les dernières éditions attribuées, en gardant sa durée
+        if (maxYear > lastEdition && fromYear < maxYear) {
+            fromYear = Math.max(2006, fromYear - (maxYear - lastEdition));
+            maxYear = lastEdition;
+        }
 
         // Palmarès de la période actuelle
         const currentPalmares = await palmaresData(fromYear, maxYear);

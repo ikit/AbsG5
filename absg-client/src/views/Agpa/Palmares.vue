@@ -762,7 +762,7 @@ export default {
             return (this.agpaMeta?.minYear || 2006) + 2;
         },
         sliderMax() {
-            return this.agpaMeta?.maxYear || new Date().getFullYear();
+            return this.agpaMeta?.maxYear || this.slidingYearTo || new Date().getFullYear() - 1;
         },
         // Éditions de la frise de « Mes succès » (repli : de 2013, première année des badges, à la dernière)
         successYears() {
@@ -796,8 +796,9 @@ export default {
         }
     },
     mounted () {
-        // Initialiser la période glissante par défaut
-        if (this.availableSlidingPeriods.length > 0) {
+        // Initialiser la période glissante par défaut. Sans les métadonnées AGPA, on laisse le serveur
+        // choisir (dernières éditions attribuées) plutôt que de partir de l'année civile
+        if (this.agpaMeta?.maxYear && this.availableSlidingPeriods.length > 0) {
             this.selectedSlidingPeriod = this.availableSlidingPeriods[0];
             this.sliderYearTo = this.selectedSlidingPeriod.to;
         }
@@ -898,6 +899,11 @@ export default {
                     }));
                     this.slidingYearFrom = data.yearFrom;
                     this.slidingYearTo = data.yearTo;
+                    // Aligner le curseur sur la période réellement servie
+                    this._skipPeriodWatch = true;
+                    this.selectedSlidingPeriod = { from: data.yearFrom, to: data.yearTo };
+                    this.sliderYearTo = data.yearTo;
+                    this.$nextTick(() => { this._skipPeriodWatch = false; });
                 } else {
                     this.slidingPalmares = [];
                 }
