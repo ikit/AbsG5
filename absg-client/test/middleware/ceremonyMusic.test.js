@@ -80,6 +80,14 @@ describe('buildMusicSlides', () => {
     // Tuile unique, idéalement à 18 + 0.5 * 26 * 0.85 ≈ 29.05 → pas de temps à ±0.3 s
     expect(slides[1].tiles[0].delay).toBeCloseTo(11.05, 2)
   })
+
+  it('empile les tuiles du pêle-mêle dans leur ordre d\'apparition', () => {
+    const others = Array.from({ length: 6 }, (_, i) => ({ userId: 10 + i, username: `U${i}`, photo: { filename: `${i}.jpg` } }))
+    const { tiles } = buildMusicSlides(cues, { ...data, otherParticipants: others }).slides[1]
+    const sorted = [...tiles].sort((a, b) => a.delay - b.delay || a.z - b.z)
+    sorted.slice(1).forEach((t, i) => expect(t.z).toBeGreaterThan(sorted[i].z))
+    sorted.slice(1).forEach((t, i) => expect(t.delay).toBeGreaterThanOrEqual(sorted[i].delay))
+  })
 })
 
 describe('extractCuePoints / applyCuePoints', () => {

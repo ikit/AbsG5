@@ -179,11 +179,11 @@ function snapToBeat(t, beats, maxDelta = 0.5) {
 
 /**
  * Disposition en pêle-mêle des tuiles sur le slide (taille logique reveal.js : 960x700).
- * Les tuiles débordent un peu de leur cellule pour se chevaucher ; les lignes impaires sont décalées.
- * L'empilement (z) met les lignes du haut et les tuiles de droite au-dessus,
- * pour que le bandeau de l'auteur (en bas à gauche de chaque tuile) ne soit jamais recouvert.
+ * Les tuiles débordent de leur cellule pour se chevaucher ; les lignes impaires sont décalées,
+ * et chaque tuile est déplacée et redimensionnée aléatoirement pour un effet "jeté en vrac".
+ * L'empilement est laissé à l'appelant (cf. buildMusicSlides : ordre d'apparition).
  * @param count nombre de tuiles
- * @return liste de { x, y, w, h, z } (en px, coin supérieur gauche), dans un ordre aléatoire
+ * @return liste de { x, y, w, h } (en px, coin supérieur gauche), dans un ordre aléatoire
  */
 export function layoutMosaic(count, width = 960, height = 700, padding = 10) {
     if (count === 0) {
@@ -205,18 +205,26 @@ export function layoutMosaic(count, width = 960, height = 700, padding = 10) {
         const inRow = Math.floor(count / rows) + (row < count % rows ? 1 : 0);
         const shift = (cols - inRow) * cellW / 2 + (row % 2 ? cellW / 6 : -cellW / 6);
         for (let col = 0; col < inRow; col++) {
-            const cx = padding + shift + (col + 0.5) * cellW + (Math.random() - 0.5) * cellW * 0.15;
-            const cy = padding + (row + 0.5) * cellH + (Math.random() - 0.5) * cellH * 0.15;
+            const cx = padding + shift + (col + 0.5) * cellW + (Math.random() - 0.5) * cellW * 0.6;
+            const cy = padding + (row + 0.5) * cellH + (Math.random() - 0.5) * cellH * 0.6;
+            // Taille variable, format conservé
+            const k = 0.85 + Math.random() * 0.3;
+            const tw = Math.min(w * k, width);
+            const th = Math.min(h * k, height);
             cells.push({
-                x: Math.min(Math.max(cx - w / 2, 0), width - w),
-                y: Math.min(Math.max(cy - h / 2, 0), height - h),
-                w,
-                h,
-                z: (rows - row) * 100 + col
+                x: Math.min(Math.max(cx - tw / 2, 0), width - tw),
+                y: Math.min(Math.max(cy - th / 2, 0), height - th),
+                w: tw,
+                h: th
             });
         }
     }
-    return cells.sort(() => Math.random() - 0.5);
+    // Mélange de Fisher-Yates : les tuiles apparaissent un peu partout sur le slide
+    for (let i = cells.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cells[i], cells[j]] = [cells[j], cells[i]];
+    }
+    return cells;
 }
 
 const avatarUrl = userId => `/files/avatars/${padNumber(userId, 3)}.png`;
@@ -255,11 +263,13 @@ export function buildMusicSlides(cues, data) {
         cue: mosaic.start_seconds,
         tiles: others.map((p, idx) => ({
             ...layout[idx],
+            // Les délais croissent avec idx : chaque nouvelle tuile arrive au-dessus des précédentes
+            z: idx + 1,
             userId: p.userId,
             username: p.username,
             avatar: avatarUrl(p.userId),
             url: photoUrl(year, p.photo),
-            rotation: Math.round(Math.random() * 8 - 4),
+            rotation: Math.round(Math.random() * 14 - 7),
             delay: snapToBeat(mosaic.start_seconds + (idx + 0.5) * span / others.length, cues.beats, 0.3)
                 - mosaic.start_seconds
         }))
