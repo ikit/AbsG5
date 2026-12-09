@@ -3,6 +3,7 @@ import {
     Param,
     QueryParam,
     Get,
+    Body,
     Delete,
     Authorized,
     CurrentUser,
@@ -177,6 +178,28 @@ export class AgpaController {
     @Get("/ceremony/:year([0-9]{4})")
     getCeremony(@Param("year") year: number) {
         return agpaService.getCeremonyData(year);
+    }
+
+    /**
+     * Enregistre le calage personnalisé de la séquence musicale "Meilleur photographe"
+     */
+    @Post("/ceremony/cues")
+    saveCeremonyCues(@Body() cues: any, @CurrentUser() user: User) {
+        if (user.is("admin")) {
+            return agpaService.saveCeremonyCues(cues);
+        }
+        return null;
+    }
+
+    /**
+     * Supprime le calage personnalisé (retour au calage automatique)
+     */
+    @Delete("/ceremony/cues")
+    resetCeremonyCues(@CurrentUser() user: User) {
+        if (user.is("admin")) {
+            return agpaService.resetCeremonyCues();
+        }
+        return null;
     }
 
     @Get("/ceremony/:year([0-9]{4})/notifyMasterSlide/:slide([0-9]+)/:hash")

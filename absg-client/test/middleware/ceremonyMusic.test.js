@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest'
-import { buildMusicSlides, layoutMosaic } from '../../src/middleware/CeremonyMusicHelper'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import {
+  buildMusicSlides, layoutMosaic, extractCuePoints, applyCuePoints, checkCuePoints, loadMusicCues, loadMusicCuesWithSource
+} from '../../src/middleware/CeremonyMusicHelper'
 
 // Découpage réduit, même schéma que ABSG_FILES/agpa/final.json
 const rankSection = (rank, start, end, announceEnd, count) => {
@@ -77,6 +79,73 @@ describe('buildMusicSlides', () => {
   it('cale les tuiles du pêle-mêle sur les temps forts', () => {
     // Tuile unique, idéalement à 18 + 0.5 * 26 * 0.85 ≈ 29.05 → pas de temps à ±0.3 s
     expect(slides[1].tiles[0].delay).toBeCloseTo(11.05, 2)
+  })
+})
+
+describe('extractCuePoints / applyCuePoints', () => {
+  const withTransitions = { ...cues, transitions: [{ to: 'pele_mele', at_seconds: 18 }, { to: 'r2', at_seconds: 106 }] }
+  const points = extractCuePoints(withTransitions)
+
+  it('liste les repères dans l\'ordre des slides, puis la fin', () => {
+    // 2 sous-sections + 3 × (annonce + 8 photos) + conclusion + maintien + fin
+    expect(points).toHaveLength(2 + 27 + 3)
+    expect(points[0]).toMatchObject({ time: 0, locked: true, slide: true })
+    expect(points[1]).toMatchObject({ time: 18, slide: true })
+    expect(points[2]).toMatchObject({ label: '3e place – annonce', time: 44 })
+    expect(points[3]).toMatchObject({ label: '3e place – photo 1', time: 48, photo: true })
+    expect(points.find(p => p.label === 'Podium')).toMatchObject({ time: 223, slide: true })
+    expect(points[points.length - 1]).toMatchObject({ key: 'end', time: 238.957 })
+  })
+
+  it('reproduit les mêmes repères quand rien ne change', () => {
+    const out = applyCuePoints(withTransitions, points.map(p => p.time))
+    expect(extractCuePoints(out).map(p => p.time)).toEqual(points.map(p => p.time))
+    expect(buildMusicSlides(out, data).slides.map(s => s.cue)).toEqual(buildMusicSlides(cues, data).slides.map(s => s.cue))
+  })
+
+  it('recalcule les fins, les annonces et les transitions', () => {
+    const times = points.map(p => p.time)
+    times[1] = 20 // pêle-mêle
+    times[3] = 50 // 1re photo du 3e
+    times[11] = 107 // annonce du 2e
+    const out = applyCuePoints(withTransitions, times)
+    const [thanks, mosaic] = out.sections[0].subsections
+    expect(thanks.end_seconds).toBe(20)
+    expect(mosaic).toMatchObject({ start_seconds: 20, end_seconds: 44, start_timecode: '00:20.000' })
+    expect(out.sections[1].announcement).toMatchObject({ start_seconds: 44, end_seconds: 50 })
+    expect(out.sections[1].photos[7].end_seconds).toBe(107)
+    expect(out.sections[1].end_seconds).toBe(107)
+    expect(out.sections[2]).toMatchObject({ start_seconds: 107 })
+    expect(out.sections[2].announcement.start_seconds).toBe(107)
+    expect(out.transitions).toEqual([
+      { to: 'pele_mele', at_seconds: 20, timecode: '00:20.000' },
+      { to: 'r2', at_seconds: 107, timecode: '01:47.000' }
+    ])
+    // Le découpage d'origine n'est pas modifié
+    expect(cues.sections[0].subsections[1].start_seconds).toBe(18)
+  })
+
+  it('signale les repères trop proches et les photos trop courtes', () => {
+    const times = points.map(p => p.time)
+    times[4] = times[3] + 2 // photo 1 du 3e : 2 s
+    times[6] = times[5] + 0.5
+    const { errors, warnings } = checkCuePoints(points, times)
+    expect(errors).toEqual([6])
+    expect(warnings).toEqual([3])
+  })
+})
+
+describe('loadMusicCuesWithSource', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('prend le calage personnalisé, sinon automatique, sinon d\'origine', async () => {
+    const available = new Set(['/files/agpa/final.synced.json', '/files/agpa/final.json'])
+    vi.stubGlobal('fetch', vi.fn(async url => ({ ok: available.has(url), json: async () => ({ url }) })))
+    expect((await loadMusicCuesWithSource()).source.id).toBe('synced')
+    available.add('/files/agpa/final.custom.json')
+    expect(await loadMusicCues()).toEqual({ url: '/files/agpa/final.custom.json' })
+    available.clear()
+    expect(await loadMusicCues()).toBeNull()
   })
 })
 

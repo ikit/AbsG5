@@ -118,6 +118,12 @@
           </v-icon>
           <span v-if="!$vuetify.display.mobile">Badges</span>
         </v-tab>
+        <v-tab value="ceremony">
+          <v-icon :start="!$vuetify.display.mobile">
+            fas fa-music
+          </v-icon>
+          <span v-if="!$vuetify.display.mobile">Cérémonie</span>
+        </v-tab>
       </v-tabs>
 
       <!-- Contenu des onglets -->
@@ -206,6 +212,10 @@
             :year="selectedYear"
           />
         </v-window-item>
+
+        <v-window-item value="ceremony">
+          <MonitoringCeremonyCues :active="currentTab === 'ceremony'" />
+        </v-window-item>
       </v-window>
     </v-card>
   </section>
@@ -231,9 +241,11 @@ import MonitoringPalmares from './components/MonitoringPalmares.vue';
 import MonitoringSlidingPalmares from './components/MonitoringSlidingPalmares.vue';
 import MonitoringStats from './components/MonitoringStats.vue';
 import MonitoringBadges from './components/MonitoringBadges.vue';
+import MonitoringCeremonyCues from './components/MonitoringCeremonyCues.vue';
 
 export default {
   components: {
+    MonitoringCeremonyCues,
     MonitoringPhotos,
     MonitoringVotes,
     MonitoringScores,

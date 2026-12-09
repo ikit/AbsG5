@@ -1,25 +1,171 @@
 import { padNumber } from './CommonHelper';
 
-// Découpage de la musique du palmarès "Meilleur photographe" (cf. ABSG_FILES/agpa/final.json)
-// La version "synced" (repères recalés sur les temps forts par tools/agpa/snap_cues.py) est prioritaire
-const CUES_URLS = ["/files/agpa/final.synced.json", "/files/agpa/final.json"];
+// Découpage de la musique du palmarès "Meilleur photographe" (cf. ABSG_FILES/agpa/final.json), par priorité :
+// - "custom" : calage fait par un admin (supervision AGPA > Cérémonie)
+// - "synced" : repères recalés automatiquement sur les temps forts (scripts/agpa-snap-cues.py)
+// - le découpage d'origine
+export const CUES_SOURCES = [
+    { id: "custom", label: "Calage personnalisé", url: "/files/agpa/final.custom.json" },
+    { id: "synced", label: "Calage automatique", url: "/files/agpa/final.synced.json" },
+    { id: "raw", label: "Découpage d'origine", url: "/files/agpa/final.json" }
+];
 
 /**
- * Charge le découpage de la musique
- * @return le découpage, ou null si aucun fichier n'est disponible
+ * Charge le découpage de la musique, en indiquant de quel fichier il provient
+ * @return { cues, source }, ou null si aucun fichier n'est disponible
  */
-export async function loadMusicCues() {
-    for (const url of CUES_URLS) {
+export async function loadMusicCuesWithSource() {
+    for (const source of CUES_SOURCES) {
         try {
-            const response = await fetch(url);
+            // Pas de cache : un nouveau calage doit être pris en compte immédiatement
+            const response = await fetch(source.url, { cache: "no-store" });
             if (response.ok) {
-                return await response.json();
+                return { cues: await response.json(), source };
             }
         } catch {
             // On essaye le fichier suivant
         }
     }
     return null;
+}
+
+/**
+ * Charge le découpage de la musique
+ * @return le découpage, ou null si aucun fichier n'est disponible
+ */
+export async function loadMusicCues() {
+    return (await loadMusicCuesWithSource())?.cues ?? null;
+}
+
+export function timecode(t) {
+    const m = Math.floor(t / 60);
+    const s = t - m * 60;
+    return `${String(m).padStart(2, "0")}:${s.toFixed(3).padStart(6, "0")}`;
+}
+
+function setInterval_(obj, start, end) {
+    obj.start_seconds = Math.round(start * 1000) / 1000;
+    obj.end_seconds = Math.round(end * 1000) / 1000;
+    obj.start_timecode = timecode(obj.start_seconds);
+    obj.end_timecode = timecode(obj.end_seconds);
+    obj.duration_seconds = Math.round((obj.end_seconds - obj.start_seconds) * 1000) / 1000;
+}
+
+const sectionLabel = s => (s.rank ? RANK_LABELS[s.rank] : null) ?? s.label ?? s.id;
+
+/**
+ * Liste ordonnée des repères de transition du découpage (dans l'ordre de buildMusicSlides).
+ * - slide : le repère déclenche un changement de slide dans la cérémonie
+ * - locked : le repère ne peut pas être déplacé (début du morceau)
+ * Le dernier repère est la fin de la séquence.
+ * @param cues le découpage de la musique
+ * @return liste de { key, label, time, slide, locked, photo }
+ */
+export function extractCuePoints(cues) {
+    const points = [];
+    cues.sections.forEach((s, si) => {
+        if (s.subsections?.length) {
+            s.subsections.forEach((sub, idx) => points.push({
+                key: `sub:${si}:${idx}`,
+                label: sub.label ?? sub.id,
+                time: sub.start_seconds,
+                slide: s.id === "remerciements",
+                locked: si === 0 && idx === 0
+            }));
+        } else if (s.rank) {
+            points.push({ key: `announce:${si}`, label: `${sectionLabel(s)} – annonce`, time: s.start_seconds, slide: true, locked: si === 0 });
+            (s.photos ?? []).forEach((p, idx) => points.push({
+                key: `photo:${si}:${idx}`,
+                label: `${sectionLabel(s)} – photo ${idx + 1}`,
+                time: p.start_seconds,
+                slide: true,
+                locked: false,
+                photo: true
+            }));
+        } else {
+            points.push({
+                key: `section:${si}`,
+                label: s.id === "conclusion" ? "Podium" : sectionLabel(s),
+                time: s.start_seconds,
+                slide: s.id === "conclusion",
+                locked: si === 0
+            });
+        }
+    });
+    const last = cues.sections[cues.sections.length - 1];
+    points.push({ key: "end", label: "Fin de la séquence", time: last.end_seconds ?? cues.audio_duration_seconds, slide: false, locked: false });
+    return points;
+}
+
+/**
+ * Applique de nouveaux repères au découpage, et recalcule les intervalles (fins, durées, timecodes)
+ * et les transitions, comme le fait scripts/agpa-snap-cues.py
+ * @param cues le découpage de la musique (non modifié)
+ * @param times les nouveaux temps, dans l'ordre de extractCuePoints
+ * @return le nouveau découpage, même schéma
+ */
+export function applyCuePoints(cues, times) {
+    const out = JSON.parse(JSON.stringify(cues));
+    const sections = out.sections;
+    let i = 0;
+    // 1. Débuts : sections, sous-sections, photos
+    for (const s of sections) {
+        if (s.subsections?.length) {
+            s.subsections.forEach(sub => { sub.start_seconds = times[i++]; });
+            s.start_seconds = s.subsections[0].start_seconds;
+        } else {
+            s.start_seconds = times[i++];
+            (s.photos ?? []).forEach(p => { p.start_seconds = times[i++]; });
+        }
+    }
+    const end = times[i];
+
+    // 2. Fins : chaque intervalle se termine au début du suivant
+    sections.forEach((s, si) => {
+        const sEnd = si + 1 < sections.length ? sections[si + 1].start_seconds : end;
+        (s.subsections ?? []).forEach((sub, idx, subs) => {
+            setInterval_(sub, sub.start_seconds, idx + 1 < subs.length ? subs[idx + 1].start_seconds : sEnd);
+        });
+        if (s.announcement) {
+            setInterval_(s.announcement, s.start_seconds, s.photos?.length ? s.photos[0].start_seconds : sEnd);
+        }
+        (s.photos ?? []).forEach((p, idx, photos) => {
+            setInterval_(p, p.start_seconds, idx + 1 < photos.length ? photos[idx + 1].start_seconds : sEnd);
+        });
+        if (s.photos?.length) {
+            s.photo_duration_seconds = Math.round((sEnd - s.photos[0].start_seconds) / s.photos.length * 1000) / 1000;
+        }
+        setInterval_(s, s.start_seconds, sEnd);
+    });
+
+    // 3. Transitions
+    const all = sections.flatMap(s => [s, ...(s.subsections ?? [])]);
+    for (const tr of out.transitions ?? []) {
+        const target = all.find(x => x.id === tr.to);
+        if (target) {
+            tr.at_seconds = target.start_seconds;
+            tr.timecode = target.start_timecode;
+        }
+    }
+    out.timing_status = "Repères calés à la main (supervision AGPA > Cérémonie).";
+    return out;
+}
+
+/**
+ * Vérifie une liste de temps (dans l'ordre de extractCuePoints)
+ * @return { errors: [idx], warnings: [idx] } : repères trop proches du précédent (< 1 s) ou photo trop courte (< 4 s)
+ */
+export function checkCuePoints(points, times, minGap = 1, minPhoto = 4) {
+    const errors = [];
+    const warnings = [];
+    times.forEach((t, idx) => {
+        if (idx > 0 && t - times[idx - 1] < minGap) {
+            errors.push(idx);
+        } else if (idx > 0 && points[idx - 1].photo && t - times[idx - 1] < minPhoto) {
+            warnings.push(idx - 1);
+        }
+    });
+    return { errors, warnings };
 }
 
 // Retourne le temps fort le plus proche de t (dans la limite de maxDelta secondes)

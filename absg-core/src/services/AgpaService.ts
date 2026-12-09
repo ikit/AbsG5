@@ -670,6 +670,57 @@ class AgpaService {
     }
 
     /**
+     * Enregistre le calage personnalisé de la séquence musicale "Meilleur photographe"
+     * (ABSG_FILES/agpa/final.custom.json, prioritaire sur final.synced.json et final.json).
+     * Le calage précédent est conservé dans un fichier horodaté.
+     * @param cues le découpage complet (même schéma que final.json)
+     */
+    saveCeremonyCues(cues: any) {
+        const sections = cues?.sections;
+        if (!Array.isArray(sections) || sections.length === 0 || typeof cues.audio_file !== "string"
+            || !/^[\w.-]+$/.test(cues.audio_file)) {
+            throw new BadRequestError("Découpage de la musique invalide");
+        }
+        // Repères numériques, croissants et dans la durée du morceau
+        const duration = Number(cues.audio_duration_seconds) || Infinity;
+        const times: number[] = [];
+        for (const s of sections) {
+            times.push(s.start_seconds);
+            for (const p of s.photos ?? []) {
+                times.push(p.start_seconds);
+            }
+        }
+        times.push(sections[sections.length - 1].end_seconds);
+        const valid = times.every((t, i) => typeof t === "number" && Number.isFinite(t) && t >= 0 && t <= duration + 0.001
+            && (i === 0 || t >= times[i - 1]));
+        if (!valid) {
+            throw new BadRequestError("Les repères doivent être croissants et compris dans la durée du morceau");
+        }
+
+        const folder = path.join(process.env.PATH_FILES, "agpa");
+        const file = path.join(folder, "final.custom.json");
+        if (fs.existsSync(file)) {
+            const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*$/, "");
+            fs.copyFileSync(file, path.join(folder, `final.custom.${stamp}.json`));
+        }
+        fs.writeFileSync(file, JSON.stringify(cues, null, 2), "utf-8");
+        logger.info(`Calage de la cérémonie enregistré dans ${file}`);
+        return { saved: true };
+    }
+
+    /**
+     * Supprime le calage personnalisé de la séquence musicale (retour au calage automatique)
+     */
+    resetCeremonyCues() {
+        const file = path.join(process.env.PATH_FILES, "agpa", "final.custom.json");
+        if (fs.existsSync(file)) {
+            const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*$/, "");
+            fs.renameSync(file, path.join(process.env.PATH_FILES, "agpa", `final.custom.${stamp}.json`));
+        }
+        return { reset: true };
+    }
+
+    /**
      * Route appelé par le maitre de cérémonie pour notifier les autres utilisateurs
      * de changer de page automatiquement
      * @param year année de la cérémonie
