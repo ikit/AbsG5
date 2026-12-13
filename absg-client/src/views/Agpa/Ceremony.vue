@@ -25,7 +25,10 @@
             class="ceremony-slide-full"
             :data-transition="slide.transition"
           >
-            <div v-if="slide.type === 'category'">
+            <div
+              v-if="slide.type === 'category'"
+              class="ceremony-slide-full category-slide"
+            >
               <h3>{{ slide.title }}</h3>
               <img
                 :src="slide.cupUrl"
@@ -615,13 +618,27 @@ export default {
         padding: 0
     }
 
+    // Titre en haut, coupe centrée dans l'espace restant quelles que soient ses proportions
+    .category-slide {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+
+        h3 {
+            flex: none;
+        }
+    }
     img.catIllustration {
-        display: absolute;
-        height: 60vh;
-        margin: auto;
-        bottom: 50px;
+        flex: 1 1 0;
+        min-height: 0;
+        width: 100%;
+        max-width: 100%;
+        max-height: none;
+        object-fit: contain;
+        margin: 0 0 40px;
         border: none;
         background: none;
+        box-shadow: none;
         padding: 0;
     }
 
