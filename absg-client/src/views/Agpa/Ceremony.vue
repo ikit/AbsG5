@@ -274,10 +274,14 @@
                     :src="c.avatar"
                     class="credit-avatar"
                   >
-                  <img
-                    :src="c.badgeImage"
+                  <BadgeMedallion
+                    v-if="c.badge"
+                    :icon="c.badge.icon"
+                    :color="c.badge.color"
+                    :size="80"
                     class="credit-badge"
-                  >
+                  />
+                  <span v-else />
                   <span
                     class="credit-title"
                     :style="{ color: c.badge?.color }"
@@ -341,12 +345,14 @@ import store from '../../stores/helpers';
 import { loadMusicCues, MusicSequence } from '../../middleware/CeremonyMusicHelper';
 import { buildCeremonySlides, collectCeremonyAssets, applyLocalAssets, CREDITS_MUSIC_URL } from '../../middleware/CeremonySlidesHelper';
 import { localizeCeremonyAssets, revokeLocalAssets } from '../../middleware/CeremonyAssetCache';
+import BadgeMedallion from '../../components/badges/BadgeMedallion.vue';
 
 export default {
     name: "Ceremony",
     store,
     components: {
-        highcharts: Chart
+        highcharts: Chart,
+        BadgeMedallion
     },
     data: () => ({
         isLoading: false,
@@ -1007,6 +1013,9 @@ export default {
     }
     .credit-name {
         text-align: right;
+    }
+    .credit-badge {
+        justify-self: center;
     }
     .credit-title {
         text-align: left;

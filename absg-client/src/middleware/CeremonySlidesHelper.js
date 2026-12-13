@@ -106,11 +106,7 @@ export function buildCeremonySlides(data, cues) {
     // Générique de fin : tous les participants, dans le désordre
     const credits = [...data.authors]
         .sort(() => Math.random() - 0.5)
-        .map(e => {
-            const avatar = avatarUrl(e.userId);
-            // TODO: remplacer par l'illustration du badge quand elles seront disponibles
-            return { ...e, avatar, badgeImage: avatar };
-        });
+        .map(e => ({ ...e, avatar: avatarUrl(e.userId) }));
 
     // Pour la visio synchronisée des cérémonies, on ajoute à chaque slide une signature unique
     // pour pouvoir retrouver un slide malgré l'ordre aléatoire de certains slides
@@ -145,7 +141,6 @@ export function collectCeremonyAssets(built) {
     }
     for (const c of built.credits) {
         add(c.avatar);
-        add(c.badgeImage);
     }
     add(built.music?.audioUrl);
     return [...urls];
@@ -159,7 +154,7 @@ export function collectCeremonyAssets(built) {
 export function applyLocalAssets(built, local) {
     const loc = url => local.get(url) ?? url;
     const fields = obj => {
-        for (const key of ["url", "avatar", "award", "badgeImage"]) {
+        for (const key of ["url", "avatar", "award"]) {
             if (obj[key]) {
                 obj[key] = loc(obj[key]);
             }
