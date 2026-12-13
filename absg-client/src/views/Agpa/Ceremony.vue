@@ -191,15 +191,21 @@
               :class="{ winner: slide.rank === 1 }"
             >
               <h1>{{ slide.label }}</h1>
-              <img
-                :src="slide.avatar"
-                class="announce-avatar"
-              >
-              <h3>{{ slide.username }}</h3>
-              <img
-                :src="slide.award"
-                class="announce-award"
-              >
+              <div class="announce-row">
+                <div class="announce-author">
+                  <img
+                    :src="slide.avatar"
+                    class="announce-avatar"
+                  >
+                  <h3>{{ slide.username }}</h3>
+                </div>
+                <div class="announce-cup">
+                  <img
+                    :src="slide.award"
+                    class="announce-award"
+                  >
+                </div>
+              </div>
             </div>
             <div
               v-if="slide.type === 'bpPhoto'"
@@ -778,37 +784,52 @@ export default {
         h3 {
             margin: 10px 0;
         }
+        // Avatar + nom centrés dans la moitié gauche, coupe dans la moitié droite
+        .announce-row {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            width: 100%;
+        }
+        .announce-author, .announce-cup {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
         .announce-avatar {
-            height: 220px;
+            height: 260px;
             margin: 0;
             border: none;
         }
         .announce-award {
-            height: 140px;
+            height: 280px;
             margin: 0;
             border: none;
         }
         &.winner .announce-avatar {
-            height: 300px;
+            height: 340px;
             filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 30px #e9a039);
         }
-    }
-    .present .bp-announce {
-        .announce-avatar {
-            animation: bp-pop 1s ease-out both;
+        &.winner .announce-award {
+            height: 340px;
         }
-        h3 {
-            animation: bp-pop 1s ease-out 0.6s both;
+    }
+    // Avatar et nom apparaissent ensemble, la coupe arrive en décalé
+    .present .bp-announce {
+        .announce-avatar, h3 {
+            animation: bp-pop 1s ease-out both;
         }
         .announce-award {
             animation: bp-pop 1s ease-out 1.2s both;
         }
         &.winner {
+            h3 {
+                animation: bp-pop 2s ease-out both;
+            }
             .announce-avatar {
                 animation: bp-pop 2s ease-out both, bp-glow 2s ease-in-out 2s infinite alternate;
-            }
-            h3 {
-                animation-delay: 1.5s;
             }
             .announce-award {
                 animation-delay: 2.5s;
