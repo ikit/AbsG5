@@ -278,7 +278,7 @@
                     v-if="c.badge"
                     :icon="c.badge.icon"
                     :color="c.badge.color"
-                    :size="80"
+                    :size="66"
                     class="credit-badge"
                   />
                   <span v-else />
