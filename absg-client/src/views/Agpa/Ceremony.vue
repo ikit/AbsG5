@@ -28,7 +28,7 @@
             <div v-if="slide.type === 'category'">
               <h3>{{ slide.title }}</h3>
               <img
-                :src="`/img/agpa/cupesMaxi/c${slide.id}.png`"
+                :src="slide.cupUrl"
                 class="catIllustration"
               >
             </div>
@@ -329,12 +329,12 @@
 import axios from 'axios';
 import { mapState } from '../../stores/helpers';
 import { parseAxiosResponse } from '../../middleware/CommonHelper';
-import { padNumber } from '../../middleware/CommonHelper';
 import {Chart} from 'highcharts-vue';
-import md5 from "md5";
 import Reveal from 'reveal.js';
 import store from '../../stores/helpers';
-import { loadMusicCues, buildMusicSlides, MusicSequence } from '../../middleware/CeremonyMusicHelper';
+import { loadMusicCues, MusicSequence } from '../../middleware/CeremonyMusicHelper';
+import { buildCeremonySlides, collectCeremonyAssets, applyLocalAssets, CREDITS_MUSIC_URL } from '../../middleware/CeremonySlidesHelper';
+import { localizeCeremonyAssets, revokeLocalAssets } from '../../middleware/CeremonyAssetCache';
 
 export default {
     name: "Ceremony",
@@ -418,6 +418,7 @@ export default {
         this.music?.sequence?.stop(0);
         this.creditsMusic?.stop(0);
         window.removeEventListener("keydown", this.onMusicKeydown, true);
+        revokeLocalAssets(this.localAssets);
     },
     methods: {
         initView() {
@@ -426,115 +427,23 @@ export default {
             // Reset photos list
             this.photosGalery = [];
             this.photosGalleryIndex = 0;
-            Promise.all([axios.get(`/api/agpa/ceremony/${this.year}`), loadMusicCues()]).then(([response, cues]) => {
+            Promise.all([axios.get(`/api/agpa/ceremony/${this.year}`), loadMusicCues()]).then(async ([response, cues]) => {
                 const data = parseAxiosResponse(response);
+                let creditsMusicUrl = CREDITS_MUSIC_URL;
                 if (data) {
-                    // Participations
-                    this.stats.diag1.series = [
-                        {
-                            name: 'Photos',
-                            type: 'column',
-                            yAxis: 0,
-                            data: data.stats.totalPhotos.map(e => +e.total)
-                        },
-                        {
-                            name: 'Participants',
-                            type: 'spline',
-                            yAxis: 1,
-                            data: data.stats.totalAuthors.map(e => +e.total)
-                        }
-                    ];
+                    const built = buildCeremonySlides(data, cues);
+                    // Médias lus depuis le cache local quand la cérémonie a été préchargée (cf. CeremonyMenu)
+                    this.localAssets = await localizeCeremonyAssets(this.year, collectCeremonyAssets(built));
+                    applyLocalAssets(built, this.localAssets);
+                    creditsMusicUrl = this.localAssets.get(CREDITS_MUSIC_URL) ?? CREDITS_MUSIC_URL;
 
-                    // Categories
-                    const catIds = [...data.categoriesOrders, "-4", "-3", "-2", "-1"]
-                    for(let catId of catIds) {
-                        const cat = data.categories[catId];
-                        // Catégorie absente cette année-là (ex : pas d'AGPA d'honneur)
-                        if (!cat) {
-                            continue;
-                        }
-                        // Meilleurs photographes
-                        if (catId == -1 && cues && data.bestPhotographers?.length > 0) {
-                            // Séquence en musique, synchronisée sur le découpage du morceau
-                            this.slides.push({ type: "category", id: catId, title: cat.title});
-                            const music = buildMusicSlides(cues, data);
-                            this.musicStart = this.slides.length;
-                            this.slides = this.slides.concat(music.slides);
-                            this.music = { ...music, sequence: null };
-                        } else if (catId == -1) {
-                            this.slides.push({ type: "category", id: catId, title: cat.title});
-                            this.slides.push({ type: "bestAuthorWaiting",
-                                users: data.authors.sort(() => Math.random() - 0.5).map(
-                                    e => ({
-                                        ...e,
-                                        avatar: `/files/avatars/${padNumber(e.userId, 3)}.png`,
-                                    }))}
-                                );
-                            for (const s of data.categories[-1].nominated.reverse()) {
-                                this.slides.push({
-                                    type: "bestAuthorAward",
-                                    ...s,
-                                    photos:[],
-                                    avatar: `/files/avatars/${padNumber(s.userId, 3)}.png`,
-                                    award: `/img/agpa/cupes/cx1-${s.award}.png`});
-                            }
-                        } else
-                        // AGPA d'honneurs
-                        if (catId == -4) {
-                            this.slides.push({ type: "category", id: catId, title: cat.title});
-                            const awards = cat.nominated.map(photo => ({
-                                type: "photoAward",
-                                url: `/files/agpa/${photo.year}/mini/${photo.filename}`,
-                                title: photo.title,
-                                username: photo.username,
-                                avatar: `/files/avatars/${padNumber(photo.userId, 3)}.png`,
-                                award: `/img/agpa/cupes/c${`${catId}`.replace("-", "x")}-${photo.award}.png`,
-
-                            }));
-                            this.slides = this.slides.concat(awards);
-                        }
-                        // Les autres catégories
-                        else {
-
-                            this.slides.push({ type: "category", id: catId, title: cat.title});
-                            let nominated = cat.nominated.map(photo => ({
-                                url: `/files/agpa/${photo.year}/mini/${photo.filename}`,
-                                title: photo.title,
-                                username: photo.username,
-                                avatar: `/files/avatars/${padNumber(photo.userId, 3)}.png`,
-                            }));
-                            nominated = nominated.map(photo => { photo.type = "photo"; return photo; }).sort(() => Math.random() - 0.5);
-                            this.slides = this.slides.concat(nominated);
-                            this.slides.push({ type:"awardWaiting", photos: nominated.map(e => e.url)});
-                            const awards = cat.nominated.map(photo => ({
-                                url: `/files/agpa/${photo.year}/mini/${photo.filename}`,
-                                title: photo.title,
-                                username: photo.username,
-                                avatar: `/files/avatars/${padNumber(photo.userId, 3)}.png`,
-                                award: `/img/agpa/cupes/c${`${catId}`.replace("-", "x")}-${photo.award}.png`,
-
-                            }));
-                            awards.pop();
-                            awards.reverse();
-                            this.slides = this.slides.concat(awards.map(photo => { photo.type = "photoAward"; return photo; }));
-                        }
-                    }
-
-                    // Générique de fin : tous les participants, dans le désordre
-                    this.credits = [...data.authors]
-                        .sort(() => Math.random() - 0.5)
-                        .map(e => {
-                            const avatar = `/files/avatars/${padNumber(e.userId, 3)}.png`;
-                            // TODO: remplacer par l'illustration du badge quand elles seront disponibles
-                            return { ...e, avatar, badgeImage: avatar };
-                        });
-
-                    // POur la visio syncrhonisé des cérémonie, on ajoute à chaque slide une signature unique
-                    // pour pouvoir retrouver un slide malgrès l'ordre aléatoire de certains slide
-                    for (const s of this.slides) {
-                        s.hash = md5(JSON.stringify(s));
-                    }
+                    this.stats.diag1.series = built.statsSeries;
+                    this.slides = built.slides;
+                    this.credits = built.credits;
+                    this.music = built.music;
+                    this.musicStart = built.musicStart;
                 }
+                await this.$nextTick();
 
                 this.isLoading = false;
                 Reveal.initialize({transition: "fade", progress: false, controls: false });
@@ -573,7 +482,7 @@ export default {
 
                 // Musique du générique : sa durée règle la vitesse de défilement
                 this.creditsMusic = new MusicSequence({
-                    audioUrl: "/files/agpa/credit.mp3",
+                    audioUrl: creditsMusicUrl,
                     cues: [],
                     endTime: Infinity,
                     onCue: () => {}
@@ -582,15 +491,8 @@ export default {
                     this.creditsDuration = this.creditsMusic.audio.duration;
                 });
 
-                // Préchargement des images et de la musique de la séquence musicale
-                if (this.music) {
-                    this.music.preload = this.music.slides
-                        .flatMap(s => [s.url, s.avatar, s.award, ...(s.tiles ?? []).map(t => t.url)])
-                        .filter(Boolean)
-                        .map(url => Object.assign(new Image(), { src: url }));
-                    if (this.isMaster) {
-                        this.initMusic();
-                    }
+                if (this.music && this.isMaster) {
+                    this.initMusic();
                 }
             });
         },

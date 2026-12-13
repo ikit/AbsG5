@@ -130,7 +130,7 @@
         ref="timer"
         :end="current.ceremonyDate"
         style="margin: auto"
-        @completed="startCeremony()"
+        @completed="onTimerCompleted()"
       />
       <div
         v-else
@@ -138,6 +138,8 @@
       >
         <v-btn
           color="primary"
+          :disabled="!assetsReady"
+          :loading="!assetsReady"
           @click="startCeremony()"
         >
           <v-icon
@@ -148,6 +150,36 @@
           </v-icon>
           Lancer la cérémonie
         </v-btn>
+      </div>
+      <div class="ceremony-menu__preload">
+        <template v-if="!assetsReady">
+          <v-progress-linear
+            :model-value="preloadProgress"
+            :indeterminate="preloadTotal === 0"
+            color="primary"
+            height="6"
+            rounded
+          />
+          <p>
+            Préparation de la cérémonie : {{ preloadProgress }}%
+            <span v-if="preloadTotal > 0">({{ preloadDone }}/{{ preloadTotal }})</span>
+          </p>
+        </template>
+        <template v-else-if="preloadFailed > 0">
+          <p class="ceremony-menu__preload-warning">
+            {{ preloadFailed }} fichier(s) n'ont pas pu être préchargés : ils seront chargés pendant la cérémonie.
+          </p>
+          <v-btn
+            size="small"
+            variant="text"
+            @click="preloadCeremony()"
+          >
+            Réessayer
+          </v-btn>
+        </template>
+        <p v-else>
+          Vous êtes prêt pour la cérémonie
+        </p>
       </div>
     </v-card>
 
@@ -198,17 +230,11 @@
       v-if="!current.displayed"
       class="preloadInfo"
     >
-      <p v-if="prealoadInfoDisplay">
-        Vous avez encore le temps... en attendant vous pouvez revoir les anciennes cérémonies:
-      </p>
-      <p v-else-if="preloadProgress === 100">
-        Vous êtes pret pour la cérémonie
-      </p>
-      <p v-else-if="preloadProgress < 100">
-        Préchargement des données pour la cérémonie: {{ preloadProgress }}%
+      <p v-if="timerEnable">
+        Vous avez encore le temps... en attendant vous pouvez revoir les anciennes cérémonies :
       </p>
       <p v-else>
-        Vous pouvez revoir les anciennes cérémonies:
+        Vous pouvez revoir les anciennes cérémonies :
       </p>
     </div>
 
@@ -266,8 +292,9 @@ import { mapState } from '../../stores/helpers';
 import { parseAxiosResponse } from '../../middleware/CommonHelper';
 import { addDays, addSeconds } from 'date-fns';
 import Timer from '../../components/Timer.vue';
-
-import localforage from 'localforage';
+import { loadMusicCues } from '../../middleware/CeremonyMusicHelper';
+import { buildCeremonySlides, collectCeremonyAssets } from '../../middleware/CeremonySlidesHelper';
+import { preloadCeremonyAssets } from '../../middleware/CeremonyAssetCache';
 
 export default {
     name: 'CeremonyMenu',
@@ -278,15 +305,19 @@ export default {
     data: () => ({
         isLoading: false,
         timerEnable: true, // par défaut on l'affich pour éviter les probleme d'init avec le DOM
-        prealoadInfoDisplay: false,
-        preloadProgress: 0,
+        // Préchargement des médias de la cérémonie
+        assetsReady: false,
+        preloadDone: 0,
+        preloadTotal: 0,
+        preloadFailed: 0,
+        preloadYear: null,
+        pendingStart: false,
 
         formerEditions: [],
         current: {
             ceremonyDate: null,
             displayed: false
         },
-        vlf: null,
 
         // Debug mode
         debugMode: false,
@@ -317,9 +348,20 @@ export default {
             }
 
             return false;
+        },
+
+        preloadProgress() {
+            return this.preloadTotal > 0 ? Math.floor(this.preloadDone * 100 / this.preloadTotal) : 0;
         }
     },
     watch: {
+        // Fin du compte à rebours avant la fin du préchargement : on lance la cérémonie dès que tout est en cache
+        assetsReady(ready) {
+            if (ready && this.pendingStart) {
+                this.pendingStart = false;
+                this.startCeremony();
+            }
+        },
         'settings': function () {
             if (this.agpaMeta && this.settings) {
                 setTimeout(() => this.resetTimer());
@@ -333,9 +375,6 @@ export default {
     },
     mounted() {
         this.isAdmin = this.user?.roles?.find(e => e === "admin") !== undefined;
-        this.vlf = localforage.createInstance({
-            storeName: 'absg5'
-        });
 
         // Activer le mode debug si URL contient ?debug=true (pour les admins uniquement)
         if (this.isAdmin && this.$route.query.debug === 'true') {
@@ -392,19 +431,31 @@ export default {
             startDate = addSeconds(startDate, -3600 + this.settings.agpaCeremonyStartTime);
 
             this.current.ceremonyDate = startDate;
-            const delta = new Date().getTime() - startDate.getTime();
-            this.prealoadInfoDisplay = delta > 0 && delta < 86400000;
             if (new Date() > this.current.ceremonyDate) {
                 this.timerEnable = false;
             } else {
                 this.timerEnable = true;
             }
 
-            this.preloadIntro();
-            this.preloadCeremony();
+            // Une seule fois par édition (resetTimer est rappelé à chaque mise à jour des settings)
+            if (this.preloadYear !== this.agpaMeta.year) {
+                this.preloadCeremony();
+            }
+        },
+
+        onTimerCompleted() {
+            this.timerEnable = false;
+            if (this.assetsReady) {
+                this.startCeremony();
+            } else {
+                this.pendingStart = true;
+            }
         },
 
         startCeremony() {
+            if (!this.assetsReady) {
+                return;
+            }
             if (this.$refs.timer) {
                 this.$refs.timer.stop();
             }
@@ -427,84 +478,34 @@ export default {
             this.$router.push(`/agpa/ceremony/${this.agpaMeta.year}`);
         },
 
-        preloadIntro() {
-            // TODO: Restaurer après migration - fichier intro.mp4 manquant
-            // Temporairement désactivé pendant la migration
-            this.introReady();
-            /* const that = this;
-            that.$vlf.getItem("ceremonyIntro").then(
-                data => {
-                    if (!data) {
-                        // Si on ne trouve pas l'intro, on la prétélécharge
-                        var req = new XMLHttpRequest();
-                        req.open('GET', '/files/agpa/intro.mp4', true);
-                        req.responseType = 'blob';
-
-                        req.onprogress = (event) => {
-                            this.preloadProgress = Math.round((event.loaded / event.total) * 100);
-                        }
-
-                        req.onload = function() {
-                            // Onload is triggered even on 404
-                            // so we need to check the status code
-                            if (this.status === 200) {
-                                var videoBlob = this.response;
-                                // On sauvegarde localement la vidéo
-                                that.$vlf.setItem('ceremonyIntro', videoBlob).then(v => {
-                                    console.log(v);
-                                });
-
-                                var vid = URL.createObjectURL(videoBlob); // IE10+
-                                // Video is now downloaded
-                                // and we can set it as source on the video element
-                                that.$refs.video.src = vid;
-                            }
-                        }
-                        req.onerror = function() {
-                            // Error
-                        }
-
-                        req.send();
-                    } else {
-                        // SI la vidéos est déjà là, on la charge directement
-                        var vid = URL.createObjectURL(data); // IE10+
-                        // Video is now downloaded
-                        // and we can set it as source on the video element
-                        that.$refs.video.src = vid;
-                    }
-                    that.introReady();
-                }
-            ) */
-        },
-
-        preloadCeremony() {
-            const that = this;
-            that.vlf.getItem("ceremonyData").then(
-                data => {
-                    if (!data) {
-                        // Si on ne trouve pas l'intro, on la prétélécharge
-                        axios.get(`/api/agpa/ceremony/${that.agpaMeta.year}`).then(response => {
-                            const d = parseAxiosResponse(response);
-                            if (d) {
-                                // On sauvegarde localement la vidéo
-                                that.vlf.setItem('ceremonyData', d).then(() => {
-                                    that.preloadImages(d);
-                                });
-                            }
-                        });
-                    } else {
-                        that.preloadImages(data);
-                    }
-                }
-            )
-        },
-
-        preloadImages(data) {
-            console.log(data)
-        },
-
-        introReady(){
-            this.preloadProgress = 100;
+        // Met en cache les médias de la cérémonie (photos, avatars, coupes, musiques) : le bouton
+        // "Lancer la cérémonie" reste désactivé tant que ce n'est pas terminé
+        // TODO: ajouter la vidéo d'intro (/files/agpa/intro.mp4) quand elle sera restaurée
+        async preloadCeremony() {
+            const year = this.agpaMeta.year;
+            this.preloadYear = year;
+            this.assetsReady = false;
+            this.preloadDone = 0;
+            this.preloadTotal = 0;
+            this.preloadFailed = 0;
+            try {
+                const [response, cues] = await Promise.all([axios.get(`/api/agpa/ceremony/${year}`), loadMusicCues()]);
+                const data = parseAxiosResponse(response);
+                const urls = data ? collectCeremonyAssets(buildCeremonySlides(data, cues)) : [];
+                const result = await preloadCeremonyAssets(year, urls, ({ done, total, failed }) => {
+                    this.preloadDone = done;
+                    this.preloadTotal = total;
+                    this.preloadFailed = failed;
+                });
+                this.preloadFailed = result.failed.length;
+            } catch (err) {
+                // Données indisponibles : on ne bloque pas la cérémonie, les médias seront chargés à la volée
+                console.warn("Préchargement de la cérémonie impossible", err);
+                this.preloadFailed = Math.max(1, this.preloadTotal - this.preloadDone);
+            }
+            if (this.preloadYear === year) {
+                this.assetsReady = true;
+            }
         },
 
         // Debug mode methods
@@ -647,6 +648,22 @@ export default {
     font-size: 0.8em;
     text-align: center;
     opacity: 0.7;
+}
+
+.ceremony-menu__preload {
+    max-width: 360px;
+    margin: 16px auto 0;
+    text-align: center;
+    font-size: 0.9em;
+    opacity: 0.7;
+
+    p {
+        margin: 6px 0 0;
+    }
+}
+
+.ceremony-menu__preload-warning {
+    color: rgb(var(--v-theme-warning));
 }
 
 .ceremony-menu__video {

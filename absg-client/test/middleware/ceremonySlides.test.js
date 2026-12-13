@@ -1,0 +1,116 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import {
+  buildCeremonySlides, collectCeremonyAssets, applyLocalAssets, CREDITS_MUSIC_URL, CEREMONY_BACKGROUND_URL
+} from '../../src/middleware/CeremonySlidesHelper'
+import { preloadCeremonyAssets, localizeCeremonyAssets } from '../../src/middleware/CeremonyAssetCache'
+
+const photo = (userId, i, award) => ({
+  year: 2025, filename: `${userId}-${i}.jpg`, title: `p${userId}-${i}`, username: `U${userId}`, userId, award
+})
+const data = {
+  year: 2025,
+  stats: { totalPhotos: [{ total: '10' }], totalAuthors: [{ total: '3' }] },
+  categoriesOrders: ['1'],
+  categories: {
+    1: { title: 'Cat 1', nominated: [photo(1, 0, 'diamond'), photo(2, 0, 'gold'), photo(3, 0, 'bronze')] },
+    '-1': { title: 'Meilleur photographe', nominated: [{ userId: 1, username: 'U1', award: 'gold' }] }
+  },
+  authors: [{ userId: 1 }, { userId: 2 }, { userId: 3 }]
+}
+
+describe('buildCeremonySlides', () => {
+  it('construit catégories, photos, délibération et récompenses', () => {
+    const { slides, credits, music } = buildCeremonySlides(data, null)
+    expect(slides.map(s => s.type)).toEqual([
+      'category', 'photo', 'photo', 'photo', 'awardWaiting', 'photoAward', 'photoAward',
+      'category', 'bestAuthorWaiting', 'bestAuthorAward'
+    ])
+    expect(credits).toHaveLength(3)
+    expect(music).toBeNull()
+    expect(slides.every(s => typeof s.hash === 'string')).toBe(true)
+    // Les données d'origine ne sont pas modifiées
+    expect(data.authors.map(a => a.userId)).toEqual([1, 2, 3])
+  })
+})
+
+describe('collectCeremonyAssets', () => {
+  it('liste tous les médias affichés, sans doublon', () => {
+    const urls = collectCeremonyAssets(buildCeremonySlides(data, null))
+    expect(urls).toEqual(expect.arrayContaining([
+      CEREMONY_BACKGROUND_URL, CREDITS_MUSIC_URL,
+      '/img/agpa/cupesMaxi/c1.png', '/img/agpa/cupesMaxi/c-1.png',
+      '/files/agpa/2025/mini/1-0.jpg', '/files/agpa/2025/mini/3-0.jpg',
+      '/files/avatars/001.png', '/files/avatars/003.png',
+      '/img/agpa/cupes/c1-gold.png', '/img/agpa/cupes/cx1-gold.png'
+    ]))
+    expect(new Set(urls).size).toBe(urls.length)
+  })
+})
+
+describe('applyLocalAssets', () => {
+  it('remplace les url mises en cache et garde les autres', () => {
+    const built = buildCeremonySlides(data, null)
+    const hashes = built.slides.map(s => s.hash)
+    applyLocalAssets(built, new Map([['/files/avatars/001.png', 'blob:a1'], ['/img/agpa/cupesMaxi/c1.png', 'blob:c1']]))
+    expect(built.slides[0].cupUrl).toBe('blob:c1')
+    expect(built.slides[7].cupUrl).toBe('/img/agpa/cupesMaxi/c-1.png')
+    expect(built.credits.find(c => c.userId === 1).avatar).toBe('blob:a1')
+    expect(built.slides.find(s => s.type === 'bestAuthorAward').avatar).toBe('blob:a1')
+    // La signature des slides (synchronisation entre participants) ne dépend pas des url locales
+    expect(built.slides.map(s => s.hash)).toEqual(hashes)
+  })
+})
+
+describe('preloadCeremonyAssets', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const fakeCaches = () => {
+    const stores = new Map()
+    return {
+      stores,
+      keys: async () => [...stores.keys()],
+      has: async key => stores.has(key),
+      delete: async key => stores.delete(key),
+      open: async key => {
+        if (!stores.has(key)) stores.set(key, new Map())
+        const store = stores.get(key)
+        return {
+          match: async url => store.get(url),
+          put: async (url, response) => { store.set(url, response) }
+        }
+      }
+    }
+  }
+
+  it('met en cache, ignore les fichiers absents et ne retélécharge pas', async () => {
+    const caches = fakeCaches()
+    caches.stores.set('agpa-ceremony-2024', new Map())
+    vi.stubGlobal('caches', caches)
+    window.caches = caches
+    const fetchMock = vi.fn(async url => ({
+      ok: !url.includes('missing'),
+      status: url.includes('missing') ? 404 : 200,
+      blob: async () => new Blob([url])
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const progress = []
+    const urls = ['/a.png', '/b.png', '/missing.png']
+    const result = await preloadCeremonyAssets(2025, urls, p => progress.push(p))
+    expect(result.failed).toEqual([])
+    expect(progress[progress.length - 1]).toEqual({ done: 3, total: 3, failed: 0 })
+    expect(caches.stores.has('agpa-ceremony-2024')).toBe(false)
+    expect([...caches.stores.get('agpa-ceremony-2025').keys()].sort()).toEqual(['/a.png', '/b.png'])
+
+    fetchMock.mockClear()
+    await preloadCeremonyAssets(2025, urls)
+    expect(fetchMock).toHaveBeenCalledTimes(1) // seul le fichier absent est redemandé
+
+    vi.stubGlobal('URL', { ...URL, createObjectURL: blob => `blob:${blob.size}` })
+    const local = await localizeCeremonyAssets(2025, urls)
+    expect([...local.keys()].sort()).toEqual(['/a.png', '/b.png'])
+    delete window.caches
+  })
+})
