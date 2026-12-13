@@ -115,6 +115,7 @@
         >{{ agpaMeta ? (agpaMeta.year - 2005) : "?" }} </span><sup>ème</sup> cérémonie des A.G.P.A.
       </h2>
       <p
+        v-if="timerEnable"
         :style="{
           textAlign: 'center',
           fontSize: $vuetify.display.smAndDown ? '1.2em' : '2em',
@@ -290,7 +291,6 @@ import axios from 'axios';
 import store from '../../stores/helpers';
 import { mapState } from '../../stores/helpers';
 import { parseAxiosResponse } from '../../middleware/CommonHelper';
-import { addDays, addSeconds } from 'date-fns';
 import Timer from '../../components/Timer.vue';
 import { loadMusicCues } from '../../middleware/CeremonyMusicHelper';
 import { buildCeremonySlides, collectCeremonyAssets } from '../../middleware/CeremonySlidesHelper';
@@ -411,30 +411,12 @@ export default {
         resetTimer() {
             if (!this.agpaMeta) return;
 
-            // Calcul identique à agpaCommonHelpers.ts du backend
-            // Phase 1 démarre le 1er octobre à minuit
-            let startDate = new Date(this.agpaMeta.year, 9, 1, 0, 0, 0);
-
-            // Phase 1 se termine X1 jours plus tard à 1h du matin
-            startDate = addDays(startDate, this.settings.agpaPhase1Duration);
-            startDate = addSeconds(startDate, 3600); // +1h pour terminer à 1h
-
-            // Phase 2 se termine X2 jours plus tard à 1h du matin (addDays préserve l'heure)
-            startDate = addDays(startDate, this.settings.agpaPhase2Duration);
-
-            // Phase 3 se termine X3 jours plus tard à 1h du matin
-            startDate = addDays(startDate, this.settings.agpaPhase3Duration);
-
-            // Phase 4 se termine X4 jours plus tard à l'heure de la cérémonie
-            startDate = addDays(startDate, this.settings.agpaPhase4Duration);
-            // On retire 1h (revenir à minuit) puis on ajoute l'heure de la cérémonie
-            startDate = addSeconds(startDate, -3600 + this.settings.agpaCeremonyStartTime);
-
-            this.current.ceremonyDate = startDate;
-            if (new Date() > this.current.ceremonyDate) {
-                this.timerEnable = false;
-            } else {
-                this.timerEnable = true;
+            // La cérémonie débute à la fin de la phase 4, calculée par le serveur
+            // (les paramètres AGPA arrivent sous forme de chaînes : ne pas les recalculer ici)
+            const boundaries = Array.isArray(this.agpaMeta.boudaries) ? this.agpaMeta.boudaries : [];
+            if (boundaries[3]) {
+                this.current.ceremonyDate = new Date(boundaries[3].endDate);
+                this.timerEnable = new Date() < this.current.ceremonyDate;
             }
 
             // Une seule fois par édition (resetTimer est rappelé à chaque mise à jour des settings)
@@ -454,6 +436,10 @@ export default {
 
         startCeremony() {
             if (!this.assetsReady) {
+                return;
+            }
+            // Impossible de lancer la cérémonie avant l'heure (sauf simulation admin)
+            if (!this.debugMode && (!this.current.ceremonyDate || new Date() < this.current.ceremonyDate)) {
                 return;
             }
             if (this.$refs.timer) {
