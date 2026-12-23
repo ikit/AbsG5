@@ -1,6 +1,43 @@
 <template>
   <div>
     <div :class="{ stickyHeader: $vuetify.display.lgAndUp, stickyHeaderSmall: !$vuetify.display.lgAndUp }">
+      <div
+        v-if="archive"
+        style="padding: 15px 15px 0 15px"
+      >
+        <router-link
+          v-slot="{ navigate }"
+          :to="{ path: `/gtheque/grenier` }"
+          custom
+        >
+          <button @click="navigate">
+            <v-icon>fas fa-home</v-icon>
+            <span
+              v-if="$vuetify.display.lgAndUp"
+              style="margin-left: 15px"
+            >Grenier</span>
+          </button>
+        </router-link>
+        <router-link
+          v-slot="{ navigate }"
+          :to="{ path: `/gtheque/grenier/forum` }"
+          custom
+        >
+          <button
+            style="margin-left: 15px"
+            @click="navigate"
+          >
+            <v-icon start>
+              fas fa-chevron-right
+            </v-icon> Forum
+          </button>
+        </router-link>
+        <span style="margin-left: 15px">
+          <v-icon start>
+            fas fa-chevron-right
+          </v-icon> T.B.Z.
+        </span>
+      </div>
       <v-row
         style="padding: 15px"
         align="center"
@@ -118,6 +155,7 @@
     <Reader
       ref="messageReader"
       :topic-id="-1"
+      :read-only="archive"
     />
   </div>
 </template>
@@ -131,6 +169,13 @@ import Reader from "./Reader.vue";
 export default {
     components: {
         Reader
+    },
+    props: {
+        // Mode archive : forum consulté en lecture seule depuis le grenier
+        archive: {
+            type: Boolean,
+            default: false,
+        },
     },
     data: () => ({
         isLoading: false,

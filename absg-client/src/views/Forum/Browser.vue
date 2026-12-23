@@ -6,7 +6,7 @@
     >
       <router-link
         v-slot="{ navigate }"
-        :to="{ path: `/forum/browse` }"
+        :to="{ path: archive ? `/gtheque/grenier` : `/forum/browse` }"
         custom
       >
         <button
@@ -16,12 +16,12 @@
           <span
             v-if="$vuetify.display.lgAndUp"
             style="margin-left: 15px"
-          >Liste des forums</span>
+          >{{ archive ? 'Grenier' : 'Liste des forums' }}</span>
         </button>
       </router-link>
 
       <div
-        v-for="(path, idx) in breadcrumb"
+        v-for="(path, idx) in [...breadcrumbRoot, ...breadcrumb]"
         :key="idx"
         style="display: inline-block; margin-left: 15px"
       >
@@ -62,7 +62,7 @@
           />
           <v-spacer />
           <v-btn
-            v-if="$vuetify.display.mdAndUp"
+            v-if="!archive && $vuetify.display.mdAndUp"
             :disabled="topicEditor.disabled"
             @click.stop="newTopic()"
           >
@@ -72,7 +72,7 @@
             <span>Nouvelle discussion</span>
           </v-btn>
           <v-btn
-            v-else
+            v-else-if="!archive"
             fab
             small
             @click.stop="newTopic()"
@@ -97,7 +97,7 @@
             <router-link
               v-if="breadcrumb.length === 0"
               v-slot="{ navigate }"
-              :to="{ path: item.id === 2 ? `/forum/tbz` : `/forum/browse/${item.id}` }"
+              :to="{ path: item.id === 2 ? `${basePath}/tbz` : `${basePath}/browse/${item.id}` }"
               custom
             >
               <tr
@@ -128,7 +128,7 @@
             <router-link
               v-if="breadcrumb.length === 1"
               v-slot="{ navigate }"
-              :to="{ path: `/forum/read/${item.id}#post_${item.last.id}` }"
+              :to="{ path: `${basePath}/read/${item.id}`, hash: `#post_${item.last.id}` }"
               custom
             >
               <tr
@@ -160,6 +160,7 @@
     </v-container>
 
     <v-dialog
+      v-if="!archive"
       v-model="topicEditor.open"
       width="800px"
     >
@@ -260,6 +261,13 @@ export default {
         TextEditor,
         VEmojiPicker
     },
+    props: {
+        // Mode archive : forum consulté en lecture seule depuis le grenier
+        archive: {
+            type: Boolean,
+            default: false,
+        },
+    },
     data: () => ({
         isLoading: false,
         breadcrumb: [],
@@ -285,6 +293,15 @@ export default {
             displayEmojis: false,
         },
     }),
+    computed: {
+        basePath() {
+            return this.archive ? '/gtheque/grenier/forum' : '/forum';
+        },
+        // Fil d'Ariane affiché après l'icône maison
+        breadcrumbRoot() {
+            return this.archive ? [{ label: 'Forum', url: this.basePath }] : [];
+        },
+    },
     watch: {
         $route() {
             this.init();
@@ -301,7 +318,7 @@ export default {
                 // On récupère la liste des sujets du forum
                 axios.get(`/api/forum/browse/${forumId}`).then(response => {
                     const data = parseAxiosResponse(response);
-                    this.breadcrumb.push({ label: data.forum.name, url: `/forum/browse/${data.forum.id}` });
+                    this.breadcrumb = [{ label: data.forum.name, url: `${this.basePath}/browse/${data.forum.id}` }];
                     this.items = data.topics;
                     this.topicEditor.disabled = data.forum.archived,
                     this.topicEditor.forumsList = [data.forum];

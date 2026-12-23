@@ -95,6 +95,40 @@
             </v-card>
           </a>
         </v-col>
+
+        <!-- Catégorie virtuelle : archives du forum AbsolumentG (lecture seule) -->
+        <v-col
+          v-if="paths.length === 0"
+          class="grenier-item-col"
+        >
+          <router-link
+            :to="{ path: '/gtheque/grenier/forum' }"
+            class="grenier-link"
+          >
+            <v-card class="d-block">
+              <v-responsive
+                :aspect-ratio="1.5"
+                class="grenier-forum-thumb"
+              >
+                <div class="grenier-forum-icon">
+                  <v-icon size="80">
+                    fas fa-comments
+                  </v-icon>
+                </div>
+              </v-responsive>
+
+              <v-card-title
+                primary-title
+                class="grenier-card-title"
+              >
+                Forum
+              </v-card-title>
+              <v-card-subtitle>
+                Les anciennes discussions d'AbsolumentG
+              </v-card-subtitle>
+            </v-card>
+          </router-link>
+        </v-col>
       </v-row>
     </v-container>
   </div>
@@ -199,6 +233,19 @@ p {
 
 .grenier-card-title {
     position: relative;
+}
+
+.grenier-forum-thumb {
+    background: rgba(var(--v-theme-primary), 0.12);
+}
+
+.grenier-forum-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    inset: 0;
+    color: rgb(var(--v-theme-primary));
 }
 
 p.token {

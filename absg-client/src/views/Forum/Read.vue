@@ -7,13 +7,13 @@
       <v-btn
         icon
         small
-        @click="$router.push(`/forum/archives`)"
+        @click="$router.push(archive ? `/gtheque/grenier` : `/forum/browse`)"
       >
         <v-icon>fas fa-home</v-icon>
       </v-btn>
 
       <div
-        v-for="(path, idx) in breadcrumb"
+        v-for="(path, idx) in [...breadcrumbRoot, ...breadcrumb]"
         :key="idx"
         style="display: inline-block; margin-left: 15px"
       >
@@ -34,7 +34,7 @@
 
 
       <v-tooltip
-        v-if="topicId && topicId > 0"
+        v-if="!archive && topicId && topicId > 0"
         bottom
       >
         <template #activator="{ props }">
@@ -60,7 +60,10 @@
         </v-btn> -->
     </div>
 
-    <Reader ref="messageReader" />
+    <Reader
+      ref="messageReader"
+      :read-only="archive"
+    />
   </div>
 </template>
 
@@ -73,12 +76,28 @@ export default {
     components: {
         Reader
     },
+    props: {
+        // Mode archive : forum consulté en lecture seule depuis le grenier
+        archive: {
+            type: Boolean,
+            default: false,
+        },
+    },
     data: () => ({
         isLoading: false,
         breadcrumb: [],
         pinned: false,
         topicId: null,
     }),
+    computed: {
+        basePath() {
+            return this.archive ? '/gtheque/grenier/forum' : '/forum';
+        },
+        // Fil d'Ariane affiché après l'icône maison
+        breadcrumbRoot() {
+            return this.archive ? [{ label: 'Forum', url: this.basePath }] : [];
+        },
+    },
     watch: {
         $route() {
             this.init();
@@ -95,8 +114,8 @@ export default {
                 const data = parseAxiosResponse(response);
                 this.$refs.messageReader.initTopic(data);
                 this.breadcrumb = [];
-                this.breadcrumb.push({ label: data.topic.forum.name, url: `/forum/browse/${data.topic.forum.id}` });
-                this.breadcrumb.push({ label: data.topic.name, url: `/forum/read/${data.topic.id}` });
+                this.breadcrumb.push({ label: data.topic.forum.name, url: data.topic.forum.id === 2 ? `${this.basePath}/tbz` : `${this.basePath}/browse/${data.topic.forum.id}` });
+                this.breadcrumb.push({ label: data.topic.name, url: `${this.basePath}/read/${data.topic.id}` });
                 this.pinned = data.topic.pinned;
             });
         },

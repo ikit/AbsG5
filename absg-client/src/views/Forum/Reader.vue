@@ -43,7 +43,10 @@
         <v-card
           class="msg"
         >
-          <div class="msgControls">
+          <div
+            v-if="!readOnly"
+            class="msgControls"
+          >
             <v-btn
               variant="text"
               size="x-small"

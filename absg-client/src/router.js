@@ -221,6 +221,27 @@ export const router = createRouter({
                     path: "grenier",
                     component: () => import("./views/Gtheque/Grenier.vue"),
                 },
+                // Archives du forum AbsolumentG, consultables en lecture seule depuis le grenier
+                {
+                    path: "grenier/forum",
+                    component: () => import("./views/Forum/Browser.vue"),
+                    props: { archive: true },
+                },
+                {
+                    path: "grenier/forum/browse/:forumId",
+                    component: () => import("./views/Forum/Browser.vue"),
+                    props: { archive: true },
+                },
+                {
+                    path: "grenier/forum/read/:topicId",
+                    component: () => import("./views/Forum/Read.vue"),
+                    props: { archive: true },
+                },
+                {
+                    path: "grenier/forum/tbz",
+                    component: () => import("./views/Forum/Tbz.vue"),
+                    props: { archive: true },
+                },
                 {
                     path: "grenier/*",
                     component: () => import("./views/Gtheque/Grenier.vue"),
