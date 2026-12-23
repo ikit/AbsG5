@@ -180,6 +180,25 @@ class ForumService {
     }
 
     /**
+     * Renvoie l'année et le mois (0 à 11) du dernier message posté sur le TBZ,
+     * ou null si le TBZ ne contient aucun message
+     */
+    public async getTbzLastMonth() {
+        const last = await this.msgRepo
+            .createQueryBuilder("m")
+            .leftJoin("m.forum", "f")
+            .where(`f.id = 2`)
+            .orderBy("m.datetime", "DESC")
+            .getOne();
+
+        if (!last) {
+            return null;
+        }
+        const date = new Date(last.datetime);
+        return { year: date.getFullYear(), month: date.getMonth() };
+    }
+
+    /**
      * Enregistre une pièce jointe sur le serveur
      * @param data les infos sur le message à poster
      * @param user l'utilisateur qui fait la demande

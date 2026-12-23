@@ -108,7 +108,7 @@
               <v-btn
                 icon
                 small
-                :disabled="isLoading || currentYear > todayYear || (currentYear == todayYear && currentMonth == todayMonth)"
+                :disabled="isLoading || currentYear > endYear || (currentYear == endYear && currentMonth >= endMonth)"
                 v-bind="props"
                 @click="goByMonths(1)"
               >
@@ -122,7 +122,7 @@
               <v-btn
                 icon
                 small
-                :disabled="isLoading || currentYear >= todayYear || (currentYear == todayYear -1 && currentMonth > todayMonth)"
+                :disabled="isLoading || currentYear >= endYear || (currentYear == endYear -1 && currentMonth > endMonth)"
                 v-bind="props"
                 @click="goByMonths(12)"
               >
@@ -140,11 +140,11 @@
           <template #activator="{ props }">
             <v-btn
               variant="text"
-              :disabled="isLoading || (currentYear === todayYear && currentMonth === todayMonth)"
+              :disabled="isLoading || (currentYear === endYear && currentMonth === endMonth)"
               v-bind="props"
-              @click="go(todayYear, todayMonth, true)"
+              @click="go(endYear, endMonth)"
             >
-              Aujourd'hui
+              {{ archive ? 'Dernier mois' : "Aujourd'hui" }}
             </v-btn>
           </template>
           <span>Dernier message</span>
@@ -182,20 +182,46 @@ export default {
         monthLabels: ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"],
         todayYear: 0,
         todayMonth: 0,
+        lastYear: null, // année du dernier message posté sur le TBZ
+        lastMonth: null, // mois (0 à 11) du dernier message posté sur le TBZ
         currentYear: 0,
         currentMonth: 0,
     }),
+    computed: {
+        // Dernier mois consultable : celui du dernier message en archive, le mois en cours sinon
+        endYear() {
+            return this.archive && this.lastYear !== null ? this.lastYear : this.todayYear;
+        },
+        endMonth() {
+            return this.archive && this.lastYear !== null ? this.lastMonth : this.todayMonth;
+        },
+    },
     mounted() {
         const today = new Date();
         this.todayYear = today.getFullYear();
         this.todayMonth = today.getMonth();
 
-        // On récupère les paramètres de filtrage/pagination en query paramter
-        this.currentYear = Number.parseInt(this.$route.query.y); // ? this.$route.query.y : this.todayYear;
-        this.currentMonth = Number.parseInt(this.$route.query.m); // ? this.$route.query.m : this.todayMonth;
-        this.currentYear = Number.isSafeInteger(this.currentYear) ? this.currentYear :  this.todayYear;
-        this.currentMonth = Number.isSafeInteger(this.currentMonth) && this.currentMonth >= 0 && this.currentMonth <= 11 ? this.currentMonth : this.todayMonth;
-        this.go(this.currentYear, this.currentMonth);
+        // On récupère le mois du dernier message pour ouvrir le TBZ dessus par défaut
+        axios.get(`/api/forum/tbz/last`).then(response => {
+            const last = parseAxiosResponse(response);
+            if (last) {
+                this.lastYear = last.year;
+                this.lastMonth = last.month;
+            }
+        }).catch(() => {
+            // à défaut, on ouvre le TBZ sur le mois en cours
+        }).finally(() => {
+            // On récupère les paramètres de filtrage/pagination en query paramter
+            const y = Number.parseInt(this.$route.query.y);
+            const m = Number.parseInt(this.$route.query.m);
+            if (Number.isSafeInteger(y) && Number.isSafeInteger(m) && m >= 0 && m <= 11) {
+                this.go(y, m);
+            } else if (this.lastYear !== null) {
+                this.go(this.lastYear, this.lastMonth);
+            } else {
+                this.go(this.todayYear, this.todayMonth);
+            }
+        });
 
     },
     methods: {

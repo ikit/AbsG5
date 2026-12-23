@@ -41,6 +41,14 @@ export class ForumController {
     }
 
     /**
+     * Renvoie l'année et le mois du dernier message posté sur le TBZ
+     */
+    @Get("/tbz/last")
+    getTbzLastMonth() {
+        return forumService.getTbzLastMonth();
+    }
+
+    /**
      * Récupère les messages TBZ en fonction des paramètres année et mois fournis
      * @param year l'année
      * @param day  le mois de 1 à 12
