@@ -298,8 +298,11 @@ export async function p4AgpaAttribution(ctx: any) {
     const catNumber = Object.values(ctx.categories).filter(c => (c as any).id > 0).length;
 
     // Intialisation et calcul de différentes infos pour chaque participants de l'édition
-    for (const pId in ctx.photos) {
-        const p = ctx.photos[pId];
+    // Les photos sont parcourues par note G décroissante : les 8 retenues sont bien les 8 meilleures
+    const sortedPhotos = (Object.values(ctx.photos) as Array<any>)
+        .filter(p => p.categoryId > 0)
+        .sort((a, b) => b.gscore - a.gscore);
+    for (const p of sortedPhotos) {
         if (!(p.userId in userData)) {
             userData[p.userId] = {
                 id: p.userId, // Son id
@@ -324,9 +327,8 @@ export async function p4AgpaAttribution(ctx: any) {
         }
     }
 
-    const photos = Object.values(ctx.photos) as Array<any>;
     for (const uId in userData) {
-        const uPhotos = photos.filter(p => +p.userId === +uId);
+        const uPhotos = sortedPhotos.filter(p => +p.userId === +uId);
         const count = uPhotos.length;
         userData[uId].lower = uPhotos[count - 1].gscore;
         userData[uId].average = uPhotos.reduce((sum, e) => e.gscore + sum, 0) / count;
@@ -362,7 +364,7 @@ export async function p4AgpaAttribution(ctx: any) {
         const b = ctx.photos[bId];
 
         // On trie dans l'ordre décroissant
-        let res = b.gscore - a.gsscore;
+        let res = b.gscore - a.gscore;
         if (res != 0) return res;
 
         // Si exaquo, photo ayant titre gagne
@@ -400,11 +402,11 @@ export async function p4AgpaAttribution(ctx: any) {
         if (res != 0) return res;
 
         // Si exaequo, avantage au photograhe ayant le meilleur palmarès sur l'édition en cours
-        res = ctx.users[b.userId].palmares - ctx.users[a.userId].palmares;
+        res = b.palmares - a.palmares;
         if (res != 0) return res;
 
         // Si exaequo, avantage au photographe ayant le moins bon palamarès cumulé sur l'ensemble des éditions précédentes
-        res = ctx.users[a.userId].formerPalmares - ctx.users[b.userId].formerPalmares;
+        res = a.formerPalmares - b.formerPalmares;
         if (res != 0) return res;
 
         // Si toujours exaequos, on tire au sort
