@@ -415,9 +415,10 @@ export default {
   },
   methods: {
     showPhotoGallery(photo) {
-      const galleryPhotos = this.photos.map(p => agpaPhotoToGalleryPhoto(p));
-      const index = galleryPhotos.findIndex(p => p.id === photo.id);
-      store.commit('photosGalleryReset', galleryPhotos);
+      // La galerie suit l'ordre d'affichage du tableau (filtre compris) pour que la navigation corresponde
+      const displayed = this.filteredPhotosByAuthorAndCategory.flatMap(group => group.photos);
+      const index = displayed.findIndex(p => p.id === photo.id);
+      store.commit('photosGalleryReset', displayed.map(p => agpaPhotoToGalleryPhoto(p)));
       store.commit('photosGallerySetIndex', index >= 0 ? index : 0);
       store.commit('photosGalleryDisplay');
     },
