@@ -1286,14 +1286,15 @@ class AgpaService {
         let deletedId = null;
 
         photo.category = await this.catRepo.findOne({ where: { id: targetCategoryId } });
-        photo.error = appendSystemMessage(photo.error ?? null,
-            `Photo déplacée de « ${sourceTitle} » vers « ${targetTitle} » par l'organisation`, user, now);
+        // Pas de message lors d'une interversion : deux messages croisés trahiraient un même auteur
+        if (plan.action !== "swap") {
+            photo.error = appendSystemMessage(photo.error ?? null,
+                `Photo déplacée de « ${sourceTitle} » vers « ${targetTitle} » par l'organisation`, user, now);
+        }
 
         const moved = [photo.id];
         if (plan.action === "swap") {
             other.category = await this.catRepo.findOne({ where: { id: sourceCategoryId } });
-            other.error = appendSystemMessage(other.error ?? null,
-                `Photo déplacée de « ${targetTitle} » vers « ${sourceTitle} » par l'organisation`, user, now);
             await this.photoRepo.manager.transaction(async manager => {
                 await manager.save(photo);
                 await manager.save(other);
