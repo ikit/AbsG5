@@ -825,6 +825,15 @@ class AgpaService {
                 c.totalUsers = new Set(c.photos.map(p => p.userId)).size;
             }
         }
+
+        // L'auteur des photos reste anonyme pour les membres (seuls les admins en ont besoin pour
+        // déplacer ou ajouter des photos) : sinon on pourrait regrouper ses photos et l'identifier
+        if (!user.is("admin")) {
+            for (const p of photos) {
+                p.isOwn = p.userId === user.id;
+                delete p.userId;
+            }
+        }
         return result;
     }
 
@@ -1116,10 +1125,6 @@ class AgpaService {
             }
             photo.error = mergePhotoDiscussion(photo.error ?? null, incomingError, user, isAdmin);
         }
-        if (onBehalfOf) {
-            photo.error = appendSystemMessage(photo.error ?? null,
-                `Photo enregistrée par l'organisation pour ${onBehalfOf.username}`, user);
-        }
         photo.category = await this.catRepo.findOne({ where: { id: photo.categoryId } });
 
         photo = await this.photoRepo.save(photo);
@@ -1279,23 +1284,16 @@ class AgpaService {
         const other = plan.other ? targetPhotos.find(p => p.id === plan.other.id) : null;
         const now = new Date();
         let deletedId = null;
-        let detail = "";
-
-        if (plan.action === "replace") {
-            detail = ` (en remplacement de « ${other.title} »)`;
-        } else if (plan.action === "swap") {
-            detail = ` (échangée avec « ${other.title} »)`;
-        }
 
         photo.category = await this.catRepo.findOne({ where: { id: targetCategoryId } });
         photo.error = appendSystemMessage(photo.error ?? null,
-            `Photo déplacée de « ${sourceTitle} » vers « ${targetTitle} » par l'organisation${detail}`, user, now);
+            `Photo déplacée de « ${sourceTitle} » vers « ${targetTitle} » par l'organisation`, user, now);
 
         const moved = [photo.id];
         if (plan.action === "swap") {
             other.category = await this.catRepo.findOne({ where: { id: sourceCategoryId } });
             other.error = appendSystemMessage(other.error ?? null,
-                `Photo déplacée de « ${targetTitle} » vers « ${sourceTitle} » par l'organisation (échangée avec « ${photo.title} »)`, user, now);
+                `Photo déplacée de « ${targetTitle} » vers « ${sourceTitle} » par l'organisation`, user, now);
             await this.photoRepo.manager.transaction(async manager => {
                 await manager.save(photo);
                 await manager.save(other);
