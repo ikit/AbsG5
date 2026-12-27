@@ -1,5 +1,24 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToOne, JoinColumn } from "typeorm";
+import { Exclude } from "class-transformer";
 import { Person } from "./Person";
+
+/** Champs du compte qui ne doivent jamais sortir du serveur */
+export const USER_SECRET_FIELDS = ["passwordHash", "token"] as const;
+
+/**
+ * Retire les champs secrets (empreinte du mot de passe, jeton de session) d'un objet utilisateur reçu du client
+ * @param data les données envoyées par le client
+ */
+export function withoutUserSecrets<T extends object>(data: T): T {
+    if (!data || typeof data !== "object") {
+        return data;
+    }
+    const copy: any = { ...data };
+    for (const field of USER_SECRET_FIELDS) {
+        delete copy[field];
+    }
+    return copy;
+}
 
 @Entity()
 export class User {
@@ -16,9 +35,12 @@ export class User {
     @Column({ comment: "clean name of the user used for login" })
     usernameClean: string;
 
+    // Jamais renvoyé dans les réponses de l'API (class-transformer) ni dans les diffusions (toJSON)
+    @Exclude({ toPlainOnly: true })
     @Column({ comment: "hash of the user password", nullable: true })
     passwordHash: string;
 
+    @Exclude({ toPlainOnly: true })
     @Column({ comment: "Authentication token", nullable: true })
     token: string;
 
@@ -46,6 +68,14 @@ export class User {
             this.person = new Person().fromJSON(json.person);
         }
         return this;
+    }
+
+    /**
+     * Sérialisation JSON (websocket, journaux...) : sans les champs secrets.
+     * Les réponses HTTP passent par class-transformer, qui applique les @Exclude ci-dessus.
+     */
+    public toJSON() {
+        return withoutUserSecrets({ ...this });
     }
 
     public is(role: string) {

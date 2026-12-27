@@ -1,20 +1,33 @@
-import { JsonController, Post, Body, BadRequestError, Get, Authorized, CurrentUser, UploadedFile } from "routing-controllers";
+import { JsonController, Post, Body, BadRequestError, ForbiddenError, Get, Authorized, CurrentUser, UploadedFile } from "routing-controllers";
 import { User } from "../entities";
 import { userService } from "../services";
 
 @Authorized()
 @JsonController("/users")
 export class UserController {
+    /**
+     * Liste complète des comptes (administration uniquement)
+     */
     @Get("/list")
-    list() {
+    list(@CurrentUser() currentUser: User) {
+        if (!currentUser.is("admin")) {
+            throw new ForbiddenError("Réservé aux administrateurs");
+        }
         return userService.getUsers();
     }
 
+    /**
+     * Crée (id = -1) ou modifie un compte (administration uniquement :
+     * chaque membre modifie son profil via les routes /users/profile/...)
+     */
     @Post("/")
     save(@Body() user: any, @CurrentUser() currentUser: User) {
-        if (user && user.id === -1 && currentUser.is("admin")) {
+        if (!currentUser.is("admin")) {
+            throw new ForbiddenError("Réservé aux administrateurs");
+        }
+        if (user && user.id === -1) {
             return userService.createUser(user);
-        } else if (user && user.id > -1 && (currentUser.is("admin") || currentUser.id === user.id)) {
+        } else if (user && user.id > -1) {
             return userService.saveUser(user);
         }
         throw new BadRequestError("informations incomplètes");

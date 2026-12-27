@@ -1,6 +1,6 @@
 import { Equal } from "typeorm";
 import { getRepository } from "../middleware/database";
-import { User, LogPassag, Person, LogModule } from "../entities";
+import { User, LogPassag, Person, LogModule, withoutUserSecrets } from "../entities";
 import { format, differenceInDays } from "date-fns";
 import { cleanString, sendEmail, saveImage } from "../middleware/commonHelper";
 import { logger } from "../middleware/logger";
@@ -64,6 +64,7 @@ class UserService {
         if (usernameExists) {
             throw new BadRequestError(`Le pseudo est déjà pris`);
         }
+        userData = withoutUserSecrets(userData);
         userData.usernameClean = usernameClean;
 
         try {
@@ -81,7 +82,9 @@ class UserService {
 
             logger.notice(`Nouvel utilisateur créé: ${userData.username}`);
 
-            return userData;
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            const { password, ...created } = withoutUserSecrets(userData);
+            return created;
         } catch (err) {
             logger.error(`Erreur lors de la création du compte utilisateur: ${err.message}`, err);
             throw new BadRequestError(`Erreur lors de la création du compte utilisateur: ${err.message}`);
@@ -99,8 +102,8 @@ class UserService {
         // On met de côté le mot de passe actuelle
         const currentPwdHash = user.passwordHash;
 
-        // On met à jours les infos de l'utilisateur
-        user.fromJSON(userData);
+        // On met à jours les infos de l'utilisateur (le jeton et l'empreinte du mot de passe ne viennent jamais du client)
+        user.fromJSON(withoutUserSecrets(userData));
 
         // On gère le cas du password
         if (userData.password) {
