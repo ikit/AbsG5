@@ -434,6 +434,17 @@ export class AgpaController {
     }
 
     /**
+     * Déplace une photo de l'édition en cours dans une autre catégorie (admin)
+     * @param photoId la photo à déplacer
+     * @param body { categoryId, replacePhotoId?, swapPhotoId? }
+     * @param user l'utilisateur qui effectue la demande
+     */
+    @Post("/photo/:photoId([0-9]+)/move")
+    movePhoto(@Param("photoId") photoId: number, @Body() body: any, @CurrentUser() user: User) {
+        return agpaService.movePhoto(photoId, body, user);
+    }
+
+    /**
      * Supprime une photo si autorisé
      * @param photoId
      * @param user l'utilisateur qui effectue la demande

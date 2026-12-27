@@ -1,6 +1,7 @@
 import { AgpaPhoto, AgpaVote, AgpaAwardType } from "../entities";
 import { palmaresPoints } from "./agpaPalmaresPoints";
 import { getRepository } from "./database";
+import { photoInCompetitionSql } from "./agpaPhotoDiscussionHelper";
 
 /**
  * Types pour l'algorithme V2026
@@ -157,7 +158,7 @@ export async function computeScoresV2026(ctx: any): Promise<any> {
             p.title
         FROM agpa_photo p
         WHERE p.year = $1
-        AND p.error IS NULL
+        AND ${photoInCompetitionSql("p")}
     `;
 
     const photos = await repo.query(photosQuery, [ctx.year]);

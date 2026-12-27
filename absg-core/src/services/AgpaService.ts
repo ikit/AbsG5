@@ -27,7 +27,13 @@ import { groupBadgesHolders } from "../middleware/agpaBadgesHoldersHelper";
 import { buildFamilyBook, FAMILY_BOOK_FAMILIES, hasLeftFamily, honoraryTitleOf, yearOf } from "../middleware/familyBookHelper";
 import { getBadgeMetadata } from "../middleware/agpaBadgesMetadata";
 import { BadRequestError, ForbiddenError, NotFoundError } from "routing-controllers";
-import { mergePhotoDiscussion } from "../middleware/agpaPhotoDiscussionHelper";
+import {
+    mergePhotoDiscussion,
+    isPhotoExcluded,
+    photoInCompetitionSql,
+    appendSystemMessage,
+    planPhotoMove
+} from "../middleware/agpaPhotoDiscussionHelper";
 import { logger } from "../middleware/logger";
 import { Equal } from "typeorm";
 import { getRepository } from "../middleware/database";
@@ -190,7 +196,7 @@ class AgpaService {
             INNER JOIN "user" u ON u.id = p."userId"
             INNER JOIN agpa_category c ON c.id = p."categoryId"
             LEFT JOIN agpa_award a ON a."photoId" = p.id AND a.year = p.year AND a."categoryId" = p."categoryId"
-            WHERE p.year = $1 AND p."categoryId" > 0 AND p.error IS NULL
+            WHERE p.year = $1 AND p."categoryId" > 0 AND ${photoInCompetitionSql("p")}
             ORDER BY p."categoryId", COALESCE((p."scoreDetails"->'v2026'->>'rankInCategory')::int, 999)
         `;
 
@@ -884,7 +890,8 @@ class AgpaService {
                 }
                 // Pour chaque photos: on supprime l'info user, et on indique s'il s'agit d'une photo de l'utilsiateur
                 for (const p of c.photos) {
-                    p.enableVotes = p.userId != user.id && !p.error;
+                    p.isOwn = p.userId == user.id;
+                    p.enableVotes = !p.isOwn && !isPhotoExcluded(p.error);
                     delete p.userId;
                 }
                 c.totalPhotos = c.photos.length;
@@ -1162,6 +1169,101 @@ class AgpaService {
         }
 
         return photo;
+    }
+
+    /**
+     * Déplace une photo de l'édition en cours dans une autre catégorie (admin uniquement).
+     * Si l'auteur a déjà le maximum de photos dans la catégorie de destination, il faut désigner
+     * l'une d'elles : soit pour la remplacer (elle est supprimée), soit pour l'intervertir.
+     * @param photoId la photo à déplacer
+     * @param data { categoryId, replacePhotoId?, swapPhotoId? }
+     * @param user l'utilisateur qui fait la demande
+     */
+    async movePhoto(photoId: number, data: any, user: User) {
+        if (!user.is("admin")) {
+            throw new ForbiddenError("Seuls les administrateurs peuvent déplacer une photo");
+        }
+        const year = getCurrentEdition();
+        const targetCategoryId = Number.parseInt(data?.categoryId);
+        const replacePhotoId = Number.parseInt(data?.replacePhotoId) || null;
+        const swapPhotoId = Number.parseInt(data?.swapPhotoId) || null;
+
+        const photo = await this.photoRepo.findOne({ where: { id: Equal(photoId) }, relations: ["user", "category"] });
+        if (!photo) {
+            throw new NotFoundError("Photo introuvable");
+        }
+        if (photo.year !== year) {
+            throw new BadRequestError(`Seules les photos de l'édition ${year} peuvent être déplacées`);
+        }
+        const meta = await getMetaData(year);
+        if (!meta.categoriesOrders.includes(targetCategoryId)) {
+            throw new BadRequestError("Catégorie de destination invalide");
+        }
+
+        const sourceCategoryId = photo.category.id;
+        const targetPhotos = await this.photoRepo.find({
+            where: { year: Equal(year), user: { id: Equal(photo.user.id) }, category: { id: Equal(targetCategoryId) } },
+            relations: ["user", "category"]
+        });
+
+        let plan;
+        try {
+            plan = planPhotoMove(
+                { id: photo.id, userId: photo.user.id, categoryId: sourceCategoryId },
+                targetCategoryId,
+                targetPhotos.map(p => ({ id: p.id, userId: p.user.id, categoryId: p.category.id })),
+                replacePhotoId,
+                swapPhotoId
+            );
+        } catch (err) {
+            throw new BadRequestError(err.message);
+        }
+
+        const sourceTitle = meta.categories[sourceCategoryId]?.title || `n°${sourceCategoryId}`;
+        const targetTitle = meta.categories[targetCategoryId]?.title || `n°${targetCategoryId}`;
+        const other = plan.other ? targetPhotos.find(p => p.id === plan.other.id) : null;
+        const now = new Date();
+        let deletedId = null;
+        let detail = "";
+
+        if (plan.action === "replace") {
+            detail = ` (en remplacement de « ${other.title} »)`;
+        } else if (plan.action === "swap") {
+            detail = ` (échangée avec « ${other.title} »)`;
+        }
+
+        photo.category = await this.catRepo.findOne({ where: { id: targetCategoryId } });
+        photo.error = appendSystemMessage(photo.error ?? null,
+            `Photo déplacée de « ${sourceTitle} » vers « ${targetTitle} » par l'organisation${detail}`, user, now);
+
+        const moved = [photo.id];
+        if (plan.action === "swap") {
+            other.category = await this.catRepo.findOne({ where: { id: sourceCategoryId } });
+            other.error = appendSystemMessage(other.error ?? null,
+                `Photo déplacée de « ${targetTitle} » vers « ${sourceTitle} » par l'organisation (échangée avec « ${photo.title} »)`, user, now);
+            await this.photoRepo.manager.transaction(async manager => {
+                await manager.save(photo);
+                await manager.save(other);
+            });
+            moved.push(other.id);
+        } else {
+            await this.photoRepo.save(photo);
+        }
+
+        // La photo remplacée n'est supprimée qu'une fois le déplacement enregistré
+        if (plan.action === "replace") {
+            await this.deletePhoto(other.id, user);
+            deletedId = other.id;
+        }
+
+        logger.info(
+            `${user.username} a déplacé la photo (id: ${photo.id}) des AGPA de la catégorie ${sourceCategoryId} vers ${targetCategoryId}`
+                + (plan.action === "replace" ? `, en supprimant la photo ${deletedId}` : "")
+                + (plan.action === "swap" ? `, en l'échangeant avec la photo ${other.id}` : ""),
+            { userId: user.id, module: LogModule.agpa }
+        );
+
+        return { action: plan.action, moved, deletedId };
     }
 
     /**

@@ -229,6 +229,13 @@
           >
             Supprimer
           </v-btn>
+          <v-btn
+            v-if="isAdmin"
+            variant="text"
+            @click="openMoveDialog()"
+          >
+            Déplacer
+          </v-btn>
           <v-spacer />
           <v-btn
             variant="text"
@@ -280,6 +287,106 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <!-- Déplacement de catégorie (admin) -->
+    <v-dialog
+      v-model="photoMove.displayed"
+      width="600px"
+      class="gala-dialog-blur"
+    >
+      <v-card v-if="photoMove.photo">
+        <v-card-title class="p2-dialog__title">
+          Déplacer la photo
+        </v-card-title>
+        <div class="phase2-move">
+          <div class="phase2-move__photo">
+            <img
+              :src="photoMove.photo.thumb"
+              alt=""
+              class="phase2-dialog__thumb phase2-move__thumb"
+            >
+            <p class="phase2-dialog__photo-title">
+              {{ photoMove.photo.title }}
+            </p>
+          </div>
+          <v-select
+            v-model="photoMove.targetCategoryId"
+            :items="moveCategoryItems"
+            item-title="title"
+            item-value="id"
+            label="Nouvelle catégorie"
+            variant="outlined"
+            density="comfortable"
+            hide-details
+            :disabled="photoMove.saving"
+            @update:model-value="onMoveTargetChange"
+          />
+
+          <template v-if="moveTargetFull">
+            <p class="phase2-move__warning">
+              L'auteur a déjà {{ moveAuthorPhotosInTarget.length }} photos dans cette catégorie.
+              Choisissez celle qui sera remplacée ou intervertie :
+            </p>
+            <div class="phase2-move__choices">
+              <button
+                v-for="p in moveAuthorPhotosInTarget"
+                :key="p.id"
+                type="button"
+                class="phase2-move__choice"
+                :class="{ 'phase2-move__choice--selected': photoMove.otherPhotoId === p.id }"
+                :disabled="photoMove.saving"
+                @click="photoMove.otherPhotoId = p.id"
+              >
+                <img
+                  :src="p.thumb"
+                  alt=""
+                >
+                <span>{{ p.title }}</span>
+              </button>
+            </div>
+            <v-radio-group
+              v-model="photoMove.mode"
+              hide-details
+              :disabled="photoMove.saving"
+            >
+              <v-radio
+                value="swap"
+                :label="`Intervertir : la photo choisie va dans « ${sourceCategoryTitle} »`"
+              />
+              <v-radio
+                value="replace"
+                label="Remplacer : la photo choisie sera supprimée définitivement"
+              />
+            </v-radio-group>
+            <p
+              v-if="photoMove.mode === 'replace' && photoMove.otherPhotoId"
+              class="phase2-move__danger"
+            >
+              La photo « {{ moveOtherPhoto.title }} » sera supprimée définitivement.
+            </p>
+          </template>
+        </div>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn
+            variant="text"
+            :disabled="photoMove.saving"
+            @click="photoMove.displayed = false"
+          >
+            Annuler
+          </v-btn>
+          <v-btn
+            variant="text"
+            :color="moveTargetFull && photoMove.mode === 'replace' ? 'error' : 'primary'"
+            :disabled="!canMovePhoto"
+            :loading="photoMove.saving"
+            @click="movePhoto()"
+          >
+            Déplacer
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </section>
 </template>
 
@@ -325,6 +432,14 @@ export default {
             comment: "",
             saving: false,
             deleteConfirmation: false
+        },
+        photoMove: {
+            displayed: false,
+            photo: null,
+            targetCategoryId: null,
+            otherPhotoId: null,
+            mode: "swap",
+            saving: false
         }
     }),
     computed: {
@@ -334,6 +449,37 @@ export default {
         ]),
         isAdmin() {
             return !!(this.user && Array.isArray(this.user.roles) && this.user.roles.includes('admin'));
+        },
+        // --- Déplacement de catégorie (admin) ---
+        moveCategoryItems() {
+            const photo = this.photoMove.photo;
+            return photo ? this.catItems.filter(c => c.id !== photo.categoryId) : [];
+        },
+        sourceCategoryTitle() {
+            const photo = this.photoMove.photo;
+            return photo && this.agpaMeta?.categories[photo.categoryId] ? this.agpaMeta.categories[photo.categoryId].title : "";
+        },
+        // Photos du même auteur déjà présentes dans la catégorie de destination
+        moveAuthorPhotosInTarget() {
+            const photo = this.photoMove.photo;
+            const target = this.photoMove.targetCategoryId;
+            if (!photo || !target || !this.current) {
+                return [];
+            }
+            const cat = this.current.categories.find(c => c && c.categoryId === target);
+            return cat ? cat.photos.filter(p => p.userId === photo.userId) : [];
+        },
+        moveTargetFull() {
+            return this.moveAuthorPhotosInTarget.length >= 2;
+        },
+        moveOtherPhoto() {
+            return this.moveAuthorPhotosInTarget.find(p => p.id === this.photoMove.otherPhotoId) || null;
+        },
+        canMovePhoto() {
+            if (this.photoMove.saving || !this.photoMove.targetCategoryId) {
+                return false;
+            }
+            return !this.moveTargetFull || (!!this.moveOtherPhoto && !!this.photoMove.mode);
         },
         discussionMessages() {
             const error = this.photoDiscussion.photo && this.photoDiscussion.photo.error;
@@ -381,7 +527,8 @@ export default {
             if (!photo.error || photo.error.status === 'accepted') {
                 return 'ok';
             }
-            return photo.error.status === 'refused' ? 'ko' : 'warn';
+            // Une ancienne discussion sans statut vaut refus (même règle que le serveur)
+            return !photo.error.status || photo.error.status === 'refused' ? 'ko' : 'warn';
         },
         messageCount(photo) {
             return photo.error && Array.isArray(photo.error.messages) ? photo.error.messages.length : 0;
@@ -434,6 +581,42 @@ export default {
         },
         gotoCat(catId) {
             this.$router.replace({ path: '/agpa/edition', query: { catId } });
+        },
+
+        // Permet à l'admin de déplacer une photo dans une autre catégorie
+        openMoveDialog() {
+            this.photoMove.photo = this.photoDiscussion.photo;
+            this.photoMove.targetCategoryId = null;
+            this.photoMove.otherPhotoId = null;
+            this.photoMove.mode = "swap";
+            this.photoDiscussion.displayed = false;
+            this.photoMove.displayed = true;
+        },
+        onMoveTargetChange() {
+            this.photoMove.otherPhotoId = null;
+        },
+        movePhoto() {
+            if (!this.canMovePhoto) {
+                return;
+            }
+            const payload = { categoryId: this.photoMove.targetCategoryId };
+            if (this.moveTargetFull) {
+                payload[this.photoMove.mode === "replace" ? "replacePhotoId" : "swapPhotoId"] = this.photoMove.otherPhotoId;
+            }
+            this.photoMove.saving = true;
+            axios.post(`/api/agpa/photo/${this.photoMove.photo.id}/move`, payload)
+                .then(() => {
+                    this.photoMove.displayed = false;
+                    this.photoMove.photo = null;
+                    this.photoDiscussion.photo = null;
+                    this.initView();
+                })
+                .catch(err => {
+                    store.commit("onError", err);
+                })
+                .finally(() => {
+                    this.photoMove.saving = false;
+                });
         },
 
         // Permet au admin de supprimer une photo (après confirmation)
@@ -803,6 +986,71 @@ export default {
     margin-bottom: 12px;
     font-style: italic;
     color: $gala-muted;
+}
+
+// --- Déplacement de catégorie --------------------------------------------------
+.phase2-move {
+    padding: 16px 20px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.phase2-move__photo {
+    text-align: center;
+}
+
+.phase2-move__thumb {
+    max-height: 160px;
+}
+
+.phase2-move__warning {
+    margin: 0;
+    color: $gala-warn;
+}
+
+.phase2-move__choices {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.phase2-move__choice {
+    flex: 1 1 160px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    border: 2px solid transparent;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, .04);
+    color: inherit;
+    cursor: pointer;
+
+    img {
+        width: 100%;
+        max-height: 140px;
+        object-fit: cover;
+        border-radius: 3px;
+    }
+
+    span {
+        font-family: $gala-font-serif;
+        font-style: italic;
+        overflow-wrap: anywhere;
+    }
+}
+
+.phase2-move__choice--selected {
+    border-color: $gala-gold;
+    box-shadow: 0 0 10px rgba(226, 192, 107, .45);
+}
+
+.phase2-move__danger {
+    margin: 0;
+    color: $gala-ko;
+    font-weight: 600;
 }
 
 .phase2-dialog__confirm-text {

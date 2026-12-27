@@ -275,8 +275,11 @@ export default {
         }
     },
     methods: {
-        // Sans vote possible et sans signalement : c'est la photo de l'utilisateur
+        // Le serveur indique si la photo appartient à l'utilisateur
         isOwnPhoto(photo) {
+            if (typeof photo.isOwn === 'boolean') {
+                return photo.isOwn;
+            }
             return !photo.enableVotes && !photo.error;
         },
         initView() {

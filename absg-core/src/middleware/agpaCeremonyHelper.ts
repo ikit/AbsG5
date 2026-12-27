@@ -1,5 +1,6 @@
 import { AgpaPhoto } from "../entities";
 import { getRepository } from "./database";
+import { photoInCompetitionSql } from "./agpaPhotoDiscussionHelper";
 import { getMetaData } from "./agpaCommonHelpers";
 
 /**
@@ -59,7 +60,7 @@ export async function ceremonyData(year: number) {
     sql = `SELECT p.id, p."userId", p.filename, p.title, p."categoryId", u.username
         FROM agpa_photo p
         INNER JOIN "user" u ON u.id = p."userId"
-        WHERE p.year=${year} AND COALESCE(p.error::text, 'null') = 'null'
+        WHERE p.year=${year} AND ${photoInCompetitionSql("p")}
         ORDER BY p."rankingV2026" ASC NULLS LAST, p."rankingV2010" ASC NULLS LAST,
             p."scoreV2026" DESC NULLS LAST, p."scoreV2010" DESC NULLS LAST`;
     const photosByUser = new Map<number, any[]>();
