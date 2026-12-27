@@ -243,7 +243,7 @@ export const router = createRouter({
                     props: { archive: true },
                 },
                 {
-                    path: "grenier/*",
+                    path: "grenier/:path(.*)*",
                     component: () => import("./views/Gtheque/Grenier.vue"),
                 }
             ]

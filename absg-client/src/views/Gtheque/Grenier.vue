@@ -23,8 +23,8 @@
       <router-link
         v-for="p of paths"
         v-slot="{ navigate }"
-        :key="p.path"
-        :to="{ path: '/gtheque/grenier' + p.path }"
+        :key="p.url"
+        :to="{ path: p.url }"
         custom
       >
         <button
@@ -44,16 +44,28 @@
       >
         <v-col
           v-for="item in files"
-          :key="item.name"
+          :key="item.url || item.path"
           class="grenier-item-col"
         >
           <router-link
             v-if="item.type === 'folder'"
-            :to="{path: `/gtheque/grenier/${item.path}`}"
+            :to="{ path: folderUrl(item) }"
             class="grenier-link"
           >
             <v-card class="d-block">
+              <v-responsive
+                v-if="categoryOf(item)"
+                :aspect-ratio="1.5"
+                class="grenier-category-thumb"
+              >
+                <div class="grenier-category-icon">
+                  <v-icon size="80">
+                    {{ categoryOf(item).icon }}
+                  </v-icon>
+                </div>
+              </v-responsive>
               <v-img
+                v-else
                 :src="item.thumb"
                 aspect-ratio="1.5"
               />
@@ -64,8 +76,8 @@
               >
                 {{ item.name }}
               </v-card-title>
-              <v-card-subtitle>
-                {{ item.comment }}
+              <v-card-subtitle class="grenier-category-description">
+                {{ categoryOf(item)?.description || item.comment }}
               </v-card-subtitle>
             </v-card>
           </router-link>
@@ -108,9 +120,9 @@
             <v-card class="d-block">
               <v-responsive
                 :aspect-ratio="1.5"
-                class="grenier-forum-thumb"
+                class="grenier-category-thumb"
               >
-                <div class="grenier-forum-icon">
+                <div class="grenier-category-icon">
                   <v-icon size="80">
                     fas fa-comments
                   </v-icon>
@@ -123,7 +135,7 @@
               >
                 Forum
               </v-card-title>
-              <v-card-subtitle>
+              <v-card-subtitle class="grenier-category-description">
                 Les anciennes discussions d'AbsolumentG
               </v-card-subtitle>
             </v-card>
@@ -138,6 +150,7 @@
 <script>
 import axios from 'axios';
 import { parseAxiosResponse } from '../../middleware/CommonHelper';
+import { findGrenaryFolder, grenaryCategory, grenaryUrl } from '../../middleware/grenaryHelper';
 
 export default {
     data: () => ({
@@ -146,40 +159,33 @@ export default {
         paths: []
     }),
     watch: {
-        $route(change) {
-            console.log(change)
-            this.loadPath(change.params[0]);
+        $route() {
+            this.loadPath();
         }
     },
     mounted () {
         axios.get(`/api/gtheque/grenary`).then(response => {
             this.tree = parseAxiosResponse(response);
-            this.files = this.tree;
-            this.loadPath(this.$route.params[0])
+            this.loadPath();
         });
     },
     methods: {
-        loadPath(path) {
-            if (path && path.startsWith("/")) {
-              path = path.substr(1);
-            }
-            const parts = path ? path.split("/") : [];
-            let currentPath = "";
-            this.paths = parts.map(p => {
-                currentPath += "/" + p;
-                return {
-                    label: p,
-                    path: currentPath
-                };
-            });
+        loadPath() {
+            const { segments, files } = findGrenaryFolder(this.tree, this.$route.params.path || []);
+            this.files = files;
+            this.paths = segments.map((label, idx) => ({
+                label,
+                url: grenaryUrl(segments.slice(0, idx + 1))
+            }));
+        },
 
-            let result = this.tree;
-            for (const p of this.paths) {
-              const found = result.find(f => p.path.startsWith(f.path));
-              if (!found) break;
-              result = found.content;
-            }
-            this.files = Array.isArray(result) ? result : (result && result.content ? result.content : []);
+        folderUrl(item) {
+            return grenaryUrl([...this.paths.map(p => p.label), item.name]);
+        },
+
+        // Seuls les dossiers racines ont une icône et une description dédiées
+        categoryOf(item) {
+            return this.paths.length === 0 ? grenaryCategory(item.name) : null;
         },
 
         logClickOnMedia(item) {
@@ -235,11 +241,16 @@ p {
     position: relative;
 }
 
-.grenier-forum-thumb {
+.grenier-category-description {
+    white-space: normal;
+    padding-bottom: 12px;
+}
+
+.grenier-category-thumb {
     background: rgba(var(--v-theme-primary), 0.12);
 }
 
-.grenier-forum-icon {
+.grenier-category-icon {
     display: flex;
     align-items: center;
     justify-content: center;
