@@ -168,16 +168,56 @@
           </div>
 
           <div class="phase2-dialog__discussion-side">
-            <p>Discussion:</p>
+            <p class="phase2-dialog__discussion-label">
+              Discussion
+            </p>
+            <ul
+              v-if="discussionMessages.length"
+              class="phase2-dialog__messages"
+            >
+              <li
+                v-for="(message, idx) in discussionMessages"
+                :key="idx"
+                class="phase2-dialog__message"
+              >
+                <span
+                  v-if="messageAuthor(message)"
+                  class="phase2-dialog__message-author"
+                >{{ messageAuthor(message) }}</span>
+                <span class="phase2-dialog__message-text">{{ message.msg }}</span>
+              </li>
+            </ul>
             <p
-              v-if="photoDiscussion.discussion"
-              v-html="photoDiscussion.discussion"
-            />
+              v-else
+              class="phase2-dialog__no-message"
+            >
+              Aucun commentaire pour le moment.
+            </p>
             <v-text-field
               v-model="photoDiscussion.comment"
               label="Votre commentaire"
+              :disabled="photoDiscussion.saving"
+              hide-details
               @keydown.enter="addCommentaryPhoto()"
-            />
+            >
+              <template #append-inner>
+                <v-btn
+                  icon
+                  size="small"
+                  variant="text"
+                  color="primary"
+                  title="Envoyer le commentaire"
+                  aria-label="Envoyer le commentaire"
+                  :loading="photoDiscussion.saving"
+                  :disabled="!photoDiscussion.comment || !photoDiscussion.comment.trim()"
+                  @click="addCommentaryPhoto()"
+                >
+                  <v-icon size="16">
+                    fas fa-paper-plane
+                  </v-icon>
+                </v-btn>
+              </template>
+            </v-text-field>
           </div>
         </div>
         <v-card-actions>
@@ -282,8 +322,8 @@ export default {
             displayed: false,
             photo: null,
             status: "accepted",
-            discussion: "",
             comment: "",
+            saving: false,
             deleteConfirmation: false
         }
     }),
@@ -294,6 +334,10 @@ export default {
         ]),
         isAdmin() {
             return !!(this.user && Array.isArray(this.user.roles) && this.user.roles.includes('admin'));
+        },
+        discussionMessages() {
+            const error = this.photoDiscussion.photo && this.photoDiscussion.photo.error;
+            return error && Array.isArray(error.messages) ? error.messages : [];
         },
         catItems() {
             if (!this.agpaMeta) {
@@ -423,57 +467,75 @@ export default {
         displayPhotoDiscussion(photo) {
             this.photoDiscussion.displayed = true;
             this.photoDiscussion.comment = "";
-            if (!photo.error) {
-                this.photoDiscussion.status = "accepted";
-                this.photoDiscussion.discussion = "";
-            } else {
-                this.photoDiscussion.status = photo.error.status;
-                this.photoDiscussion.discussion = photo.error.messages.map(e => e.msg).join("<br/>");
-            }
+            this.photoDiscussion.status = photo.error && photo.error.status ? photo.error.status : "accepted";
             this.photoDiscussion.photo = photo;
         },
-        addCommentaryPhoto() {
-            if (this.photoDiscussion.photo.error) {
-                this.photoDiscussion.photo.error.messages.push({ id: this.user.id, msg: this.photoDiscussion.comment });
-            } else {
-                this.photoDiscussion.photo.error = {
-                    status: "checking",
-                    messages: [{ id: this.user.id, msg: this.photoDiscussion.comment }]
-                }
+        // Auteur affiché pour un message (les anciens messages ne stockent que l'id)
+        messageAuthor(message) {
+            if (message.author) {
+                return message.author;
             }
-            this.savePhotoApiCall(this.photoDiscussion.photo.id, this.photoDiscussion.photo.error);
+            return this.user && message.id === this.user.id ? "Vous" : "";
+        },
+        // Copie de travail de la discussion, pour ne modifier la photo qu'une fois enregistrée
+        currentError() {
+            const error = this.photoDiscussion.photo.error;
+            return {
+                status: error && error.status ? error.status : "accepted",
+                messages: error && Array.isArray(error.messages) ? [...error.messages] : []
+            };
+        },
+        addCommentaryPhoto() {
+            const msg = (this.photoDiscussion.comment || "").trim();
+            if (!msg || this.photoDiscussion.saving) {
+                return;
+            }
+            const error = this.currentError();
+            // Un premier signalement sur une photo conforme la passe en vérification
+            if (!this.photoDiscussion.photo.error) {
+                error.status = "checking";
+            }
+            error.messages.push({
+                id: this.user.id,
+                author: this.user.username,
+                date: new Date().toISOString(),
+                msg
+            });
+            this.savePhotoApiCall(this.photoDiscussion.photo, error)
+                .then(saved => {
+                    if (saved) {
+                        this.photoDiscussion.comment = "";
+                    }
+                });
         },
         updatePhotoStatus(status) {
-            this.photoDiscussion.status = status;
-            if (this.photoDiscussion.photo.error) {
-                this.photoDiscussion.photo.error.status = status;
-            } else {
-                this.photoDiscussion.photo.error = {
-                    status: status,
-                    messages: []
-                }
-            }
-            this.savePhotoApiCall(this.photoDiscussion.photo.id, this.photoDiscussion.photo.error);
+            const error = this.currentError();
+            error.status = status;
+            this.savePhotoApiCall(this.photoDiscussion.photo, error);
         },
-        savePhotoApiCall(photoId, error) {
+        savePhotoApiCall(photo, error) {
             const formData = new FormData();
             formData.append("error", JSON.stringify(error));
-            formData.append("id", photoId);
+            formData.append("id", photo.id);
 
-            // On envoie tout au serveur pour qu'il enregistre la nouvelle image du moment
-            axios.post(`/api/agpa/photo`, formData, {
+            this.photoDiscussion.saving = true;
+            return axios.post(`/api/agpa/photo`, formData, {
                 headers: { "Content-Type" : "multipart/form-data" }
             })
             .then(response => {
                 const updatedPhoto = parseAxiosResponse(response);
-                const idx = this.photosGalery.findIndex(p => p.id === updatedPhoto.id);
-                if (idx > -1) {
-                    this.photosGalery[idx].error = updatedPhoto.error;
+                photo.error = updatedPhoto ? updatedPhoto.error : error;
+                if (this.photoDiscussion.photo === photo) {
+                    this.photoDiscussion.status = photo.error && photo.error.status ? photo.error.status : "accepted";
                 }
-                this.photoDiscussion.displayed = false;
+                return true;
             })
             .catch(err => {
                 store.commit("onError", err);
+                return false;
+            })
+            .finally(() => {
+                this.photoDiscussion.saving = false;
             });
         },
 
@@ -702,6 +764,45 @@ export default {
 .phase2-dialog__status-select {
     flex: 0 1 260px;
     max-width: 260px;
+}
+
+.phase2-dialog__discussion-label {
+    margin-bottom: 8px;
+    color: $gala-silver;
+}
+
+.phase2-dialog__messages {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 0;
+    max-height: 260px;
+    overflow-y: auto;
+}
+
+.phase2-dialog__message {
+    padding: 6px 10px;
+    margin-bottom: 6px;
+    border-left: 2px solid rgba(226, 192, 107, .4);
+    background: rgba(255, 255, 255, .04);
+    border-radius: 0 3px 3px 0;
+}
+
+.phase2-dialog__message-author {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: $gala-gold;
+}
+
+.phase2-dialog__message-text {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.phase2-dialog__no-message {
+    margin-bottom: 12px;
+    font-style: italic;
+    color: $gala-muted;
 }
 
 .phase2-dialog__confirm-text {
