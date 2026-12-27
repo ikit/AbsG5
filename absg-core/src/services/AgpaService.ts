@@ -26,7 +26,8 @@ import { BadgeCandidate, HistoryEntry, LinkGroup } from "../middleware/agpaBadge
 import { groupBadgesHolders } from "../middleware/agpaBadgesHoldersHelper";
 import { buildFamilyBook, FAMILY_BOOK_FAMILIES, hasLeftFamily, honoraryTitleOf, yearOf } from "../middleware/familyBookHelper";
 import { getBadgeMetadata } from "../middleware/agpaBadgesMetadata";
-import { BadRequestError } from "routing-controllers";
+import { BadRequestError, ForbiddenError, NotFoundError } from "routing-controllers";
+import { mergePhotoDiscussion } from "../middleware/agpaPhotoDiscussionHelper";
 import { logger } from "../middleware/logger";
 import { Equal } from "typeorm";
 import { getRepository } from "../middleware/database";
@@ -1041,9 +1042,20 @@ class AgpaService {
      */
     async savePhoto(photoData: any, image: any, user: User) {
         const photoId = Number.parseInt(photoData.id);
+        const isAdmin = user.is("admin");
         let photo = new AgpaPhoto();
         if (photoId) {
             photo = await this.photoRepo.findOne({ where: { id: Equal(photoId) }, relations: ["user", "category"] });
+            if (!photo) {
+                throw new NotFoundError("Photo introuvable");
+            }
+            // Seuls l'auteur et les admins peuvent modifier la photo elle-même ;
+            // les autres membres ne peuvent que participer à sa discussion
+            const isOwner = photo.user && photo.user.id === user.id;
+            const editsPhoto = !!image || !!photoData.title || !!photoData.catId || (Number.parseInt(photoData.rotation) || 0) !== 0;
+            if (editsPhoto && !isOwner && !isAdmin) {
+                throw new ForbiddenError("Vous ne pouvez modifier que vos propres photos");
+            }
         } else {
             // Ces inbfos ne peuvent pas être modifié une fois que la photo a été "créée"
             photo.year = getCurrentEdition();
@@ -1055,7 +1067,15 @@ class AgpaService {
         const titleValue = photoData.title?.trim();
         photo.title = titleValue || photo.title || "(sans titre)";
         photo.categoryId = photoData.catId ? photoData.catId : photo.category.id;
-        photo.error = photoData.error ? JSON.parse(photoData.error) : photo.error;
+        if (photoData.error !== undefined) {
+            let incomingError;
+            try {
+                incomingError = JSON.parse(photoData.error);
+            } catch {
+                throw new BadRequestError("Discussion de la photo invalide");
+            }
+            photo.error = mergePhotoDiscussion(photo.error ?? null, incomingError, user, isAdmin);
+        }
         photo.category = await this.catRepo.findOne({ where: { id: photo.categoryId } });
 
         photo = await this.photoRepo.save(photo);
