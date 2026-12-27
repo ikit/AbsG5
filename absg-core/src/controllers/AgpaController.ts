@@ -434,6 +434,15 @@ export class AgpaController {
     }
 
     /**
+     * Liste des participants possibles (admin), pour enregistrer une photo à leur nom
+     * @param user l'utilisateur qui effectue la demande
+     */
+    @Get("/participants")
+    getParticipants(@CurrentUser() user: User) {
+        return agpaService.getParticipants(user);
+    }
+
+    /**
      * Déplace une photo de l'édition en cours dans une autre catégorie (admin)
      * @param photoId la photo à déplacer
      * @param body { categoryId, replacePhotoId?, swapPhotoId? }

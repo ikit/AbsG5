@@ -32,7 +32,8 @@ import {
     isPhotoExcluded,
     photoInCompetitionSql,
     appendSystemMessage,
-    planPhotoMove
+    planPhotoMove,
+    AGPA_MAX_PHOTOS_PER_CATEGORY
 } from "../middleware/agpaPhotoDiscussionHelper";
 import { logger } from "../middleware/logger";
 import { Equal } from "typeorm";
@@ -1051,6 +1052,7 @@ class AgpaService {
         const photoId = Number.parseInt(photoData.id);
         const isAdmin = user.is("admin");
         let photo = new AgpaPhoto();
+        let onBehalfOf: User = null;
         if (photoId) {
             photo = await this.photoRepo.findOne({ where: { id: Equal(photoId) }, relations: ["user", "category"] });
             if (!photo) {
@@ -1067,6 +1069,37 @@ class AgpaService {
             // Ces inbfos ne peuvent pas être modifié une fois que la photo a été "créée"
             photo.year = getCurrentEdition();
             photo.filename = `${new Date().getTime()}.jpg`;
+            if (!image) {
+                throw new BadRequestError("Aucune image fournie pour la nouvelle photo");
+            }
+
+            // Un admin peut enregistrer une photo au nom d'un participant
+            const authorId = Number.parseInt(photoData.userId) || user.id;
+            if (authorId !== user.id) {
+                if (!isAdmin) {
+                    throw new ForbiddenError("Vous ne pouvez enregistrer que vos propres photos");
+                }
+                photo.user = await getRepository(User).findOne({ where: { id: Equal(authorId) } });
+                if (!photo.user) {
+                    throw new BadRequestError("Participant introuvable");
+                }
+                onBehalfOf = photo.user;
+            }
+
+            // Catégorie de l'édition en cours, dans la limite de photos par participant
+            const catId = Number.parseInt(photoData.catId);
+            const meta = await getMetaData(photo.year);
+            if (!meta.categoriesOrders.includes(catId)) {
+                throw new BadRequestError("Catégorie invalide");
+            }
+            const count = await this.photoRepo.count({
+                where: { year: Equal(photo.year), user: { id: Equal(authorId) }, category: { id: Equal(catId) } }
+            });
+            if (count >= AGPA_MAX_PHOTOS_PER_CATEGORY) {
+                throw new BadRequestError(
+                    `${onBehalfOf ? onBehalfOf.username + " a" : "Vous avez"} déjà ${AGPA_MAX_PHOTOS_PER_CATEGORY} photos dans la catégorie « ${meta.categories[catId]?.title} »`
+                );
+            }
         }
         photoData.id = photoId ? photoId : null; // pour éviter les problèmes lors du save en DB
         photo.user = !photo.user ? user : photo.user;
@@ -1082,6 +1115,10 @@ class AgpaService {
                 throw new BadRequestError("Discussion de la photo invalide");
             }
             photo.error = mergePhotoDiscussion(photo.error ?? null, incomingError, user, isAdmin);
+        }
+        if (onBehalfOf) {
+            photo.error = appendSystemMessage(photo.error ?? null,
+                `Photo enregistrée par l'organisation pour ${onBehalfOf.username}`, user);
         }
         photo.category = await this.catRepo.findOne({ where: { id: photo.categoryId } });
 
@@ -1113,7 +1150,8 @@ class AgpaService {
         logger.info(
             photoId
                 ? `${user.username} a modifié la photo (id: ${photo.id}) des AGPA`
-                : `Nouvelle photo (id: ${photo.id}) a été enregistrée pour les AGPA par ${user.username}`,
+                : `Nouvelle photo (id: ${photo.id}) a été enregistrée pour les AGPA par ${user.username}`
+                    + (onBehalfOf ? ` au nom de ${onBehalfOf.username}` : ""),
             {
                 userId: user.id,
                 module: LogModule.agpa
@@ -1169,6 +1207,23 @@ class AgpaService {
         }
 
         return photo;
+    }
+
+    /**
+     * Liste des membres actifs pour lesquels un admin peut enregistrer une photo
+     * (seulement l'id et le nom : aucune donnée sensible du compte)
+     * @param user l'utilisateur qui fait la demande
+     */
+    async getParticipants(user: User) {
+        if (!user.is("admin")) {
+            throw new ForbiddenError("Réservé aux administrateurs");
+        }
+        const users = await getRepository(User).find({
+            select: { id: true, username: true },
+            where: { isActive: Equal(true) },
+            order: { username: "ASC" }
+        });
+        return users.map(u => ({ id: u.id, username: u.username }));
     }
 
     /**

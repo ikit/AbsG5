@@ -14,6 +14,94 @@
       @prev="gotoNextCat(-1)"
       @next="gotoNextCat(1)"
       @select="gotoCat"
+    >
+      <template
+        v-if="isAdmin"
+        #extra
+      >
+        <v-btn
+          class="gala-btn--secondary"
+          size="small"
+          :disabled="isLoading || !category"
+          @click="openAddPhoto()"
+        >
+          <v-icon
+            start
+            size="13"
+          >
+            fas fa-plus
+          </v-icon>
+          Ajouter une photo
+        </v-btn>
+      </template>
+    </CategoryBar>
+
+    <!-- Ajout d'une photo pour un participant (admin) : choix du participant -->
+    <v-dialog
+      v-model="photoAdd.chooseAuthor"
+      width="500px"
+      class="gala-dialog-blur"
+    >
+      <v-card>
+        <v-card-title class="p2-dialog__title">
+          Ajouter une photo pour un participant
+        </v-card-title>
+        <div class="phase2-move">
+          <p class="phase2-dialog__hint phase2-add__hint">
+            La photo sera enregistrée dans la catégorie « {{ currentCategoryTitle }} ».
+          </p>
+          <v-autocomplete
+            v-model="photoAdd.authorId"
+            :items="photoAdd.participants"
+            item-title="username"
+            item-value="id"
+            label="Participant"
+            variant="outlined"
+            density="comfortable"
+            hide-details
+            :loading="photoAdd.loadingParticipants"
+            no-data-text="Aucun participant"
+          />
+          <p
+            v-if="photoAdd.authorId && addAuthorPhotosInCategory.length >= 2"
+            class="phase2-move__danger"
+          >
+            Ce participant a déjà 2 photos dans cette catégorie : supprimez-en une ou déplacez-la avant d'en ajouter une nouvelle.
+          </p>
+          <p
+            v-else-if="photoAdd.authorId"
+            class="phase2-add__count"
+          >
+            {{ addAuthorPhotosInCategory.length === 0 ? "Aucune photo" : "1 photo" }} de ce participant dans cette catégorie.
+          </p>
+        </div>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn
+            variant="text"
+            @click="photoAdd.chooseAuthor = false"
+          >
+            Annuler
+          </v-btn>
+          <v-btn
+            variant="text"
+            color="primary"
+            :disabled="!canAddPhoto"
+            @click="openAddPhotoUpload()"
+          >
+            Continuer
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <!-- Ajout d'une photo pour un participant (admin) : envoi -->
+    <PhotoUploadDialog
+      v-model="photoAdd.upload"
+      :category="addCategory"
+      :loading="photoAdd.saving"
+      :progress="photoAdd.progress"
+      @save="savePhotoForAuthor"
     />
 
     <div class="p2">
@@ -402,10 +490,12 @@ import Help from './components/Help.vue';
 
 import PhaseHeader from './components/PhaseHeader.vue';
 import CategoryBar from './components/CategoryBar.vue';
+import PhotoUploadDialog from './components/PhotoUploadDialog.vue';
 export default {
     components: {
         PhaseHeader,
         CategoryBar,
+        PhotoUploadDialog,
         Help
     },
     store,
@@ -418,6 +508,7 @@ export default {
         current: null,
         year: 0,
         categories: [],
+        catId: null,
         category: null,
         photosGalery: [],
         end: null,
@@ -440,6 +531,15 @@ export default {
             otherPhotoId: null,
             mode: "swap",
             saving: false
+        },
+        photoAdd: {
+            chooseAuthor: false,
+            upload: false,
+            participants: [],
+            loadingParticipants: false,
+            authorId: null,
+            saving: false,
+            progress: 0
         }
     }),
     computed: {
@@ -449,6 +549,20 @@ export default {
         ]),
         isAdmin() {
             return !!(this.user && Array.isArray(this.user.roles) && this.user.roles.includes('admin'));
+        },
+        // --- Ajout d'une photo pour un participant (admin) ---
+        currentCategoryTitle() {
+            return this.agpaMeta && this.agpaMeta.categories[this.catId] ? this.agpaMeta.categories[this.catId].title : "";
+        },
+        addCategory() {
+            return this.catId ? { id: this.catId, title: this.currentCategoryTitle } : null;
+        },
+        addAuthorPhotosInCategory() {
+            const authorId = this.photoAdd.authorId;
+            return authorId && this.category ? this.category.photos.filter(p => p.userId === authorId) : [];
+        },
+        canAddPhoto() {
+            return !!this.photoAdd.authorId && this.addAuthorPhotosInCategory.length < 2;
         },
         // --- Déplacement de catégorie (admin) ---
         moveCategoryItems() {
@@ -581,6 +695,67 @@ export default {
         },
         gotoCat(catId) {
             this.$router.replace({ path: '/agpa/edition', query: { catId } });
+        },
+
+        // Permet à l'admin d'enregistrer une photo au nom d'un participant
+        openAddPhoto() {
+            this.photoAdd.authorId = null;
+            this.photoAdd.chooseAuthor = true;
+            if (this.photoAdd.participants.length === 0) {
+                this.photoAdd.loadingParticipants = true;
+                axios.get('/api/agpa/participants')
+                    .then(response => {
+                        this.photoAdd.participants = parseAxiosResponse(response) || [];
+                    })
+                    .catch(err => {
+                        store.commit("onError", err);
+                    })
+                    .finally(() => {
+                        this.photoAdd.loadingParticipants = false;
+                    });
+            }
+        },
+        openAddPhotoUpload() {
+            if (!this.canAddPhoto) {
+                return;
+            }
+            this.photoAdd.chooseAuthor = false;
+            this.photoAdd.progress = 0;
+            this.photoAdd.upload = true;
+        },
+        /**
+         * Envoie la photo saisie dans la fenêtre d'enregistrement, au nom du participant choisi
+         * @param {{title: string, file: File|null, rotation: number}} data
+         */
+        savePhotoForAuthor(data) {
+            if (!data.file) {
+                return;
+            }
+            const formData = new FormData();
+            formData.append("catId", this.catId);
+            formData.append("title", data.title);
+            formData.append("image", data.file);
+            formData.append("userId", this.photoAdd.authorId);
+            if (data.rotation) {
+                formData.append("rotation", data.rotation);
+            }
+
+            this.photoAdd.saving = true;
+            axios.post(`/api/agpa/photo`, formData, {
+                headers: { "Content-Type": "multipart/form-data" },
+                onUploadProgress: progressEvent => {
+                    this.photoAdd.progress = (progressEvent.loaded / progressEvent.total * 100 || 0);
+                }
+            })
+                .then(() => {
+                    this.photoAdd.saving = false;
+                    this.photoAdd.upload = false;
+                    this.initView();
+                })
+                .catch(err => {
+                    this.photoAdd.saving = false;
+                    store.commit("onError", err);
+                });
         },
 
         // Permet à l'admin de déplacer une photo dans une autre catégorie
@@ -1045,6 +1220,15 @@ export default {
 .phase2-move__choice--selected {
     border-color: $gala-gold;
     box-shadow: 0 0 10px rgba(226, 192, 107, .45);
+}
+
+.phase2-add__hint {
+    margin: 0;
+}
+
+.phase2-add__count {
+    margin: 0;
+    color: $gala-silver;
 }
 
 .phase2-move__danger {
