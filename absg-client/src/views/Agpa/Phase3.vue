@@ -3,7 +3,7 @@
     <PhaseHeader
       :phase="3"
       with-help
-      @help="help.displayed = true; help.page = 3"
+      @help="help.displayed = true; help.page = 2"
     />
     <CategoryBar
       :items="catItems"

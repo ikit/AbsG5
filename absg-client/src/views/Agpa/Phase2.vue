@@ -3,7 +3,7 @@
     <PhaseHeader
       :phase="2"
       with-help
-      @help="help.displayed = true; help.page = 3"
+      @help="help.displayed = true; help.page = 1"
     />
     <CategoryBar
       :items="catItems"
@@ -178,7 +178,7 @@
           </v-icon>
           Aide sur le déroulement du concours
         </v-card-title>
-        <Help selected-tab="2" />
+        <Help :selected-tab="help.page" />
         <v-card-actions>
           <v-spacer />
           <v-btn

@@ -1,10 +1,10 @@
 <template>
   <v-tabs
-    :model-value="selectedTab"
+    :model-value="tab"
     centered
-    @update:model-value="$emit('update:selectedTab', $event)"
+    @update:model-value="selectTab"
   >
-    <v-tab key="1">
+    <v-tab :value="0">
       <v-icon
         v-if="agpaMeta && agpaMeta.phase === 1"
         left
@@ -19,7 +19,7 @@
       </v-icon>
       Phase 1
     </v-tab>
-    <v-tab key="2">
+    <v-tab :value="1">
       <v-icon
         v-if="agpaMeta && agpaMeta.phase < 2"
         left
@@ -40,7 +40,7 @@
       </v-icon>
       Phase 2
     </v-tab>
-    <v-tab key="3">
+    <v-tab :value="2">
       <v-icon
         v-if="agpaMeta && agpaMeta.phase < 3"
         left
@@ -61,7 +61,7 @@
       </v-icon>
       Phase 3
     </v-tab>
-    <v-tab key="4">
+    <v-tab :value="3">
       <v-icon
         v-if="agpaMeta && agpaMeta.phase < 4"
         left
@@ -82,7 +82,7 @@
       </v-icon>
       Phase 4
     </v-tab>
-    <v-tab key="5">
+    <v-tab :value="4">
       <v-icon
         v-if="agpaMeta && agpaMeta.phase < 5"
         left
@@ -106,8 +106,8 @@
   </v-tabs>
 
   <v-window
-    :model-value="selectedTab"
-    @update:model-value="$emit('update:selectedTab', $event)"
+    :model-value="tab"
+    @update:model-value="selectTab"
   >
     <!-- P1 -->
     <v-window-item :value="0">
@@ -246,20 +246,36 @@ import { mapState } from '../../../stores/helpers';
 export default {
     name: 'AgpaHelp',
     props: {
+        // Index de l'onglet affiché à l'ouverture : 0 = phase 1, ..., 4 = phase 5
         selectedTab: {
-            type: Number,
+            type: [Number, String],
             default: 0
         }
     },
     emits: ['update:selectedTab'],
+    data: () => ({
+        tab: 0
+    }),
     computed: {
         ...mapState([
             'agpaMeta',
         ]),
     },
-    mounted () {
+    watch: {
+        selectedTab: {
+            immediate: true,
+            handler(value) {
+                const idx = Number.parseInt(value, 10);
+                this.tab = Number.isInteger(idx) && idx >= 0 && idx <= 4 ? idx : 0;
+            }
+        }
     },
     methods: {
+        // L'onglet choisi est gardé localement (le parent n'a pas besoin d'un v-model)
+        selectTab(value) {
+            this.tab = value;
+            this.$emit('update:selectedTab', value);
+        }
     }
 };
 </script>
