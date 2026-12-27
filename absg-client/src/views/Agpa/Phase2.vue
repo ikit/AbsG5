@@ -117,38 +117,36 @@
           <template v-if="!isAdmin">
             <span
               v-if="photoDiscussion.status === 'accepted'"
-              class="text-success"
-            >Statut: Acceptée</span>
+              class="text-success phase2-dialog__status-label"
+            >Statut : Acceptée</span>
             <span
               v-if="photoDiscussion.status === 'checking'"
-              class="text-warning"
-            >Statut: En cours de vérification</span>
+              class="text-warning phase2-dialog__status-label"
+            >Statut : En cours de vérification</span>
             <span
               v-if="photoDiscussion.status === 'refused'"
-              class="text-error"
-            >Statut: Refusée</span>
+              class="text-error phase2-dialog__status-label"
+            >Statut : Refusée</span>
           </template>
           <template v-else>
             <span
-              v-if="photoDiscussion.status === 'accepted'"
-              class="text-success"
-            >Statut: </span>
-            <span
-              v-if="photoDiscussion.status === 'checking'"
-              class="text-warning"
-            >Statut: </span>
-            <span
-              v-if="photoDiscussion.status === 'refused'"
-              class="text-error"
-            >Statut: </span>
+              class="phase2-dialog__status-label"
+              :class="{
+                'text-success': photoDiscussion.status === 'accepted',
+                'text-warning': photoDiscussion.status === 'checking',
+                'text-error': photoDiscussion.status === 'refused'
+              }"
+            >Statut :</span>
             <v-select
               :items="status"
-              :value="photoDiscussion.status"
+              :model-value="photoDiscussion.status"
               item-title="text"
               item-value="value"
-              solo
+              variant="solo"
+              density="compact"
+              hide-details
               class="phase2-dialog__status-select"
-              @change="updatePhotoStatus($event)"
+              @update:model-value="updatePhotoStatus"
             />
           </template>
         </v-card-title>
@@ -186,7 +184,8 @@
           <v-btn
             v-if="isAdmin"
             variant="text"
-            @click="photoDiscussion.deleteConfirmation = true"
+            color="error"
+            @click="askDeletePhoto()"
           >
             Supprimer
           </v-btn>
@@ -212,9 +211,17 @@
         <v-card-title class="p2-dialog__title">
           Supprimer la photo ?
         </v-card-title>
-        <p class="phase2-dialog__confirm-text">
-          Êtes-vous sûr de vouloir supprimer cette photo ?
-        </p>
+        <div class="phase2-dialog__confirm-text">
+          <p>Êtes-vous sûr de vouloir supprimer définitivement cette photo ?</p>
+          <img
+            :src="photoDiscussion.photo.thumb"
+            alt=""
+            class="phase2-dialog__thumb phase2-dialog__confirm-thumb"
+          >
+          <p class="phase2-dialog__photo-title">
+            {{ photoDiscussion.photo.title }}
+          </p>
+        </div>
         <v-card-actions>
           <v-spacer />
           <v-btn
@@ -225,7 +232,7 @@
           </v-btn>
           <v-btn
             variant="text"
-            color="primary"
+            color="error"
             @click="deletePhoto()"
           >
             Supprimer
@@ -257,7 +264,6 @@ export default {
     store,
     data: () => ({
         isLoading: true,
-        isAdmin: false,
         status: [
             { value: 'accepted', text: 'Acceptée' },
             { value: 'checking', text: 'En cours de vérification' },
@@ -286,6 +292,9 @@ export default {
             'agpaMeta',
             'user'
         ]),
+        isAdmin() {
+            return !!(this.user && Array.isArray(this.user.roles) && this.user.roles.includes('admin'));
+        },
         catItems() {
             if (!this.agpaMeta) {
                 return [];
@@ -318,7 +327,6 @@ export default {
     mounted () {
         if (this.agpaMeta) {
             this.initView();
-            this.isAdmin = this.user.roles.find(e => e === "admin") !== null;
         } else {
             store.dispatch('initAGPA');
         }
@@ -353,7 +361,8 @@ export default {
             axios.get(`/api/agpa/p2`).then(response => {
                 this.current = parseAxiosResponse(response);
                 if (this.current) {
-                    this.category = this.current.categories.find(c => c && c.categoryId === this.catId);
+                    this.category = this.current.categories.find(c => c && c.categoryId === this.catId)
+                        || { categoryId: this.catId, photos: [] };
                     for (let photo of this.category.photos) {
                         this.photosGalery.push(photo);
                     }
@@ -373,26 +382,39 @@ export default {
             store.commit('photosGalleryHide');
         },
         gotoNextCat(step) {
-            let catIdx = this.agpaMeta.categoriesOrders.indexOf(this.category.categoryId);
-            catIdx += step + this.agpaMeta.categoriesOrders.length;
-            catIdx %= this.agpaMeta.categoriesOrders.length;
-            this.gotoCat(this.agpaMeta.categoriesOrders[catIdx]);
+            const orders = this.agpaMeta.categoriesOrders;
+            let catIdx = orders.indexOf(this.catId);
+            catIdx += step + orders.length;
+            catIdx %= orders.length;
+            this.gotoCat(orders[catIdx]);
         },
         gotoCat(catId) {
-            this.$router.replace({path: `/agpa/edition?catId=${catId}`});
+            this.$router.replace({ path: '/agpa/edition', query: { catId } });
         },
 
-        // Permet au admin de supprimer une photo
+        // Permet au admin de supprimer une photo (après confirmation)
+        askDeletePhoto() {
+            this.photoDiscussion.displayed = false;
+            this.photoDiscussion.deleteConfirmation = true;
+        },
         deletePhoto() {
-            axios.delete(`/api/agpa/photo/${this.photoDiscussion.photo.id}`)
-            .then(deletedPhoto => {
-                const idx = this.photosGalery.findIndex(p => p.id === deletedPhoto.id);
-                if (idx) {
+            const photoId = this.photoDiscussion.photo.id;
+            axios.delete(`/api/agpa/photo/${photoId}`)
+            .then(() => {
+                const idx = this.photosGalery.findIndex(p => p.id === photoId);
+                if (idx > -1) {
                     this.photosGalery.splice(idx, 1);
                     store.commit('photosGalleryReset', this.photosGalery);
                 }
+                if (this.category && Array.isArray(this.category.photos)) {
+                    const catIdx = this.category.photos.findIndex(p => p.id === photoId);
+                    if (catIdx > -1) {
+                        this.category.photos.splice(catIdx, 1);
+                    }
+                }
                 this.photoDiscussion.displayed = false;
                 this.photoDiscussion.deleteConfirmation = false;
+                this.photoDiscussion.photo = null;
             })
             .catch(err => {
                 store.commit("onError", err);
@@ -422,6 +444,7 @@ export default {
             this.savePhotoApiCall(this.photoDiscussion.photo.id, this.photoDiscussion.photo.error);
         },
         updatePhotoStatus(status) {
+            this.photoDiscussion.status = status;
             if (this.photoDiscussion.photo.error) {
                 this.photoDiscussion.photo.error.status = status;
             } else {
@@ -444,7 +467,7 @@ export default {
             .then(response => {
                 const updatedPhoto = parseAxiosResponse(response);
                 const idx = this.photosGalery.findIndex(p => p.id === updatedPhoto.id);
-                if (idx) {
+                if (idx > -1) {
                     this.photosGalery[idx].error = updatedPhoto.error;
                 }
                 this.photoDiscussion.displayed = false;
@@ -667,12 +690,28 @@ export default {
     text-align: left;
 }
 
+// Le titre du dialogue est en petites capitales : le statut s'affiche en casse normale
+.phase2-dialog__status-label,
+.phase2-dialog__status-select,
+.phase2-dialog__status-select :deep(*) {
+    text-transform: none;
+    font-variant: normal;
+    letter-spacing: normal;
+}
+
 .phase2-dialog__status-select {
+    flex: 0 1 260px;
     max-width: 260px;
 }
 
 .phase2-dialog__confirm-text {
     padding: 16px 20px 0;
+    text-align: center;
+}
+
+.phase2-dialog__confirm-thumb {
+    max-height: 200px;
+    margin-top: 8px;
 }
 
 // ---------------------------------------------------------------------------

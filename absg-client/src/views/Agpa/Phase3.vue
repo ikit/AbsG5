@@ -426,7 +426,7 @@ export default {
             this.gotoCat(this.categories[catIdx].categoryId);
         },
         gotoCat(catId) {
-            this.$router.replace({path: `/agpa/edition?catId=${catId}`});
+            this.$router.replace({ path: '/agpa/edition', query: { catId } });
         },
         vote(photo, vote) {
             if (!this.waitingScreen) {
