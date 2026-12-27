@@ -20,8 +20,7 @@ import {
     voyagService,
     eventService,
     userService,
-    forumService,
-    gthequeService
+    forumService
 } from "./services";
 import { albumService } from "./services/AlbumService";
 
@@ -46,7 +45,6 @@ AppDataSource.initialize()
         voyagService.initService();
         userService.initService();
         albumService.initService();
-        gthequeService.initService();
         logger.info("AbsG services initialized");
 
         // Create base Express app first

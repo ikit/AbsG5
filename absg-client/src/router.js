@@ -214,10 +214,6 @@ export const router = createRouter({
                     redirect: "/gtheque/grenier"
                 },
                 {
-                    path: "collections",
-                    component: () => import("./views/Gtheque/Theques.vue"),
-                },
-                {
                     path: "grenier",
                     component: () => import("./views/Gtheque/Grenier.vue"),
                 },
