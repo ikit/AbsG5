@@ -12,7 +12,7 @@ const START = Date.UTC(2026, 11, 28, 19)
 const HOUR = 3600 * 1000
 
 describe('CeremonyVisioService', () => {
-  let key: string | undefined, backup: string | undefined, now: number, rooms: Set<string>, calls: any[], down: boolean
+  let key: string | undefined, backup: string | undefined, now: number, rooms: Set<string>, calls: any[], down: boolean, refused: string | null
   const answer = (status: number, data: any) => ({ ok: status < 300, status, json: async () => data }) as any
   const fetchMock = async (url: any, init: any) => {
     const path = `${url}`.replace('https://api.daily.co/v1', '')
@@ -25,6 +25,7 @@ describe('CeremonyVisioService', () => {
       return rooms.has(name) ? answer(200, { url: `https://famille.daily.co/${name}` }) : answer(404, { error: 'not-found' })
     }
     if (rooms.has(body.name)) return answer(400, { error: 'invalid-request-error', info: 'already exists' })
+    if (refused && refused in (body.properties ?? {})) return answer(400, { info: `property '${refused}' cannot be set to that value with your current plan` })
     rooms.add(body.name)
     return answer(200, { url: `https://famille.daily.co/${body.name}` })
   }
@@ -33,7 +34,7 @@ describe('CeremonyVisioService', () => {
     ceremony: async () => ({ year: 2026, start: START }),
     names: async () => ({ 7: 'Jeanne' })
   })
-  beforeEach(() => { key = 'cle'; backup = undefined; now = START; rooms = new Set(); calls = []; down = false })
+  beforeEach(() => { key = 'cle'; backup = undefined; now = START; rooms = new Set(); calls = []; down = false; refused = null })
 
   it('n\'est pas proposée sans clé d\'accès, et ne contacte pas Daily', async () => {
     key = undefined
@@ -63,6 +64,18 @@ describe('CeremonyVisioService', () => {
     expect(calls.find(c => c.path === '/meeting-tokens').body.properties).toEqual({
       room_name: 'agpa-2026', user_id: '7', exp: (START + 5 * HOUR) / 1000, eject_at_token_exp: true
     })
+  })
+
+  it('ne règle pas le nombre de places, que la formule gratuite refuse', async () => {
+    refused = 'max_participants'
+    expect(await service.join(2026, 7, false)).not.toBeNull()
+    expect(calls.filter(c => c.path === '/rooms')).toHaveLength(1)
+  })
+
+  it('crée une salle privée sans réglages si la formule en refuse un', async () => {
+    refused = 'geo'
+    expect((await service.join(2026, 7, false))!.url).toContain('agpa-2026')
+    expect(calls.filter(c => c.path === '/rooms').pop().body).toEqual({ name: 'agpa-2026', privacy: 'private' })
   })
 
   it('ne transmet aucun nom à Daily', async () => {
