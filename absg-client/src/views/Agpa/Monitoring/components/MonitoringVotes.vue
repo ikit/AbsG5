@@ -151,9 +151,32 @@
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody
+          v-for="family of votersByFamily"
+          :key="family.key"
+        >
+          <tr class="monitoring-family-row">
+            <td :colspan="votesCategories.length + 1">
+              <button
+                type="button"
+                class="monitoring-family-toggle"
+                :aria-expanded="!collapsedFamilies[family.key]"
+                @click="toggleFamily(family.key)"
+              >
+                <i
+                  class="fas fa-fw"
+                  :class="collapsedFamilies[family.key] ? 'fa-chevron-right' : 'fa-chevron-down'"
+                />
+                {{ family.name }}
+                <span class="monitoring-family-count">
+                  {{ family.voters.length }} / {{ family.potential }} votants
+                </span>
+              </button>
+            </td>
+          </tr>
           <tr
-            v-for="voter of formattedVotes"
+            v-for="voter of family.voters"
+            v-show="!collapsedFamilies[family.key]"
             :key="voter.id"
           >
             <td>
@@ -282,6 +305,8 @@
 </template>
 
 <script>
+import { groupVotersByFamily } from '../../../../middleware/agpaVotersHelper';
+
 export default {
   props: {
     data: {
@@ -295,7 +320,8 @@ export default {
   },
   data: () => ({
     voteDetailsDialog: false,
-    selectedVote: null
+    selectedVote: null,
+    collapsedFamilies: {} // familles repliées dans le tableau des jurés
   }),
   computed: {
     votesCategories() {
@@ -338,6 +364,9 @@ export default {
       });
 
       return Object.values(voters).sort((a, b) => (a.username || '').localeCompare(b.username || ''));
+    },
+    votersByFamily() {
+      return groupVotersByFamily(this.formattedVotes, this.data.activeUsers ?? []);
     },
     votesSummary() {
       if (!this.formattedVotes || !this.data.categories) return null;
@@ -398,6 +427,9 @@ export default {
     }
   },
   methods: {
+    toggleFamily(key) {
+      this.collapsedFamilies[key] = !this.collapsedFamilies[key];
+    },
     showVoteDetails(vote) {
       this.selectedVote = vote;
       this.voteDetailsDialog = true;
@@ -430,6 +462,24 @@ export default {
 
 .monitoring-header-row {
   vertical-align: baseline;
+}
+
+.monitoring-family-row {
+  background: rgba(var(--v-theme-on-surface), 0.06);
+}
+
+.monitoring-family-toggle {
+  width: 100%;
+  padding: 8px 0;
+  text-align: left;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.monitoring-family-count {
+  margin-left: 8px;
+  font-weight: normal;
+  opacity: 0.7;
 }
 
 .monitoring-muted {

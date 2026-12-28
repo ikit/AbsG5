@@ -952,6 +952,11 @@ class AgpaService {
             context = await monitoringStats(context);
         }
 
+        // Comptes actifs et leur famille : sert à connaître le nombre de votants potentiels
+        context.activeUsers = await this.catRepo.query(
+            `SELECT id, "rootFamily" FROM "user" WHERE "isActive" = TRUE`
+        );
+
         // Ajouter l'info de l'algorithme utilisé au contexte
         context.algorithmUsed = algorithm;
 
