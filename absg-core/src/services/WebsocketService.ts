@@ -3,8 +3,7 @@ import wss from "../wss";
 export enum WSMessageType {
     notification = "notification",
     pinnedTopicsChanged = "pinnedTopicsChanged",
-    onlineUsers = "onlineUsers",
-    agpaSynchSlide = "agpaSynchSlide"
+    onlineUsers = "onlineUsers"
 }
 
 export interface WSMessage {

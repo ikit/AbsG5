@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
-  buildCeremonySlides, collectCeremonyAssets, applyLocalAssets, CREDITS_MUSIC_URL, CEREMONY_BACKGROUND_URL
+  buildCeremonySlides, stableShuffle, collectCeremonyAssets, applyLocalAssets, CREDITS_MUSIC_URL, CEREMONY_BACKGROUND_URL
 } from '../../src/middleware/CeremonySlidesHelper'
 import { preloadCeremonyAssets, localizeCeremonyAssets } from '../../src/middleware/CeremonyAssetCache'
 
@@ -30,6 +30,27 @@ describe('buildCeremonySlides', () => {
     expect(slides.every(s => typeof s.hash === 'string')).toBe(true)
     // Les données d'origine ne sont pas modifiées
     expect(data.authors.map(a => a.userId)).toEqual([1, 2, 3])
+  })
+})
+
+describe('ordre des diapos', () => {
+  it('est le même sur tous les appareils, quel que soit l\'ordre reçu', () => {
+    const other = {
+      ...data,
+      authors: [...data.authors].reverse(),
+      categories: { ...data.categories, 1: { ...data.categories[1] } }
+    }
+    const a = buildCeremonySlides(data, null)
+    const b = buildCeremonySlides(other, null)
+    expect(b.slides.map(s => s.hash)).toEqual(a.slides.map(s => s.hash))
+    expect(b.credits).toEqual(a.credits)
+  })
+
+  it('ne suit pas le classement', () => {
+    const items = Array.from({ length: 20 }, (_, i) => i)
+    const shuffled = stableShuffle(items, i => i)
+    expect(shuffled).not.toEqual(items)
+    expect([...shuffled].sort((a, b) => a - b)).toEqual(items)
   })
 })
 

@@ -306,33 +306,20 @@
         </div>
       </div>
 
-      <div class="controls">
-        <v-btn
-          small
-          color="primary"
-        >
-          Début
-        </v-btn>
-        <v-btn
-          small
-          color="primary"
-        >
-          Précédante
-        </v-btn>
-        <v-btn
-          small
-          color="primary"
-        >
-          Suivante
-        </v-btn>
-        <v-btn
-          small
-          color="primary"
-          @click="close()"
-        >
-          Quitter
-        </v-btn>
-      </div>
+      <CeremonyBar
+        :state="live"
+        :is-admin="isAdmin"
+        :is-pilot="isPilot"
+        :music-blocked="musicBlocked"
+        :music-playing="musicPlaying"
+        @prev="navigate(-1)"
+        @next="navigate(1)"
+        @take="session.take()"
+        @give="session.give($event)"
+        @resume-music="playSlideMusic()"
+        @stop-music="stopMusic()"
+        @close="close()"
+      />
     </div>
   </div>
 </template>
@@ -348,6 +335,8 @@ import store from '../../stores/helpers';
 import { loadMusicCues, MusicSequence } from '../../middleware/CeremonyMusicHelper';
 import { buildCeremonySlides, collectCeremonyAssets, applyLocalAssets, CREDITS_MUSIC_URL } from '../../middleware/CeremonySlidesHelper';
 import { localizeCeremonyAssets, revokeLocalAssets } from '../../middleware/CeremonyAssetCache';
+import { CeremonySession } from '../../middleware/CeremonySession';
+import CeremonyBar from '../../components/agpa/CeremonyBar.vue';
 import BadgeMedallion from '../../components/badges/BadgeMedallion.vue';
 
 export default {
@@ -355,13 +344,18 @@ export default {
     store,
     components: {
         highcharts: Chart,
-        BadgeMedallion
+        BadgeMedallion,
+        CeremonyBar
     },
     data: () => ({
         isLoading: false,
         year: 2018,
         slides: [],
-        isMaster: false,
+        isAdmin: false,
+        isPilot: false,
+        live: { pilot: null, lost: false, online: false, slide: null, seq: 0, participants: [] },
+        musicBlocked: false,
+        musicPlaying: false,
         musicPaused: false,
         credits: [],
         creditsDuration: 60,
@@ -407,38 +401,24 @@ export default {
             }
         }
     }),
-    computed: { ...mapState([
-        "user",
-        "wsMessage",
-    ])},
-    watch: {
-        wsMessage(newValue) {
-            if (newValue.message === "agpaSynchSlide") {
-                // On va au slide du maitre de cérémonie automatiquement
-                const slideIdx = newValue.payload.slide;
-                const slideHash = newValue.payload.hash;
-                const remoteUser = newValue.payload.user;
-                if (!this.isMaster && remoteUser.id != this.user.id) {
-                    const hashIdx = this.slides.findIndex(s => s.hash === slideHash);
-                    Reveal.slide(hashIdx > -1 ? hashIdx + 2 : slideIdx, 0, 0);
-                }
-            }
-        }
-    },
+    computed: { ...mapState(["user"]) },
     mounted() {
         this.year = Number.parseInt(this.$route.params.year);
         this.initView()
     },
     beforeUnmount() {
+        this.closed = true;
+        this.session?.stop();
         this.music?.sequence?.stop(0);
         this.creditsMusic?.stop(0);
         window.removeEventListener("keydown", this.onMusicKeydown, true);
         revokeLocalAssets(this.localAssets);
+        this.deck?.destroy();
     },
     methods: {
         initView() {
-            // Les admins sont maîtres de cérémonie
-            this.isMaster = !!this.user.roles.find(e => e === "admin");
+            // Les admins peuvent piloter la cérémonie, un seul à la fois (cf. CeremonySession)
+            this.isAdmin = !!this.user.roles?.includes("admin");
             // Reset photos list
             this.photosGalery = [];
             this.photosGalleryIndex = 0;
@@ -459,12 +439,23 @@ export default {
                     this.musicStart = built.musicStart;
                 }
                 await this.$nextTick();
+                if (this.closed) {
+                    return;
+                }
 
                 this.isLoading = false;
-                Reveal.initialize({transition: "fade", progress: false, controls: false });
+                // Une instance par ouverture : l'instance globale de reveal.js resterait liée à l'ancienne page
+                this.deck = new Reveal(this.$el.querySelector(".reveal"), {
+                    transition: "fade",
+                    progress: false,
+                    controls: false,
+                    // Pas de mode défilement sur téléphone : on y suit les diapos du pilote comme ailleurs
+                    scrollActivationWidth: null
+                });
+                const initialized = this.deck.initialize();
 
                 // On s'abonne aux événements
-                Reveal.on( 'slidechanged', event => {
+                this.deck.on( 'slidechanged', event => {
                     // Reflow du graphique Highcharts quand on arrive sur le slide des stats (index 1)
                     if (event.indexh === 1 && this.$refs.statsChart) {
                         // Attendre que le DOM soit mis à jour et que le slide soit visible
@@ -476,23 +467,18 @@ export default {
                         });
                     }
 
-                    if (this.isMaster) {
-                        const slide = this.slides[event.indexh - 2];
-                        let hash = slide ? slide.hash : "-";
-                        axios.get(`/api/agpa/ceremony/${this.year}/notifyMasterSlide/${event.indexh}/${hash}`);
-
-                        // Arrivée sur le palmarès "Meilleur photographe" : on lance la musique
-                        if (slide?.type === "bpThanks" && this.music?.sequence && !this.music.sequence.playing) {
-                            this.startMusic();
-                        }
-
-                        // Slide "Merci !" (juste après les slides générés) : musique du générique
-                        if (event.indexh === this.slides.length + 2) {
-                            this.creditsMusic.start();
+                    if (this.isPilot) {
+                        this.sendSlide();
+                    }
+                    if (this.leads()) {
+                        // Arrivée sur le palmarès "Meilleur photographe" ou sur le générique : on lance la musique
+                        if (this.slides[event.indexh - 2]?.type === "bpThanks" || this.isCreditsSlide()) {
+                            this.playSlideMusic();
                         } else {
                             this.creditsMusic.stop();
                         }
                     }
+                    this.checkMusic();
                 });
 
                 // Musique du générique : sa durée règle la vitesse de défilement
@@ -500,16 +486,136 @@ export default {
                     audioUrl: creditsMusicUrl,
                     cues: [],
                     endTime: Infinity,
-                    onCue: () => {}
+                    onCue: () => {},
+                    onBlocked: () => this.checkMusic()
                 });
                 this.creditsMusic.audio.addEventListener("loadedmetadata", () => {
                     this.creditsDuration = this.creditsMusic.audio.duration;
                 });
 
-                if (this.music && this.isMaster) {
+                if (this.music && this.isAdmin) {
                     this.initMusic();
                 }
+
+                await initialized;
+                if (this.closed) {
+                    return;
+                }
+                this.session = new CeremonySession({
+                    year: this.year,
+                    // Le jeton utilisé pour les appels à l'API (absent de user après la vérification de session)
+                    token: `${axios.defaults.headers.common.Authorization ?? ""}`.replace(/^Bearer /, ""),
+                    onState: (state, former) => this.onLiveState(state, former)
+                });
+                this.session.start();
             });
+        },
+
+        // Nouvel état reçu du serveur : changement de pilote ou de diapo, suivi des participants
+        onLiveState(state, former) {
+            const wasPilot = this.isPilot;
+            this.live = state;
+            this.isPilot = this.session.isPilot;
+            if (!state.online) {
+                return;
+            }
+
+            // On suit la diapo du pilote. Celui qui reprend une cérémonie en cours s'aligne aussi dessus
+            if (state.slide !== null && (!this.isPilot || !wasPilot)) {
+                this.followSlide(state);
+            }
+
+            if (!this.leads()) {
+                // Un autre admin a la main : plus de musique ni de navigation ici
+                this.music?.sequence?.stop();
+                this.creditsMusic.stop();
+                window.removeEventListener("keydown", this.onMusicKeydown, true);
+                this.musicPaused = false;
+                this.setNavigation(!state.pilot);
+            } else if (!this.music?.sequence?.playing) {
+                this.setNavigation(true);
+            }
+
+            if (this.isPilot && !wasPilot) {
+                // Première prise de main : tout le monde vient sur la diapo du pilote
+                if (state.slide === null) {
+                    this.sendSlide();
+                }
+                this.playSlideMusic();
+            } else if (this.isPilot && !former.online) {
+                // Retour après une coupure : le pilote a pu changer de diapo entre-temps
+                this.sendSlide();
+            }
+            if (!this.isPilot && state.pilot && (state.seq !== former.seq || !former.online || wasPilot)) {
+                this.session.ack();
+            }
+            this.checkMusic();
+        },
+
+        // Vrai si cet appareil gère les diapos et la musique : pilote, ou admin qui revoit seul une cérémonie
+        leads() {
+            return this.isPilot || (this.isAdmin && !this.live.pilot);
+        },
+
+        followSlide({ slide, hash }) {
+            // +2 : slides fixes du début (titre et participation)
+            // La signature sert de secours si les diapos ne sont pas dans le même ordre sur cet appareil
+            const idx = this.slides[slide - 2]?.hash === hash ? -1 : this.slides.findIndex(s => s.hash === hash);
+            const target = idx > -1 ? idx + 2 : slide;
+            if (this.deck.getIndices().h !== target) {
+                this.deck.slide(target, 0, 0);
+            }
+        },
+
+        sendSlide() {
+            const { h } = this.deck.getIndices();
+            this.session.sendSlide(h, this.slides[h - 2]?.hash ?? "-");
+        },
+
+        setNavigation(enabled) {
+            this.deck.configure({ keyboard: enabled, touch: enabled });
+        },
+
+        navigate(step) {
+            // Pendant la musique, c'est elle qui fait avancer les diapos
+            if (this.music?.sequence?.playing) {
+                return;
+            }
+            if (step > 0) {
+                this.deck.next();
+            } else {
+                this.deck.prev();
+            }
+        },
+
+        isCreditsSlide() {
+            // Slide "Merci !" (juste après les slides générés)
+            return this.deck.getIndices().h === this.slides.length + 2;
+        },
+
+        // Repère musical du slide affiché, ou null s'il ne fait pas partie de la séquence musicale
+        slideCue() {
+            return this.slides[this.deck.getIndices().h - 2]?.cue ?? null;
+        },
+
+        // Lance la musique du slide affiché. En cours de séquence, elle reprend au début de ce slide
+        playSlideMusic() {
+            const cue = this.slideCue();
+            if (cue !== null && this.music?.sequence && !this.music.sequence.playing) {
+                this.startMusic(this.slides[this.deck.getIndices().h - 2].type === "bpThanks" ? 0 : cue + 0.05);
+            } else if (this.isCreditsSlide() && !this.creditsMusic.playing) {
+                this.creditsMusic.start();
+            }
+            this.checkMusic();
+        },
+
+        // Propose au pilote de lancer la musique si le slide affiché devrait en avoir
+        checkMusic() {
+            this.musicPlaying = !!this.music?.sequence?.playing;
+            this.musicBlocked = this.isPilot && (
+                (this.slideCue() !== null && !!this.music?.sequence && !this.music.sequence.playing) ||
+                (this.isCreditsSlide() && !this.creditsMusic.playing)
+            );
         },
 
         initMusic() {
@@ -519,19 +625,23 @@ export default {
                 endTime,
                 cues: slides.map(s => s.cue),
                 // +2 : slides fixes du début (titre et participation)
-                onCue: idx => Reveal.slide(this.musicStart + idx + 2),
+                onCue: idx => this.deck.slide(this.musicStart + idx + 2),
+                onBlocked: () => {
+                    this.releaseNavigation();
+                    this.checkMusic();
+                },
                 onEnd: () => {
                     this.releaseNavigation();
-                    Reveal.next();
+                    this.deck.next();
                 }
             });
         },
 
-        startMusic() {
+        startMusic(from = 0) {
             // Pendant la musique, on ne navigue plus manuellement
-            Reveal.configure({ keyboard: false, touch: false });
+            this.setNavigation(false);
             window.addEventListener("keydown", this.onMusicKeydown, true);
-            this.music.sequence.start();
+            this.music.sequence.start(from);
         },
 
         // Espace : pause / reprise ; Échap : arrêt de la musique et retour au contrôle manuel
@@ -546,19 +656,29 @@ export default {
                 this.musicPaused = sequence.audio.paused;
             } else if (event.key === "Escape") {
                 event.preventDefault();
-                sequence.stop();
-                this.releaseNavigation();
+                this.stopMusic();
             }
+        },
+
+        // Arrêt de la musique et retour au contrôle manuel
+        stopMusic() {
+            this.music.sequence.stop();
+            this.releaseNavigation();
+            this.checkMusic();
         },
 
         releaseNavigation() {
             this.musicPaused = false;
             window.removeEventListener("keydown", this.onMusicKeydown, true);
-            Reveal.configure({ keyboard: true, touch: true });
+            this.setNavigation(true);
         },
 
         close() {
+            // Les anciennes cérémonies s'ouvrent dans leur propre onglet ; sinon, retour au menu
             window.close();
+            if (!window.closed) {
+                this.$router.push("/agpa/ceremony");
+            }
         },
     },
 };
@@ -1093,28 +1213,4 @@ export default {
     flex-wrap: wrap;
     height: 50%;
 }
-
-.controls {
-    background: rgba(0,0,0,0.8);
-    position: absolute;
-    bottom: 0;
-    right: 0;
-    left: 0;
-    height: 30px;
-    opacity: 0;
-    text-align: center;
-
-    button {
-        color: #fff;
-        margin: 3px 10px;
-        font-family: 'Lucida Sans', Verdana, sans-serif;
-
-    }
-}
-
-.controls:hover {
-    opacity: 1;
-}
-
-
 </style>

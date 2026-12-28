@@ -36,6 +36,7 @@ export default {
         app.config.globalProperties.$socket = socket
         // Also make it available globally for legacy code
         window.$socket = socket
+        window.dispatchEvent(new CustomEvent('ws-open'))
       }
       
       socket.onclose = () => {
@@ -43,13 +44,15 @@ export default {
         if (mainStore) {
           mainStore.wsOnline = false
         }
+        window.dispatchEvent(new CustomEvent('ws-close'))
         
-        if (reconnection && reconnectCount < 10) {
+        // On n'abandonne jamais (une cérémonie dure plusieurs heures), mais on espace les tentatives
+        if (reconnection) {
           reconnectTimer = setTimeout(() => {
             reconnectCount++
             console.log(`WebSocket reconnecting... (attempt ${reconnectCount})`)
             connect()
-          }, reconnectionDelay)
+          }, reconnectCount < 10 ? reconnectionDelay : reconnectionDelay * 5)
         }
       }
       
@@ -66,6 +69,8 @@ export default {
         if (mainStore) {
           mainStore.wsMessage = message
         }
+        // Un événement par message : aucun n'est perdu, même si plusieurs arrivent d'un coup
+        window.dispatchEvent(new CustomEvent('ws-message', { detail: message }))
       }
       
       socket.onerror = (event) => {

@@ -23,6 +23,8 @@ import {
     forumService
 } from "./services";
 import { albumService } from "./services/AlbumService";
+import { ceremonySessionService } from "./services/CeremonySessionService";
+import wss from "./wss";
 
 AppDataSource.initialize()
     .then(() => {
@@ -45,6 +47,7 @@ AppDataSource.initialize()
         voyagService.initService();
         userService.initService();
         albumService.initService();
+        ceremonySessionService.initService(wss);
         logger.info("AbsG services initialized");
 
         // Create base Express app first

@@ -41,7 +41,6 @@ import { getRepository } from "../middleware/database";
 import { saveImage, shuffleArray } from "../middleware/commonHelper";
 import * as path from "path";
 import * as fs from "fs";
-import { websocketService, WSMessageType } from "./WebsocketService";
 import { agpaBadgeService } from "./AgpaBadgeService";
 
 // Petit côté des vignettes AGPA : elles sont affichées en object-fit: cover dans des cases
@@ -739,22 +738,6 @@ class AgpaService {
             fs.renameSync(file, path.join(process.env.PATH_FILES, "agpa", `final.custom.${stamp}.json`));
         }
         return { reset: true };
-    }
-
-    /**
-     * Route appelé par le maitre de cérémonie pour notifier les autres utilisateurs
-     * de changer de page automatiquement
-     * @param year année de la cérémonie
-     * @param slide index de la page à afficher
-     * @param hash la signature du slide
-     * @param user l'utilisateur qui fait cet appel
-     */
-    notifyMasterSlide(year: number, slide: number, hash: string, user: User) {
-        websocketService.broadcast({
-            message: WSMessageType.agpaSynchSlide,
-            payload: { year, slide, hash, user }
-        });
-        return null;
     }
 
     /**

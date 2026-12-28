@@ -334,26 +334,37 @@ export class MusicSequence {
      * @param endTime fin de la séquence (en secondes)
      * @param onCue callback(idx) appelé quand on change de slide
      * @param onEnd callback appelé à la fin de la séquence
+     * @param onBlocked callback appelé si le navigateur refuse de lancer la musique
      */
-    constructor({ audioUrl, cues, endTime, onCue, onEnd }) {
+    constructor({ audioUrl, cues, endTime, onCue, onEnd, onBlocked }) {
         this.audio = new Audio(audioUrl);
         this.audio.preload = "auto";
         this.cues = cues;
         this.endTime = endTime;
         this.onCue = onCue;
         this.onEnd = onEnd;
+        this.onBlocked = onBlocked;
         this.currentIdx = -1;
         this.playing = false;
         this.raf = null;
         this.audio.addEventListener("ended", () => this.finish());
     }
 
-    start() {
-        this.audio.currentTime = 0;
+    /** @param from position de départ, en secondes (reprise en cours de séquence par un autre admin) */
+    start(from = 0) {
+        this.audio.currentTime = from;
         this.audio.volume = 1;
         this.currentIdx = -1;
         this.playing = true;
-        this.audio.play().catch(err => console.error("Lecture de la musique impossible", err));
+        this.audio.play()?.catch(err => {
+            console.error("Lecture de la musique impossible", err);
+            // Sans action de l'utilisateur sur la page, le navigateur bloque le son
+            if (this.playing && err?.name === "NotAllowedError") {
+                this.playing = false;
+                cancelAnimationFrame(this.raf);
+                this.onBlocked?.();
+            }
+        });
         this.loop();
     }
 
@@ -402,6 +413,10 @@ export class MusicSequence {
         const startVolume = this.audio.volume;
         const startAt = performance.now();
         const fade = () => {
+            // Relancée pendant le fondu
+            if (this.playing) {
+                return;
+            }
             const k = Math.min(1, (performance.now() - startAt) / fadeMs);
             this.audio.volume = startVolume * (1 - k);
             if (k < 1) {

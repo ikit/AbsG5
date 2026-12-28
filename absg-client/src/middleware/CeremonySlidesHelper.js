@@ -9,6 +9,19 @@ export const CREDITS_MUSIC_URL = "/files/agpa/credit.mp3";
 export const CEREMONY_BACKGROUND_URL = "/img/agpa/ceremony-background.jpg";
 
 /**
+ * Mélange qui donne le même ordre sur tous les appareils : quand un autre admin prend la main
+ * au milieu d'une catégorie, aucune photo n'est répétée ni oubliée.
+ * @param items les éléments à mélanger (non modifiés)
+ * @param key fonction qui renvoie un identifiant unique par élément
+ */
+export function stableShuffle(items, key) {
+    return items
+        .map(item => ({ item, rank: md5(`${key(item)}`) }))
+        .sort((a, b) => (a.rank < b.rank ? -1 : 1))
+        .map(e => e.item);
+}
+
+/**
  * Construit les slides de la cérémonie à partir des données de l'édition
  * @param data les données de la cérémonie (/api/agpa/ceremony/:year)
  * @param cues le découpage de la musique du palmarès "Meilleur photographe" (ou null)
@@ -55,7 +68,7 @@ export function buildCeremonySlides(data, cues) {
             slides.push({ type: "category", id: catId, title: cat.title });
             slides.push({
                 type: "bestAuthorWaiting",
-                users: [...data.authors].sort(() => Math.random() - 0.5).map(e => ({ ...e, avatar: avatarUrl(e.userId) }))
+                users: stableShuffle(data.authors, a => `${data.year}-${a.userId}`).map(e => ({ ...e, avatar: avatarUrl(e.userId) }))
             });
             for (const s of [...cat.nominated].reverse()) {
                 slides.push({
@@ -80,13 +93,13 @@ export function buildCeremonySlides(data, cues) {
         } else {
             // Les autres catégories
             slides.push({ type: "category", id: catId, title: cat.title });
-            const nominated = cat.nominated.map(photo => ({
+            const nominated = stableShuffle(cat.nominated, photoUrl).map(photo => ({
                 type: "photo",
                 url: photoUrl(photo),
                 title: photo.title,
                 username: photo.username,
                 avatar: avatarUrl(photo.userId),
-            })).sort(() => Math.random() - 0.5);
+            }));
             slides = slides.concat(nominated);
             slides.push({ type: "awardWaiting", photos: nominated.map(e => e.url) });
             const awards = cat.nominated.map(photo => ({
@@ -104,8 +117,7 @@ export function buildCeremonySlides(data, cues) {
     }
 
     // Générique de fin : tous les participants, dans le désordre
-    const credits = [...data.authors]
-        .sort(() => Math.random() - 0.5)
+    const credits = stableShuffle(data.authors, a => `${data.year}-${a.userId}`)
         .map(e => ({ ...e, avatar: avatarUrl(e.userId) }));
 
     // Pour la visio synchronisée des cérémonies, on ajoute à chaque slide une signature unique

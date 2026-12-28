@@ -1,0 +1,264 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { WebSocket, WebSocketServer } from 'ws'
+import type { AddressInfo } from 'net'
+
+vi.mock('../../src/entities', () => ({ User: class {}, LogPassag: class {}, LogSystem: class {} }))
+vi.mock('../../src/middleware/database', () => ({ getRepository: vi.fn() }))
+vi.mock('../../src/middleware/userSessionHelpers', () => ({ checkToken: vi.fn() }))
+vi.mock('../../src/middleware/logger', () => ({ logger: { info: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
+
+import { CeremonySessionService } from '../../src/services/CeremonySessionService'
+
+const USERS: Record<string, any> = {
+  marc: { id: 1, username: 'Marc', admin: true },
+  lucie: { id: 2, username: 'Lucie', admin: true },
+  jeanne: { id: 3, username: 'Jeanne', admin: false }
+}
+const authenticate = async (token: string) => {
+  const user = USERS[token]
+  return user ? { ...user, is: (role: string) => role === 'admin' && user.admin } : null
+}
+
+let server: WebSocketServer
+let service: CeremonySessionService
+let clients: Client[] = []
+
+class Client {
+  state: any = null
+  received = 0
+  constructor(public ws: WebSocket, public clientId: string) {
+    ws.on('message', data => { this.received++; this.state = JSON.parse(data.toString()).payload })
+    ws.on('error', () => {})
+  }
+  send(message: string, payload: any = {}) { this.ws.send(JSON.stringify({ message, payload })) }
+  slide(slide: number) { this.send('ceremonySlide', { slide, hash: `h${slide}` }) }
+}
+
+async function open(token: string, { year = 2026, clientId = `${token}-page-1` } = {}) {
+  const ws = new WebSocket(`ws://localhost:${(server.address() as AddressInfo).port}`, { autoPong: token !== 'muet' } as any)
+  const client = new Client(ws, clientId)
+  clients.push(client)
+  await new Promise(resolve => ws.once('open', resolve))
+  client.send('ceremonyJoin', { year, clientId, token })
+  return client
+}
+const until = (check: () => unknown) => vi.waitFor(() => { if (!check()) throw new Error('attente') }, { timeout: 1500, interval: 5 })
+const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+function start(options = {}) {
+  service = new CeremonySessionService({ authenticate, pingDelay: 1000, lostDelay: 60, releaseDelay: 5000, broadcastDelay: 5, ...options })
+  server = new WebSocketServer({ port: 0 })
+  service.initService(server)
+}
+
+describe('CeremonySessionService', () => {
+  beforeEach(() => { clients = []; start() })
+  afterEach(() => {
+    clients.forEach(c => c.ws.terminate())
+    service.stop()
+    server.close()
+  })
+
+  it('ignore les inconnus et les messages invalides', async () => {
+    const stranger = await open('inconnu')
+    stranger.ws.send('pas du json')
+    stranger.ws.send('null')
+    stranger.send('ceremonyTake')
+    const marc = await open('marc')
+    await until(() => marc.state)
+    expect(stranger.received).toBe(0)
+    expect(marc.state.participants).toHaveLength(1)
+  })
+
+  it('n\'a pas de pilote tant qu\'un admin n\'a pas pris la main', async () => {
+    const marc = await open('marc')
+    const jeanne = await open('jeanne')
+    marc.slide(4)
+    await until(() => jeanne.state && marc.state?.participants.length === 2)
+    await pause(30)
+    expect(jeanne.state).toMatchObject({ pilot: null, slide: null })
+  })
+
+  it('refuse le pilotage à un non-admin', async () => {
+    const marc = await open('marc')
+    const jeanne = await open('jeanne')
+    await until(() => jeanne.state)
+    jeanne.send('ceremonyTake')
+    jeanne.slide(3)
+    await pause(30)
+    expect(marc.state.pilot).toBeNull()
+    expect(marc.state.slide).toBeNull()
+  })
+
+  it('fait suivre les diapos et compte les appareils à jour, pour les admins seulement', async () => {
+    const marc = await open('marc')
+    const jeanne = await open('jeanne')
+    await until(() => marc.state && jeanne.state)
+    marc.send('ceremonyTake')
+    marc.slide(5)
+    await until(() => jeanne.state?.slide === 5 && marc.state?.slide === 5)
+    const synced = () => marc.state.participants.filter((p: any) => p.synced).map((p: any) => p.username)
+    expect(synced()).toEqual(['Marc'])
+    expect(jeanne.state.participants).toBeUndefined()
+    jeanne.send('ceremonyAck', { seq: jeanne.state.seq })
+    await until(() => synced().length === 2)
+    marc.slide(6)
+    await until(() => marc.state.slide === 6)
+    expect(synced()).toEqual(['Marc'])
+  })
+
+  it('n\'a qu\'un pilote à la fois quand un autre admin prend la main', async () => {
+    const marc = await open('marc')
+    const lucie = await open('lucie')
+    await until(() => lucie.state)
+    marc.send('ceremonyTake')
+    marc.slide(5)
+    await until(() => lucie.state.slide === 5)
+    lucie.send('ceremonyTake')
+    await until(() => marc.state.pilot.username === 'Lucie')
+    expect(marc.state.slide).toBe(5)
+    marc.slide(9)
+    lucie.slide(6)
+    await until(() => marc.state.slide === 6)
+    await pause(30)
+    expect(lucie.state.slide).toBe(6)
+  })
+
+  it('laisse le pilote passer la main, à un admin uniquement', async () => {
+    const marc = await open('marc')
+    const lucie = await open('lucie')
+    const jeanne = await open('jeanne')
+    await until(() => lucie.state && jeanne.state)
+    marc.send('ceremonyTake')
+    marc.send('ceremonyGive', { clientId: jeanne.clientId })
+    await pause(30)
+    expect(marc.state.pilot.username).toBe('Marc')
+    marc.send('ceremonyGive', { clientId: lucie.clientId })
+    await until(() => jeanne.state.pilot.username === 'Lucie')
+  })
+
+  it('garde la diapo et signale un pilote perdu, qu\'un autre admin peut remplacer', async () => {
+    const marc = await open('marc')
+    const lucie = await open('lucie')
+    const jeanne = await open('jeanne')
+    await until(() => lucie.state && jeanne.state)
+    marc.send('ceremonyTake')
+    marc.slide(7)
+    await until(() => jeanne.state.slide === 7)
+    marc.ws.terminate()
+    await until(() => jeanne.state.lost)
+    expect(jeanne.state).toMatchObject({ slide: 7, pilot: { username: 'Marc' } })
+    lucie.send('ceremonyTake')
+    await until(() => jeanne.state.pilot.username === 'Lucie')
+    expect(jeanne.state).toMatchObject({ lost: false, slide: 7 })
+
+    // De retour, l'ancien pilote est un simple participant
+    const back = await open('marc', { clientId: 'marc-page-2' })
+    await until(() => back.state)
+    back.slide(1)
+    await pause(30)
+    expect(jeanne.state).toMatchObject({ slide: 7, pilot: { username: 'Lucie' } })
+  })
+
+  it('rend la main au pilote qui recharge sa page, sans alerte', async () => {
+    const marc = await open('marc')
+    const jeanne = await open('jeanne')
+    await until(() => marc.state && jeanne.state)
+    marc.send('ceremonyTake')
+    marc.slide(7)
+    await until(() => jeanne.state?.slide === 7)
+    marc.ws.terminate()
+    const back = await open('marc', { clientId: 'marc-page-2' })
+    await until(() => back.state?.pilot?.clientId === 'marc-page-2')
+    await pause(90)
+    expect(jeanne.state).toMatchObject({ lost: false, slide: 7 })
+    back.slide(8)
+    await until(() => jeanne.state.slide === 8)
+  })
+
+  it('garde le pilotage si le pilote était seul et recharge sa page', async () => {
+    const marc = await open('marc')
+    await until(() => marc.state)
+    marc.send('ceremonyTake')
+    marc.slide(7)
+    await until(() => marc.state?.slide === 7)
+    marc.ws.terminate()
+    await pause(20)
+    const back = await open('marc', { clientId: 'marc-page-2' })
+    await until(() => back.state?.pilot)
+    expect(back.state).toMatchObject({ slide: 7, pilot: { clientId: 'marc-page-2' } })
+  })
+
+  it('remplace l\'ancienne connexion d\'une même page', async () => {
+    const marc = await open('marc')
+    const lucie = await open('lucie')
+    await until(() => lucie.state)
+    marc.send('ceremonyTake')
+    await until(() => lucie.state.pilot)
+    const again = await open('marc')
+    await until(() => again.state)
+    await pause(90)
+    expect(lucie.state.participants).toHaveLength(2)
+    expect(lucie.state).toMatchObject({ lost: false, pilot: { username: 'Marc' } })
+  })
+
+  it('ne laisse pas un autre utilisateur reprendre l\'identifiant d\'une page', async () => {
+    const marc = await open('marc')
+    await until(() => marc.state)
+    marc.send('ceremonyTake')
+    await until(() => marc.state.pilot)
+    const jeanne = await open('jeanne', { clientId: marc.clientId })
+    await pause(30)
+    expect(jeanne.received).toBe(0)
+    expect(marc.ws.readyState).toBe(WebSocket.OPEN)
+  })
+
+  it('libère la cérémonie quand le pilote quitte la page', async () => {
+    const marc = await open('marc')
+    const jeanne = await open('jeanne')
+    await until(() => jeanne.state)
+    marc.send('ceremonyTake')
+    marc.slide(2)
+    await until(() => jeanne.state.slide === 2)
+    marc.send('ceremonyLeave')
+    await until(() => jeanne.state.pilot === null)
+    expect(jeanne.state).toMatchObject({ lost: false, slide: null })
+  })
+
+  it('sépare les cérémonies par édition', async () => {
+    const marc = await open('marc')
+    const jeanne = await open('jeanne', { year: 2019 })
+    await until(() => jeanne.state)
+    marc.send('ceremonyTake')
+    marc.slide(3)
+    await until(() => marc.state.slide === 3)
+    await pause(30)
+    expect(jeanne.state).toMatchObject({ year: 2019, pilot: null })
+  })
+
+  it('libère la cérémonie si personne ne remplace le pilote', async () => {
+    service.stop(); server.close()
+    start({ lostDelay: 20, releaseDelay: 40 })
+    const marc = await open('marc')
+    const jeanne = await open('jeanne')
+    await until(() => marc.state && jeanne.state)
+    marc.send('ceremonyTake')
+    await until(() => jeanne.state?.pilot)
+    marc.ws.terminate()
+    await until(() => jeanne.state.lost)
+    await until(() => jeanne.state.pilot === null)
+  })
+
+  it('détecte un pilote muet dont la connexion n\'est pas fermée', async () => {
+    USERS.muet = { id: 4, username: 'Muet', admin: true }
+    service.stop(); server.close()
+    start({ pingDelay: 40, lostDelay: 20 })
+    const muet = await open('muet')
+    const jeanne = await open('jeanne')
+    await until(() => muet.state && jeanne.state)
+    muet.send('ceremonyTake')
+    await until(() => jeanne.state?.pilot)
+    await until(() => jeanne.state.lost)
+    expect(jeanne.ws.readyState).toBe(WebSocket.OPEN)
+  })
+})
