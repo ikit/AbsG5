@@ -155,6 +155,7 @@
             :monitoring-data="monitoringData"
             :year="selectedYear"
             :algorithm="selectedAlgorithm"
+            @refresh="loadMonitoringData"
           />
           <div
             v-else

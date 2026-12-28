@@ -5,27 +5,56 @@
         Calcul des notes V2026
       </h2>
 
-      <!-- Filtres -->
-      <v-text-field
-        v-model="searchFilter"
-        prepend-icon="fas fa-search"
-        label="Rechercher"
-        single-line
-        hide-details
-        density="compact"
-        class="monitoring-scores__search-field"
-      />
-      <v-select
-        v-model="selectedCategory"
-        :items="categoryOptions"
-        item-title="label"
-        item-value="id"
-        label="Catégorie"
-        density="compact"
-        hide-details
-        class="monitoring-scores__cat-select"
-      />
+      <!-- Filtres et relance du calcul -->
+      <div class="monitoring-scores__filters">
+        <v-text-field
+          v-model="searchFilter"
+          prepend-icon="fas fa-search"
+          label="Rechercher"
+          single-line
+          hide-details
+          density="compact"
+          class="monitoring-scores__search-field"
+        />
+        <v-select
+          v-model="selectedCategory"
+          :items="categoryOptions"
+          item-title="label"
+          item-value="id"
+          label="Catégorie"
+          density="compact"
+          hide-details
+          class="monitoring-scores__cat-select"
+        />
+        <!-- Sur téléphone, seule l'icône est affichée pour tenir sur la ligne -->
+        <v-btn
+          color="primary"
+          class="flex-shrink-0"
+          :loading="isRecalculating"
+          aria-label="Relancer le calcul"
+          title="Recalcule les notes et les rangs de cette édition à partir des votes actuels. Les AGPA et les badges ne changent pas."
+          @click="recalculate"
+        >
+          <v-icon :start="!$vuetify.display.xs">
+            fas fa-sync-alt
+          </v-icon>
+          <span v-if="!$vuetify.display.xs">Relancer le calcul</span>
+        </v-btn>
+      </div>
     </div>
+
+    <!-- Résultat du dernier calcul lancé -->
+    <v-alert
+      v-if="result"
+      :type="result.type"
+      variant="tonal"
+      density="compact"
+      closable
+      class="mb-4"
+      @click:close="result = null"
+    >
+      {{ result.message }}
+    </v-alert>
 
     <!-- Explication de l'algorithme V2026 -->
     <v-expansion-panels class="mb-4">
@@ -286,6 +315,9 @@
 </template>
 
 <script>
+import axios from 'axios';
+import { parseAxiosResponse } from '../../../../middleware/CommonHelper';
+
 export default {
   props: {
     steps: {
@@ -305,7 +337,10 @@ export default {
       default: 'V2026'
     }
   },
+  emits: ['refresh'],
   data: () => ({
+    isRecalculating: false,
+    result: null,
     searchFilter: '',
     selectedCategory: null,
     tableHeaders: [
@@ -352,6 +387,27 @@ export default {
     }
   },
   methods: {
+    // Recalcule et enregistre les notes de l'édition affichée, puis recharge l'onglet
+    async recalculate() {
+      this.isRecalculating = true;
+      this.result = null;
+      try {
+        const response = await axios.post(`/api/agpa/recalculate/${this.year}`);
+        const { photosUpdated } = parseAxiosResponse(response);
+        this.result = {
+          type: 'success',
+          message: `Calcul ${this.year} relancé à ${new Date().toLocaleTimeString('fr-FR')} : ${photosUpdated} photos mises à jour`
+        };
+        this.$emit('refresh');
+      } catch (error) {
+        this.result = {
+          type: 'error',
+          message: error.response?.data?.message || 'Erreur lors du calcul'
+        };
+      } finally {
+        this.isRecalculating = false;
+      }
+    },
     getCategoryName(catId) {
       return this.steps?.categories?.[catId]?.categoryName || `Catégorie ${catId}`;
     },
@@ -371,14 +427,19 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.monitoring-scores__search-field {
-  max-width: 250px;
-  min-width: 200px;
+// Recherche, catégorie et bouton de calcul toujours sur la même ligne, y compris sur mobile
+.monitoring-scores__filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 1 700px;
+  min-width: 0;
 }
 
+.monitoring-scores__search-field,
 .monitoring-scores__cat-select {
-  max-width: 200px;
-  min-width: 180px;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .monitoring-scores__muted {

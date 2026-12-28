@@ -421,6 +421,20 @@ export class AgpaController {
     }
 
     /**
+     * Relance le calcul V2026 (scores et classements) d'une édition (admin only).
+     * Les AGPA et les badges ne sont pas modifiés.
+     * @param year l'année de l'édition
+     * @param user l'utilisateur qui effectue la demande
+     */
+    @Post("/recalculate/:year([0-9]{4})")
+    recalculateScores(@Param("year") year: number, @CurrentUser() user: User) {
+        if (!user.is("admin")) {
+            throw new Error("Accès refusé - Admin uniquement");
+        }
+        return agpaService.recalculateScoresV2026(year);
+    }
+
+    /**
      * Enregistre ou modifie une photo
      * @param req la requête express contenant les fichiers
      * @param user l'utilisateur qui effectue la demande

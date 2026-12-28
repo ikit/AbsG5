@@ -65,6 +65,19 @@ const LAST_V2010_EDITION = 2025;
 const PALMARES_EXPORT_COLUMNS = ["year", "userId", "username", "diamond", "gold", "sylver", "bronze", "nominated", "honor", "points"];
 
 /**
+ * Retire d'une photo ses votes, notes et classements : ils peuvent être calculés pendant les votes
+ * (supervision) et ne doivent pas être visibles des participants avant la cérémonie.
+ * @param photo la ligne de la table agpa_photo
+ */
+export function withoutScores(photo: any) {
+    const copy = { ...photo };
+    for (const field of ["votes", "votesTitle", "score", "scoreV2010", "rankingV2010", "scoreV2026", "rankingV2026", "scoreDetails"]) {
+        delete copy[field];
+    }
+    return copy;
+}
+
+/**
  * Icône, couleur et description d'un badge (badges historiques et badges complémentaires)
  * @param badgeName le nom du badge
  */
@@ -756,7 +769,7 @@ class AgpaService {
             WHERE p.year=${year} AND p."userId"=${user.id}
             ORDER BY c."order" ASC, p.id ASC`;
         const photos = (await this.catRepo.query(sql)).map(e => ({
-            ...e,
+            ...withoutScores(e),
             thumb: `${process.env.URL_FILES}agpa/${e.year}/mini/vignette_${e.filename}`,
             url: `${process.env.URL_FILES}agpa/${e.year}/mini/${e.filename}`
         }));
@@ -785,7 +798,7 @@ class AgpaService {
             WHERE p.year=${year}
             ORDER BY c."order" ASC, p.id ASC`;
         const photos = (await this.catRepo.query(sql)).map(e => ({
-            ...e,
+            ...withoutScores(e),
             thumb: `${process.env.URL_FILES}agpa/${e.year}/mini/vignette_${e.filename}`,
             url: `${process.env.URL_FILES}agpa/${e.year}/mini/${e.filename}`
         }));
@@ -2119,6 +2132,53 @@ class AgpaService {
     }
 
     /**
+     * Calcule et enregistre les scores et classements V2026 des photos d'une édition.
+     * Ni les colonnes V2010, ni les AGPA, ni les badges ne sont modifiés.
+     * @param context le contexte de l'édition (cf. getMetaData)
+     */
+    private async computeAndSaveScoresV2026(context: any) {
+        // Vérifier les votes
+        context = await p4CheckVotes(context);
+
+        // Initialise ctx.photos et le nombre de votes valides (en mémoire uniquement : rien n'est écrit en V2010)
+        context = await p4ComputeNotes(context);
+
+        // Calculer les scores V2026
+        context = await computeScoresV2026(context);
+
+        // Sauvegarder uniquement les colonnes V2026 des photos
+        const updateQueries: string[] = [];
+        for (const photoId in context.photos) {
+            const photo = context.photos[photoId];
+            const scoreDetailsJson = photo.scoreDetails
+                ? `'${JSON.stringify(photo.scoreDetails).replace(/'/g, "''")}'`
+                : "NULL";
+            updateQueries.push(`
+                UPDATE agpa_photo SET
+                    "scoreV2026" = ${photo.scoreV2026 ?? "NULL"},
+                    "rankingV2026" = ${photo.rankingV2026 ?? "NULL"},
+                    "scoreDetails" = ${scoreDetailsJson}
+                WHERE id = ${photo.id}
+            `);
+        }
+        if (updateQueries.length > 0) {
+            await this.photoRepo.query(updateQueries.join(";"));
+        }
+        return { context, photosUpdated: updateQueries.length };
+    }
+
+    /**
+     * Relance le calcul V2026 (scores et classements des photos) d'une seule édition, à partir des votes en base.
+     * Les AGPA et les badges déjà attribués ne changent pas.
+     * @param year l'année de l'édition
+     */
+    async recalculateScoresV2026(year: number) {
+        const { context, photosUpdated } = await this.computeAndSaveScoresV2026(await getMetaData(year, true));
+        logger.info(`Calcul V2026 relancé pour l'année ${context.year}: ${photosUpdated} photos`);
+        return { year: context.year, photosUpdated };
+    }
+
+    /**
      * Recalcule le palmarès V2026 de toutes les éditions (algorithme V2026 uniquement).
      *
      * Pour chaque année :
@@ -2168,34 +2228,10 @@ class AgpaService {
                     continue;
                 }
 
-                // Vérifier les votes
-                context = await p4CheckVotes(context);
-
-                // Initialise ctx.photos et le nombre de votes valides (en mémoire uniquement : rien n'est écrit en V2010)
-                context = await p4ComputeNotes(context);
-
-                // Calculer les scores V2026
-                context = await computeScoresV2026(context);
-
-                // Sauvegarder uniquement les colonnes V2026 des photos
-                const updateQueries: string[] = [];
-                for (const photoId in context.photos) {
-                    const photo = context.photos[photoId];
-                    const scoreDetailsJson = photo.scoreDetails
-                        ? `'${JSON.stringify(photo.scoreDetails).replace(/'/g, "''")}'`
-                        : "NULL";
-                    updateQueries.push(`
-                        UPDATE agpa_photo SET
-                            "scoreV2026" = ${photo.scoreV2026 ?? "NULL"},
-                            "rankingV2026" = ${photo.rankingV2026 ?? "NULL"},
-                            "scoreDetails" = ${scoreDetailsJson}
-                        WHERE id = ${photo.id}
-                    `);
-                }
-                if (updateQueries.length > 0) {
-                    await this.photoRepo.query(updateQueries.join(";"));
-                }
-                const photosUpdated = updateQueries.length;
+                // Calculer et enregistrer les scores V2026
+                const computed = await this.computeAndSaveScoresV2026(context);
+                context = computed.context;
+                const photosUpdated = computed.photosUpdated;
 
                 // Les AGPA ne sont recalculés que pour les éditions attribuées en V2026
                 const existing = await this.catRepo.query(
