@@ -14,6 +14,7 @@ describe('navigation', () => {
     expect(isNavActive(nav('agpa'), '/agpa/archives/2020')).toBe(true)
     expect(isNavActive(nav('gtheque'), '/gtheque/grenier')).toBe(true)
     expect(isNavActive(nav('citations'), '/citationsX')).toBe(false)
+    expect(isNavActive(nav('lanslevillard'), '/lanslevillard/2027/2')).toBe(true)
   })
 
   it('active l\'onglet Édition sur /agpa et /agpa/edition', () => {
@@ -28,5 +29,12 @@ describe('navigation', () => {
     expect(userHasRole({ roles: ['admin'] }, { roles: ['member'] })).toBe(false)
     expect(userHasRole({ roles: ['admin'] }, { roles: ['member', 'admin'] })).toBe(true)
     expect(userHasRole({ roles: ['member'] }, null)).toBe(false)
+  })
+
+  it('limite une rubrique en validation à certains utilisateurs, admins compris', () => {
+    const item = { roles: ['member'], userIds: [2] }
+    expect(userHasRole(item, { id: 2, roles: ['member'] })).toBe(true)
+    expect(userHasRole(item, { id: 1, roles: ['member', 'admin'] })).toBe(false)
+    expect(userHasRole({ roles: ['member'] }, { id: 1, roles: ['member'] })).toBe(true)
   })
 })

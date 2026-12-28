@@ -7,6 +7,7 @@ export * from "./ForumService";
 export * from "./GThequeService";
 export * from "./HomepageService";
 export * from "./ImmtService";
+export * from "./LanslevillardService";
 export * from "./AgendaService";
 export * from "./UserService";
 export * from "./VoyagService";

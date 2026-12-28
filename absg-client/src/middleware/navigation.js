@@ -9,6 +9,7 @@ export const MAIN_NAV = [
     { id: "citations", label: "Citations", icon: "fas fa-quote-left", url: "/citations", roles: ["member"] },
     { id: "trombi", label: "Trombinoscope", icon: "fas fa-address-book", url: "/trombi", roles: ["member"] },
     { id: "agpa", label: "AGPA", icon: "fas fa-camera", url: "/agpa", roles: ["member"] },
+    { id: "lanslevillard", label: "Lanslevillard", icon: "fas fa-mountain", url: "/lanslevillard", roles: ["member"], userIds: [2] }, // TODO : retirer userIds pour ouvrir à tous (et LANSLEVILLARD_PREVIEW_USERS côté serveur)
     { id: "gtheque", label: "Grenier", icon: "fas fa-folder-open", url: "/gtheque", roles: ["member"] },
 ];
 
@@ -46,11 +47,15 @@ export function isNavActive(item, path) {
 
 /**
  * Vérifie que l'utilisateur possède au moins un des rôles requis.
- * @param {{roles?: string[]}} item
- * @param {{roles?: string[]}} user
+ * Une rubrique en cours de validation peut être limitée à certains utilisateurs (userIds).
+ * @param {{roles?: string[], userIds?: number[]}} item
+ * @param {{id?: number, roles?: string[]}} user
  */
 export function userHasRole(item, user) {
     if (!item || !Array.isArray(item.roles) || !user || !Array.isArray(user.roles)) {
+        return false;
+    }
+    if (item.userIds && !item.userIds.includes(user.id)) {
         return false;
     }
     return user.roles.some(r => item.roles.includes(r));

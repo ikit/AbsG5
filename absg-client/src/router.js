@@ -9,6 +9,7 @@ import axios from "axios"
 import store from "./store"
 import { checkAutentication, logoutUser } from "./middleware/AuthHelper"
 import { isResetRequiredError, storeResetToken } from "./middleware/passwordReset"
+import { MAIN_NAV, userHasRole } from "./middleware/navigation"
 
 export const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
@@ -147,6 +148,13 @@ export const router = createRouter({
         {
             path: "/trombi",
             component: () => import("./views/Agenda/Trombi.vue"),
+        },
+        // Planning de l'appartement de Lanslevillard : l'année, ou un mois en détail
+        {
+            path: "/lanslevillard/:year(\\d{4})?/:month(\\d{1,2})?",
+            component: () => import("./views/Lanslevillard.vue"),
+            // En cours de validation : réservé aux utilisateurs autorisés dans le menu
+            beforeEnter: () => userHasRole(MAIN_NAV.find(i => i.id === "lanslevillard"), checkAutentication(store)) || "/404",
         },
         // AGPA
         {
