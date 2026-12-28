@@ -1,7 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { toRoman, generationLabel, defaultFamily, familyLabel, lifeYears } from '@/middleware/familyBook';
+import { toRoman, generationLabel, defaultFamily, familyLabel, familyAbbreviation, lifeYears } from '@/middleware/familyBook';
 
 describe('familyBook', () => {
+    it('abrège les familles sans les confondre', () => {
+        expect(['gueudelot', 'Guibert', 'GUYOMARD'].map(familyAbbreviation)).toEqual(['Gd', 'Gi', 'Gy']);
+        expect(familyAbbreviation('autre')).toBe('Au');
+        expect(familyAbbreviation(null)).toBe('');
+    });
+
     it('écrit les chiffres romains', () => {
         expect([1, 2, 3, 4, 5, 9, 14, 40].map(toRoman)).toEqual(['I', 'II', 'III', 'IV', 'V', 'IX', 'XIV', 'XL']);
         expect(toRoman(0)).toBe('');

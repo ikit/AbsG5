@@ -38,7 +38,7 @@
               :color="getFamilyColor(player.rootFamily)"
               variant="tonal"
             >
-              {{ player.rootFamily.charAt(0) }}
+              {{ familyAbbreviation(player.rootFamily) }}
             </v-chip>
             <div class="player-scores">
               <span
@@ -115,6 +115,7 @@
 <script>
 import axios from "axios";
 import { parseAxiosResponse } from "../../middleware/CommonHelper";
+import { familyAbbreviation } from "../../middleware/familyBook";
 
 export default {
   name: "GameStatsWidget",
@@ -160,6 +161,7 @@ export default {
     this.loadStats();
   },
   methods: {
+    familyAbbreviation,
     async loadStats() {
       this.loading = true;
       try {

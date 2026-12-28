@@ -25,7 +25,7 @@
             :color="getFamilyColor(item.rootFamily)"
             class="ml-2"
           >
-            {{ item.rootFamily?.substring(0, 2).toUpperCase() }}
+            {{ familyAbbreviation(item.rootFamily) }}
           </v-chip>
         </div>
       </template>
@@ -117,6 +117,7 @@
 </template>
 
 <script>
+import { familyAbbreviation } from '../../../../middleware/familyBook';
 import { getPeopleAvatar } from '../../../../middleware/CommonHelper';
 
 export default {
@@ -186,6 +187,7 @@ export default {
     }
   },
   methods: {
+    familyAbbreviation,
     getFamilyColor(family) {
       const colors = {
         gueudelot: 'blue-lighten-4',

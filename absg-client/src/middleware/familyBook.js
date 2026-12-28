@@ -46,6 +46,17 @@ export function familyLabel(family) {
     return FAMILY_BOOK_FAMILIES.find(f => f.value === family)?.label ?? family;
 }
 
+const FAMILY_ABBREVIATIONS = { gueudelot: 'Gd', guibert: 'Gi', guyomard: 'Gy' };
+
+/**
+ * Abréviation d'une famille en deux lettres (« Gd », « Gi », « Gy ») : les trois noms commencent par « Gu »,
+ * leurs premières lettres ne suffisent donc pas à les distinguer. À utiliser partout où un nom est abrégé.
+ */
+export function familyAbbreviation(family) {
+    const key = (family || '').trim().toLowerCase();
+    return FAMILY_ABBREVIATIONS[key] ?? key.charAt(0).toUpperCase() + key.charAt(1);
+}
+
 /** Années sous le portrait : « 1946 », « 1950 – 2019 », ou rien */
 export function lifeYears(person) {
     if (!person?.birthYear) return person?.deathYear ? `† ${person.deathYear}` : '';

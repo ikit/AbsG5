@@ -121,7 +121,7 @@
                   :color="getFamilyColor(item.authorFamily)"
                   class="ml-1"
                 >
-                  {{ item.authorFamily?.substring(0, 2).toUpperCase() }}
+                  {{ familyAbbreviation(item.authorFamily) }}
                 </v-chip>
               </div>
             </template>
@@ -136,7 +136,7 @@
                       :color="item.families.gueudelot?.rank === 1 ? 'blue' : 'grey-lighten-2'"
                       :text-color="item.families.gueudelot?.rank === 1 ? 'white' : 'black'"
                     >
-                      G: {{ item.families.gueudelot?.rank || '-' }}
+                      Gd: {{ item.families.gueudelot?.rank || '-' }}
                     </v-chip>
                   </template>
                   <span>
@@ -153,7 +153,7 @@
                       :color="item.families.guibert?.rank === 1 ? 'grey-darken-2' : 'grey-lighten-2'"
                       :text-color="item.families.guibert?.rank === 1 ? 'white' : 'black'"
                     >
-                      B: {{ item.families.guibert?.rank || '-' }}
+                      Gi: {{ item.families.guibert?.rank || '-' }}
                     </v-chip>
                   </template>
                   <span>
@@ -170,7 +170,7 @@
                       :color="item.families.guyomard?.rank === 1 ? 'green-lighten-1' : 'grey-lighten-2'"
                       :text-color="item.families.guyomard?.rank === 1 ? 'white' : 'black'"
                     >
-                      Y: {{ item.families.guyomard?.rank || '-' }}
+                      Gy: {{ item.families.guyomard?.rank || '-' }}
                     </v-chip>
                   </template>
                   <span>
@@ -315,6 +315,7 @@
 </template>
 
 <script>
+import { familyAbbreviation } from '../../../../middleware/familyBook';
 import axios from 'axios';
 import { parseAxiosResponse } from '../../../../middleware/CommonHelper';
 
@@ -387,6 +388,7 @@ export default {
     }
   },
   methods: {
+    familyAbbreviation,
     // Recalcule et enregistre les notes de l'édition affichée, puis recharge l'onglet
     async recalculate() {
       this.isRecalculating = true;

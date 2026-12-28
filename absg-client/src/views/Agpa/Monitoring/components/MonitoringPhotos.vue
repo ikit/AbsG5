@@ -96,7 +96,7 @@
                     class="text-center"
                     title="Famille Guibert"
                   >
-                    Gb
+                    Gi
                   </th>
                   <th
                     class="text-center"
