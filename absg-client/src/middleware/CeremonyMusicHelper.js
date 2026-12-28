@@ -324,6 +324,31 @@ export function buildMusicSlides(cues, data) {
 }
 
 /**
+ * Récupère le son des musiques jouées par l'animateur, pour le diffuser dans la visio
+ * (l'animateur continue de les entendre). À créer lors d'un clic, sinon le navigateur bloque le son.
+ */
+export class MusicMixer {
+    constructor(audios) {
+        this.context = new AudioContext();
+        this.output = this.context.createMediaStreamDestination();
+        for (const audio of audios) {
+            const source = this.context.createMediaElementSource(audio);
+            source.connect(this.context.destination);
+            source.connect(this.output);
+        }
+        this.context.resume();
+    }
+
+    get track() {
+        return this.output.stream.getAudioTracks()[0];
+    }
+
+    close() {
+        this.context.close();
+    }
+}
+
+/**
  * Joue la musique et déclenche les slides sur les repères.
  * L'horloge de référence est audio.currentTime : pas de dérive, recalage automatique après une pause.
  */

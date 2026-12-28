@@ -2,105 +2,225 @@
   <div>
     <div
       class="ceremony"
-      :class="{ 'music-paused': musicPaused }"
+      :class="{ 'music-paused': musicPaused, 'ceremony--visio': inVisio && !big }"
     >
-      <div class="reveal">
-        <div class="slides">
-          <section>
-            <h1>Absolument G Photos Awards</h1>
-            <h2>{{ year }}</h2>
-          </section>
+      <div
+        ref="stage"
+        class="ceremony__stage reveal-viewport"
+      >
+        <div class="reveal">
+          <div class="slides">
+            <section>
+              <h1>Absolument G Photos Awards</h1>
+              <h2>{{ year }}</h2>
+            </section>
 
-          <section>
-            <h3>Participation</h3>
-            <highcharts
-              ref="statsChart"
-              :options="stats.diag1"
-            />
-          </section>
+            <section>
+              <h3>Participation</h3>
+              <highcharts
+                ref="statsChart"
+                :options="stats.diag1"
+              />
+            </section>
 
-          <section
-            v-for="(slide, cidx) in slides"
-            :key="cidx"
-            class="ceremony-slide-full"
-            :data-transition="slide.transition"
-          >
-            <div
-              v-if="slide.type === 'category'"
-              class="ceremony-slide-full category-slide"
+            <section
+              v-for="(slide, cidx) in slides"
+              :key="cidx"
+              class="ceremony-slide-full"
+              :data-transition="slide.transition"
             >
-              <h3>{{ slide.title }}</h3>
-              <img
-                :src="slide.cupUrl"
-                class="catIllustration"
+              <div
+                v-if="slide.type === 'category'"
+                class="ceremony-slide-full category-slide"
               >
-            </div>
-            <div v-if="slide.type === 'photo'">
-              <div class="ceremony-slide-overlay">
-                <v-img
-                  class="photo"
-                  :src="slide.url"
-                  :contain="true"
-                  aspect-ratio="1"
-                />
-                <div class="photoInfo">
-                  {{ slide.title }}
+                <h3>{{ slide.title }}</h3>
+                <img
+                  :src="slide.cupUrl"
+                  class="catIllustration"
+                >
+              </div>
+              <div v-if="slide.type === 'photo'">
+                <div class="ceremony-slide-overlay">
+                  <v-img
+                    class="photo"
+                    :src="slide.url"
+                    :contain="true"
+                    aspect-ratio="1"
+                  />
+                  <div class="photoInfo">
+                    {{ slide.title }}
+                    <img
+                      :src="slide.avatar"
+                      class="authorAvatar"
+                    >
+                  </div>
+                </div>
+              </div>
+              <div
+                v-if="slide.type === 'awardWaiting'"
+                class="ceremony-slide-full"
+              >
+                <div class="ceremony-deliberation-row">
+                  <div class="photoDeliberating">
+                    <v-img
+                      class="h-100"
+                      :src="slide.photos[0]"
+                      :contain="true"
+                      aspect-ratio="1"
+                    />
+                  </div>
+                  <div class="photoDeliberating">
+                    <v-img
+                      class="h-100"
+                      :src="slide.photos[1]"
+                      :contain="true"
+                      aspect-ratio="1"
+                    />
+                  </div>
+                </div>
+                <div class="ceremony-deliberation-row">
+                  <div class="photoDeliberating">
+                    <v-img
+                      class="h-100"
+                      :src="slide.photos[2]"
+                      :contain="true"
+                      aspect-ratio="1"
+                    />
+                  </div>
+                  <div class="photoDeliberating">
+                    <v-img
+                      class="h-100"
+                      :src="slide.photos[3]"
+                      :contain="true"
+                      aspect-ratio="1"
+                    />
+                  </div>
+                </div>
+              </div>
+              <div v-if="slide.type === 'photoAward'">
+                <div class="ceremony-slide-overlay">
+                  <v-img
+                    class="photo"
+                    :src="slide.url"
+                    :contain="true"
+                    aspect-ratio="1"
+                  />
+                  <div class="photoInfo">
+                    {{ slide.title }}
+                    <img
+                      :src="slide.avatar"
+                      class="authorAvatar"
+                    >
+                    <img
+                      :src="slide.award"
+                      class="award"
+                    >
+                  </div>
+                </div>
+              </div>
+              <div
+                v-if="slide.type === 'bestAuthorWaiting'"
+                class="allAuthors"
+              >
+                <img
+                  v-for="user of slide.users"
+                  :key="user.userId"
+                  :src="user.avatar"
+                >
+              </div>
+              <div
+                v-if="slide.type === 'bestAuthorAward'"
+                class="ceremony-slide-full"
+              >
+                <img
+                  :src="slide.avatar"
+                  class="authorAvatar"
+                >
+                <h3>{{ slide.username }}</h3>
+                <img
+                  :src="slide.award"
+                  class="award"
+                >
+              <!--
+                        <div class="ceremony-deliberation-row">
+                            <div class="photoDeliberating">
+                                <img :src="slide.avatar" class="authorAvatar"/>
+                            </div>
+                            <div class="photoDeliberating"><v-img style="height: 100%;" :src="slide.photos[0]" :contain="true" aspect-ratio="1"></v-img></div>
+                        </div>
+                        <div class="ceremony-deliberation-row">
+                            <div class="photoDeliberating"><v-img style="height: 100%;" :src="slide.photos[1]" :contain="true" aspect-ratio="1"></v-img></div>
+                            <div class="photoDeliberating"><v-img style="height: 100%;" :src="slide.photos[2]" :contain="true" aspect-ratio="1"></v-img></div>
+                        </div> -->
+              </div>
+
+              <!-- Séquence musicale du palmarès "Meilleur photographe" -->
+              <div
+                v-if="slide.type === 'bpThanks'"
+                class="ceremony-slide-full bp-thanks"
+              >
+                <h3>Merci à tous les photographes</h3>
+                <div class="allAuthors">
                   <img
-                    :src="slide.avatar"
-                    class="authorAvatar"
+                    v-for="(u, idx) of slide.users"
+                    :key="u.userId"
+                    :src="u.avatar"
+                    :style="{ '--d': `${slide.avatarsDelay + idx * Math.min(0.25, 10 / slide.users.length)}s` }"
                   >
                 </div>
               </div>
-            </div>
-            <div
-              v-if="slide.type === 'awardWaiting'"
-              class="ceremony-slide-full"
-            >
-              <div class="ceremony-deliberation-row">
-                <div class="photoDeliberating">
-                  <v-img
-                    class="h-100"
-                    :src="slide.photos[0]"
-                    :contain="true"
-                    aspect-ratio="1"
-                  />
-                </div>
-                <div class="photoDeliberating">
-                  <v-img
-                    class="h-100"
-                    :src="slide.photos[1]"
-                    :contain="true"
-                    aspect-ratio="1"
-                  />
-                </div>
-              </div>
-              <div class="ceremony-deliberation-row">
-                <div class="photoDeliberating">
-                  <v-img
-                    class="h-100"
-                    :src="slide.photos[2]"
-                    :contain="true"
-                    aspect-ratio="1"
-                  />
-                </div>
-                <div class="photoDeliberating">
-                  <v-img
-                    class="h-100"
-                    :src="slide.photos[3]"
-                    :contain="true"
-                    aspect-ratio="1"
-                  />
+              <div
+                v-if="slide.type === 'bpMosaic'"
+                class="ceremony-slide-full bp-mosaic"
+              >
+                <div
+                  v-for="tile of slide.tiles"
+                  :key="tile.userId"
+                  class="tile"
+                  :style="{
+                    '--d': `${tile.delay}s`, '--r': `${tile.rotation}deg`,
+                    left: `${tile.x}px`, top: `${tile.y}px`, width: `${tile.w}px`, height: `${tile.h}px`, zIndex: tile.z
+                  }"
+                >
+                  <img
+                    :src="tile.url"
+                    class="tile-photo"
+                  >
+                  <div class="tile-author">
+                    <img :src="tile.avatar">
+                    {{ tile.username }}
+                  </div>
                 </div>
               </div>
-            </div>
-            <div v-if="slide.type === 'photoAward'">
-              <div class="ceremony-slide-overlay">
-                <v-img
-                  class="photo"
-                  :src="slide.url"
-                  :contain="true"
-                  aspect-ratio="1"
-                />
+              <div
+                v-if="slide.type === 'bpAnnounce'"
+                class="ceremony-slide-full bp-announce"
+                :class="{ winner: slide.rank === 1 }"
+              >
+                <h1>{{ slide.label }}</h1>
+                <div class="announce-row">
+                  <div class="announce-author">
+                    <img
+                      :src="slide.avatar"
+                      class="announce-avatar"
+                    >
+                    <h3>{{ slide.username }}</h3>
+                  </div>
+                  <div class="announce-cup">
+                    <img
+                      :src="slide.award"
+                      class="announce-award"
+                    >
+                  </div>
+                </div>
+              </div>
+              <div
+                v-if="slide.type === 'bpPhoto'"
+                class="ceremony-slide-overlay bp-photo"
+              >
+                <div class="photo">
+                  <img :src="slide.url">
+                </div>
                 <div class="photoInfo">
                   {{ slide.title }}
                   <img
@@ -113,205 +233,109 @@
                   >
                 </div>
               </div>
-            </div>
-            <div
-              v-if="slide.type === 'bestAuthorWaiting'"
-              class="allAuthors"
-            >
-              <img
-                v-for="user of slide.users"
-                :key="user.userId"
-                :src="user.avatar"
-              >
-            </div>
-            <div
-              v-if="slide.type === 'bestAuthorAward'"
-              class="ceremony-slide-full"
-            >
-              <img
-                :src="slide.avatar"
-                class="authorAvatar"
-              >
-              <h3>{{ slide.username }}</h3>
-              <img
-                :src="slide.award"
-                class="award"
-              >
-              <!--
-                        <div class="ceremony-deliberation-row">
-                            <div class="photoDeliberating">
-                                <img :src="slide.avatar" class="authorAvatar"/>
-                            </div>
-                            <div class="photoDeliberating"><v-img style="height: 100%;" :src="slide.photos[0]" :contain="true" aspect-ratio="1"></v-img></div>
-                        </div>
-                        <div class="ceremony-deliberation-row">
-                            <div class="photoDeliberating"><v-img style="height: 100%;" :src="slide.photos[1]" :contain="true" aspect-ratio="1"></v-img></div>
-                            <div class="photoDeliberating"><v-img style="height: 100%;" :src="slide.photos[2]" :contain="true" aspect-ratio="1"></v-img></div>
-                        </div> -->
-            </div>
-
-            <!-- Séquence musicale du palmarès "Meilleur photographe" -->
-            <div
-              v-if="slide.type === 'bpThanks'"
-              class="ceremony-slide-full bp-thanks"
-            >
-              <h3>Merci à tous les photographes</h3>
-              <div class="allAuthors">
-                <img
-                  v-for="(u, idx) of slide.users"
-                  :key="u.userId"
-                  :src="u.avatar"
-                  :style="{ '--d': `${slide.avatarsDelay + idx * Math.min(0.25, 10 / slide.users.length)}s` }"
-                >
-              </div>
-            </div>
-            <div
-              v-if="slide.type === 'bpMosaic'"
-              class="ceremony-slide-full bp-mosaic"
-            >
               <div
-                v-for="tile of slide.tiles"
-                :key="tile.userId"
-                class="tile"
-                :style="{
-                  '--d': `${tile.delay}s`, '--r': `${tile.rotation}deg`,
-                  left: `${tile.x}px`, top: `${tile.y}px`, width: `${tile.w}px`, height: `${tile.h}px`, zIndex: tile.z
-                }"
+                v-if="slide.type === 'bpPodium'"
+                class="ceremony-slide-full bp-podium"
               >
-                <img
-                  :src="tile.url"
-                  class="tile-photo"
-                >
-                <div class="tile-author">
-                  <img :src="tile.avatar">
-                  {{ tile.username }}
-                </div>
-              </div>
-            </div>
-            <div
-              v-if="slide.type === 'bpAnnounce'"
-              class="ceremony-slide-full bp-announce"
-              :class="{ winner: slide.rank === 1 }"
-            >
-              <h1>{{ slide.label }}</h1>
-              <div class="announce-row">
-                <div class="announce-author">
-                  <img
-                    :src="slide.avatar"
-                    class="announce-avatar"
+                <h1>Félicitations !</h1>
+                <div class="podium">
+                  <div
+                    v-for="a of slide.podium"
+                    :key="a.userId"
+                    class="step"
+                    :class="[`rank${a.rank}`, a.award]"
                   >
-                  <h3>{{ slide.username }}</h3>
-                </div>
-                <div class="announce-cup">
-                  <img
-                    :src="slide.award"
-                    class="announce-award"
-                  >
-                </div>
-              </div>
-            </div>
-            <div
-              v-if="slide.type === 'bpPhoto'"
-              class="ceremony-slide-overlay bp-photo"
-            >
-              <div class="photo">
-                <img :src="slide.url">
-              </div>
-              <div class="photoInfo">
-                {{ slide.title }}
-                <img
-                  :src="slide.avatar"
-                  class="authorAvatar"
-                >
-                <img
-                  :src="slide.award"
-                  class="award"
-                >
-              </div>
-            </div>
-            <div
-              v-if="slide.type === 'bpPodium'"
-              class="ceremony-slide-full bp-podium"
-            >
-              <h1>Félicitations !</h1>
-              <div class="podium">
-                <div
-                  v-for="a of slide.podium"
-                  :key="a.userId"
-                  class="step"
-                  :class="[`rank${a.rank}`, a.award]"
-                >
-                  <img
-                    :src="a.avatar"
-                    class="step-avatar"
-                  >
-                  <div class="step-name">
-                    {{ a.username }}
-                  </div>
-                  <div class="step-block">
-                    <span class="step-number">{{ a.rank }}</span>
                     <img
-                      :src="a.award"
-                      class="step-award"
+                      :src="a.avatar"
+                      class="step-avatar"
                     >
+                    <div class="step-name">
+                      {{ a.username }}
+                    </div>
+                    <div class="step-block">
+                      <span class="step-number">{{ a.rank }}</span>
+                      <img
+                        :src="a.award"
+                        class="step-award"
+                      >
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </section>
+            </section>
 
-          <section class="ceremony-slide-full">
-            <h1>Merci !</h1>
-            <div
-              class="credits"
-              :style="{ '--duration': `${creditsDuration}s` }"
-            >
-              <div class="credits-roll">
-                <div
-                  v-for="c of credits"
-                  :key="c.userId"
-                  class="credit"
-                >
-                  <span class="credit-name">{{ c.username }}</span>
-                  <img
-                    :src="c.avatar"
-                    class="credit-avatar"
+            <section class="ceremony-slide-full">
+              <h1>Merci !</h1>
+              <div
+                class="credits"
+                :style="{ '--duration': `${creditsDuration}s` }"
+              >
+                <div class="credits-roll">
+                  <div
+                    v-for="c of credits"
+                    :key="c.userId"
+                    class="credit"
                   >
-                  <BadgeMedallion
-                    v-if="c.badge"
-                    :icon="c.badge.icon"
-                    :color="c.badge.color"
-                    :size="66"
-                    class="credit-badge"
-                  />
-                  <span v-else />
-                  <span
-                    class="credit-title"
-                    :style="{ color: c.badge?.color }"
-                  >{{ c.badge?.title }}</span>
+                    <span class="credit-name">{{ c.username }}</span>
+                    <img
+                      :src="c.avatar"
+                      class="credit-avatar"
+                    >
+                    <BadgeMedallion
+                      v-if="c.badge"
+                      :icon="c.badge.icon"
+                      :color="c.badge.color"
+                      :size="66"
+                      class="credit-badge"
+                    />
+                    <span v-else />
+                    <span
+                      class="credit-title"
+                      :style="{ color: c.badge?.color }"
+                    >{{ c.badge?.title }}</span>
+                  </div>
                 </div>
               </div>
-            </div>
-          </section>
+            </section>
 
-          <section>
-            <button
-              type="button"
-              class="button"
-              @click="close()"
-            >
-              Quitter la cérémonie
-            </button>
-          </section>
+            <section>
+              <button
+                type="button"
+                class="button"
+                @click="close()"
+              >
+                Quitter la cérémonie
+              </button>
+            </section>
+          </div>
         </div>
       </div>
 
+      <CeremonyFaces
+        v-if="inVisio"
+        :call="call"
+        :pilot-id="live.pilot?.userId"
+        :pip="big"
+        :pip-allowed="!musicSlide"
+        :backup-url="visio.backupUrl"
+        class="ceremony__faces"
+        @rejoin="joinVisio(call.cam)"
+      />
+
       <CeremonyBar
+        ref="bar"
         :state="live"
         :is-admin="isAdmin"
         :is-pilot="isPilot"
         :music-blocked="musicBlocked"
         :music-playing="musicPlaying"
+        :call="inVisio ? call : null"
+        :can-join-call="visio.open && !inVisio"
+        :big="big"
+        @mic="visioCall.setMic($event)"
+        @cam="visioCall.setCam($event)"
+        @join-call="doorOpen = true"
+        @toggle-big="toggleBig()"
         @prev="navigate(-1)"
         @next="navigate(1)"
         @take="session.take()"
@@ -319,6 +343,14 @@
         @resume-music="playSlideMusic()"
         @stop-music="stopMusic()"
         @close="close()"
+      />
+
+      <CeremonyDoor
+        v-if="doorOpen"
+        :name="user?.username ?? ''"
+        :pilot="live.pilot?.username"
+        @join="joinVisio($event)"
+        @skip="doorOpen = false"
       />
     </div>
   </div>
@@ -332,10 +364,13 @@ import { parseAxiosResponse } from '../../middleware/CommonHelper';
 import {Chart} from 'highcharts-vue';
 import Reveal from 'reveal.js';
 import store from '../../stores/helpers';
-import { loadMusicCues, MusicSequence } from '../../middleware/CeremonyMusicHelper';
+import { loadMusicCues, MusicMixer, MusicSequence } from '../../middleware/CeremonyMusicHelper';
 import { buildCeremonySlides, collectCeremonyAssets, applyLocalAssets, CREDITS_MUSIC_URL } from '../../middleware/CeremonySlidesHelper';
 import { localizeCeremonyAssets, revokeLocalAssets } from '../../middleware/CeremonyAssetCache';
 import { CeremonySession } from '../../middleware/CeremonySession';
+import { CeremonyCall } from '../../middleware/CeremonyCall';
+import CeremonyDoor from '../../components/agpa/CeremonyDoor.vue';
+import CeremonyFaces from '../../components/agpa/CeremonyFaces.vue';
 import CeremonyBar from '../../components/agpa/CeremonyBar.vue';
 import BadgeMedallion from '../../components/badges/BadgeMedallion.vue';
 
@@ -345,7 +380,9 @@ export default {
     components: {
         highcharts: Chart,
         BadgeMedallion,
-        CeremonyBar
+        CeremonyBar,
+        CeremonyDoor,
+        CeremonyFaces
     },
     data: () => ({
         isLoading: false,
@@ -356,6 +393,12 @@ export default {
         live: { pilot: null, lost: false, online: false, slide: null, seq: 0, participants: [] },
         musicBlocked: false,
         musicPlaying: false,
+        musicSlide: false,
+        // Visio (cf. CeremonyCall) : proposée par le serveur, état, et écran d'accueil
+        visio: { open: false, backupUrl: null },
+        call: null,
+        doorOpen: false,
+        big: false,
         musicPaused: false,
         credits: [],
         creditsDuration: 60,
@@ -401,14 +444,30 @@ export default {
             }
         }
     }),
-    computed: { ...mapState(["user"]) },
+    computed: {
+        ...mapState(["user"]),
+        inVisio() {
+            return !!this.call && this.call.status !== "idle";
+        }
+    },
     mounted() {
         this.year = Number.parseInt(this.$route.params.year);
+        // La page ne défile pas pendant la cérémonie
+        document.documentElement.classList.add("reveal-full-page");
+        document.addEventListener("fullscreenchange", this.onFullscreenChange);
         this.initView()
     },
     beforeUnmount() {
         this.closed = true;
         this.session?.stop();
+        this.visioCall?.leave();
+        this.mixer?.close();
+        this.stageObserver?.disconnect();
+        document.documentElement.classList.remove("reveal-full-page");
+        document.removeEventListener("fullscreenchange", this.onFullscreenChange);
+        if (document.fullscreenElement) {
+            document.exitFullscreen();
+        }
         this.music?.sequence?.stop(0);
         this.creditsMusic?.stop(0);
         window.removeEventListener("keydown", this.onMusicKeydown, true);
@@ -449,6 +508,9 @@ export default {
                     transition: "fade",
                     progress: false,
                     controls: false,
+                    // Les diapos occupent leur cadre, et non toute la page (la visio est à côté)
+                    embedded: true,
+                    keyboard: this.keyBindings(),
                     // Pas de mode défilement sur téléphone : on y suit les diapos du pilote comme ailleurs
                     scrollActivationWidth: null
                 });
@@ -501,6 +563,10 @@ export default {
                 if (this.closed) {
                     return;
                 }
+                // Le cadre change de taille quand on rejoint la visio ou qu'on passe en plein écran
+                this.stageObserver = new ResizeObserver(() => this.deck.layout());
+                this.stageObserver.observe(this.$refs.stage);
+                this.initVisio();
                 this.session = new CeremonySession({
                     year: this.year,
                     // Le jeton utilisé pour les appels à l'API (absent de user après la vérification de session)
@@ -509,6 +575,78 @@ export default {
                 });
                 this.session.start();
             });
+        },
+
+        // Propose la visio si elle est ouverte (cérémonie de l'édition en cours)
+        async initVisio() {
+            const response = await axios.get(`/api/agpa/ceremony/${this.year}/visio`).catch(() => null);
+            if (response?.data?.open && !this.closed) {
+                this.visio = response.data;
+                this.doorOpen = true;
+            }
+        },
+
+        async joinVisio(camera) {
+            this.doorOpen = false;
+            // L'animateur diffusera la musique dans la visio (à préparer pendant le clic, cf. MusicMixer)
+            if (this.isAdmin && !this.mixer) {
+                try {
+                    this.mixer = new MusicMixer([this.creditsMusic, this.music?.sequence].filter(Boolean).map(m => m.audio));
+                } catch (err) {
+                    console.error("Musique non diffusée dans la visio", err);
+                }
+            }
+            this.visioCall?.leave();
+            const visioCall = new CeremonyCall({
+                onChange: state => {
+                    if (this.visioCall === visioCall) {
+                        this.call = state;
+                    }
+                },
+                onDeviceError: message => this.$refs.bar?.notify(message, 10000)
+            });
+            this.visioCall = visioCall;
+            visioCall.setStatus("joining");
+            const response = await axios.post(`/api/agpa/ceremony/${this.year}/visio`).catch(() => null);
+            if (this.closed || this.visioCall !== visioCall) {
+                return;
+            }
+            if (!response?.data?.available) {
+                visioCall.drop("lost");
+                return;
+            }
+            if (await visioCall.join(response.data, camera)) {
+                this.updateVisio();
+                this.$refs.bar?.notify(camera
+                    ? "Votre micro est coupé. Touchez « Micro coupé » pour parler."
+                    : "Vous regardez sans être vu ni entendu.", 8000);
+            }
+        },
+
+        // Musique : diffusée par l'animateur, et les micros sont coupés pendant ce temps
+        updateVisio() {
+            this.visioCall?.shareMusic(this.isPilot && this.mixer ? this.mixer.track : null);
+            this.visioCall?.setMuted(this.isPilot ? this.musicPlaying : !!this.live.pilot && this.musicSlide);
+        },
+
+        // Plein écran du navigateur quand il existe ; sinon (iPhone), les diapos occupent toute la page
+        toggleBig() {
+            this.big = !this.big;
+            if (this.big) {
+                // Toute la page, pour que les fenêtres de confirmation restent visibles
+                document.documentElement.requestFullscreen?.()?.catch(() => {});
+            } else if (document.fullscreenElement) {
+                document.exitFullscreen();
+            }
+        },
+
+        onFullscreenChange() {
+            this.big = !!document.fullscreenElement;
+        },
+
+        // Touche F : notre plein écran, celui de reveal.js masquerait la barre
+        keyBindings() {
+            return { 70: () => this.toggleBig() };
         },
 
         // Nouvel état reçu du serveur : changement de pilote ou de diapo, suivi des participants
@@ -573,7 +711,7 @@ export default {
         },
 
         setNavigation(enabled) {
-            this.deck.configure({ keyboard: enabled, touch: enabled });
+            this.deck.configure({ keyboard: enabled && this.keyBindings(), touch: enabled });
         },
 
         navigate(step) {
@@ -612,10 +750,12 @@ export default {
         // Propose au pilote de lancer la musique si le slide affiché devrait en avoir
         checkMusic() {
             this.musicPlaying = !!this.music?.sequence?.playing;
+            this.musicSlide = this.slideCue() !== null;
             this.musicBlocked = this.isPilot && (
                 (this.slideCue() !== null && !!this.music?.sequence && !this.music.sequence.playing) ||
                 (this.isCreditsSlide() && !this.creditsMusic.playing)
             );
+            this.updateVisio();
         },
 
         initMusic() {
@@ -700,6 +840,49 @@ export default {
     background-color: #000;
     background-image: url('/img/agpa/ceremony-background.jpg');
     z-index: 10000;
+
+    .ceremony__stage {
+        position: absolute;
+        inset: 0;
+        background: none;
+        color: inherit;
+    }
+
+    // Avec la visio : les diapos, les visages à côté, les commandes en dessous
+    &.ceremony--visio {
+        display: grid;
+        grid-template: "stage faces" minmax(0, 1fr) "bar bar" auto / minmax(0, 1fr) clamp(170px, 21vw, 290px);
+        gap: 10px;
+        padding: 10px;
+        background: #050506;
+
+        .ceremony__stage {
+            grid-area: stage;
+            position: relative;
+            inset: auto;
+            border: 1px solid rgba(226, 192, 107, .35);
+            border-radius: 8px;
+            background: #000 url('/img/agpa/ceremony-background.jpg') center / cover;
+        }
+
+        .ceremony__faces {
+            grid-area: faces;
+        }
+
+        // Téléphone debout
+        @media (max-aspect-ratio: 1/1) {
+            grid-template: "stage" minmax(0, 1.15fr) "faces" minmax(0, 1fr) "bar" auto / minmax(0, 1fr);
+            gap: 8px;
+            padding: 8px;
+        }
+
+        // Téléphone couché
+        @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+            grid-template-columns: minmax(0, 1fr) clamp(120px, 19vw, 170px);
+            gap: 6px;
+            padding: 6px;
+        }
+    }
     color: #d0d0d0;
 
     font-family: 'Tangerine', serif;

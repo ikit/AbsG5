@@ -14,6 +14,7 @@ import {
 import { AgpaPhoto, User } from "../entities";
 import { agpaService, AgpaAlgorithmVersion } from "../services/AgpaService";
 import { agpaBadgeService } from "../services/AgpaBadgeService";
+import { ceremonyVisioService } from "../services/CeremonyVisioService";
 import { getMetaData, getLastStartedEdition } from "../middleware/agpaCommonHelpers";
 import { AppDataSource } from "../data-source";
 import archiver from "archiver";
@@ -178,6 +179,24 @@ export class AgpaController {
     @Get("/ceremony/:year([0-9]{4})")
     getCeremony(@Param("year") year: number) {
         return agpaService.getCeremonyData(year);
+    }
+
+    /**
+     * Indique si la visio de la cérémonie est proposée à l'utilisateur
+     */
+    @Get("/ceremony/:year([0-9]{4})/visio")
+    getCeremonyVisio(@Param("year") year: number, @CurrentUser() user: User) {
+        return ceremonyVisioService.getStatus(year, user.is("admin"));
+    }
+
+    /**
+     * Donne à l'utilisateur un accès personnel et temporaire à la visio de la cérémonie
+     */
+    @Post("/ceremony/:year([0-9]{4})/visio")
+    async joinCeremonyVisio(@Param("year") year: number, @CurrentUser() user: User) {
+        // "available" plutôt que null : une réponse vide serait traduite en erreur 404
+        const access = await ceremonyVisioService.join(year, user.id, user.is("admin"));
+        return { available: !!access, ...access };
     }
 
     /**

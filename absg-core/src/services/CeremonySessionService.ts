@@ -326,7 +326,7 @@ export class CeremonySessionService {
             payload: {
                 ...state,
                 participants: all.map(p => ({
-                    clientId: p.clientId, username: p.username, admin: p.admin, synced: slide !== null && p.seq === seq
+                    clientId: p.clientId, userId: p.userId, username: p.username, admin: p.admin, synced: slide !== null && p.seq === seq
                 }))
             }
         });

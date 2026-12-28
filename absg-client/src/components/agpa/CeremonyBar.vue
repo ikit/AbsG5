@@ -1,5 +1,8 @@
 <template>
-  <div class="ceremony-live">
+  <div
+    class="ceremony-live"
+    :class="{ 'ceremony-live--docked': docked }"
+  >
     <!-- Message à toute la famille -->
     <p
       v-if="message"
@@ -42,6 +45,10 @@
           </template>
           <template v-else>
             <strong>{{ syncedCount }} / {{ others.length }}</strong> à jour
+            <span
+              v-if="callUsers"
+              class="ceremony-live__calls"
+            ><strong>{{ inCallCount }}</strong> en visio</span>
           </template>
         </button>
         <button
@@ -77,14 +84,47 @@
         </button>
       </template>
 
+      <!-- Visio -->
       <button
-        v-if="fullscreenEnabled"
+        v-if="canJoinCall"
         type="button"
-        :aria-label="fullscreen ? 'Quitter le plein écran' : 'Plein écran'"
-        :title="fullscreen ? 'Quitter le plein écran' : 'Plein écran'"
-        @click="toggleFullscreen"
+        @click="$emit('join-call')"
       >
-        <i :class="fullscreen ? 'fas fa-compress' : 'fas fa-expand'" />
+        <i class="fas fa-video" /> Rejoindre la visio
+      </button>
+      <template v-if="call?.status === 'joined'">
+        <button
+          type="button"
+          class="ceremony-live__device"
+          :class="{ 'is-cut': !call.mic }"
+          :aria-label="call.mic ? 'Couper le micro' : 'Allumer le micro'"
+          :title="call.mic ? 'Couper le micro' : 'Allumer le micro'"
+          @click="toggleMic"
+        >
+          <i :class="call.mic ? 'fas fa-microphone' : 'fas fa-microphone-slash'" />
+          <span v-if="docked">{{ call.mic ? 'On vous entend' : 'Micro coupé' }}</span>
+        </button>
+        <button
+          type="button"
+          class="ceremony-live__device"
+          :class="{ 'is-cut': !call.cam }"
+          :aria-label="call.cam ? 'Couper la caméra' : 'Allumer la caméra'"
+          :title="call.cam ? 'Couper la caméra' : 'Allumer la caméra'"
+          @click="$emit('cam', !call.cam)"
+        >
+          <i :class="call.cam ? 'fas fa-video' : 'fas fa-video-slash'" />
+          <span v-if="docked">{{ call.cam ? 'On vous voit' : 'Caméra coupée' }}</span>
+        </button>
+      </template>
+
+      <button
+        v-if="fullscreenEnabled || call"
+        type="button"
+        :aria-label="big ? 'Quitter le plein écran' : 'Plein écran'"
+        :title="big ? 'Quitter le plein écran' : 'Plein écran'"
+        @click="$emit('toggle-big')"
+      >
+        <i :class="big ? 'fas fa-compress' : 'fas fa-expand'" />
       </button>
       <button
         type="button"
@@ -135,7 +175,7 @@
             v-if="isPilot && otherAdmins.length > 0"
             class="d-flex flex-wrap align-center ga-2 mb-4"
           >
-            <span class="mr-2">Passer la main à</span>
+            <span :style="{ marginRight: '12px' }">Passer la main à</span>
             <v-btn
               v-for="p of otherAdmins"
               :key="p.clientId"
@@ -162,6 +202,12 @@
                 <td :class="p.synced ? 'text-success' : 'text-warning'">
                   {{ p.synced ? 'À jour' : 'En attente' }}
                 </td>
+                <td
+                  v-if="callUsers"
+                  :class="{ 'text-warning': !callUsers.has(p.userId) }"
+                >
+                  {{ callUsers.has(p.userId) ? 'En visio' : 'Pas en visio' }}
+                </td>
               </tr>
             </tbody>
           </v-table>
@@ -187,19 +233,34 @@ export default {
     /** Vrai si la musique du slide affiché ne joue pas */
     musicBlocked: { type: Boolean, default: false },
     /** Vrai pendant la séquence en musique, qui fait avancer les diapos toute seule */
-    musicPlaying: { type: Boolean, default: false }
+    musicPlaying: { type: Boolean, default: false },
+    /** L'état de la visio (cf. CeremonyCall), ou null si l'utilisateur n'y est pas */
+    call: { type: Object, default: null },
+    canJoinCall: { type: Boolean, default: false },
+    /** Plein écran : les diapos seules, commandes réduites dans un coin */
+    big: { type: Boolean, default: false }
   },
-  emits: ['prev', 'next', 'take', 'give', 'resume-music', 'stop-music', 'close'],
+  emits: ['mic', 'cam', 'join-call', 'toggle-big', 'prev', 'next', 'take', 'give', 'resume-music', 'stop-music', 'close'],
   data: () => ({
     confirmOpen: false,
     detailsOpen: false,
     // Absent sur iPhone, où une page web ne peut pas passer en plein écran
     fullscreenEnabled: !!document.fullscreenEnabled,
-    fullscreen: !!document.fullscreenElement,
     notice: null,
     noticeTimer: null
   }),
   computed: {
+    // Avec la visio, la barre a sa place sous les diapos
+    docked() {
+      return !!this.call && !this.big;
+    },
+    // Les utilisateurs présents dans la visio (connu seulement de ceux qui y sont)
+    callUsers() {
+      return this.call?.status === 'joined' ? new Set(this.call.people.map(p => p.userId)) : null;
+    },
+    inCallCount() {
+      return this.others.filter(p => this.callUsers.has(p.userId)).length;
+    },
     canNavigate() {
       return !this.musicPlaying && (this.isPilot || !this.state.pilot);
     },
@@ -207,7 +268,9 @@ export default {
     others() {
       return this.state.participants
         .filter(p => p.clientId !== this.state.pilot?.clientId)
-        .sort((a, b) => a.synced - b.synced || a.username.localeCompare(b.username));
+        .sort((a, b) => a.synced - b.synced
+          || (this.callUsers?.has(a.userId) ?? 0) - (this.callUsers?.has(b.userId) ?? 0)
+          || a.username.localeCompare(b.username));
     },
     otherAdmins() {
       return this.others.filter(p => p.admin);
@@ -239,32 +302,21 @@ export default {
       }
     }
   },
-  mounted() {
-    document.addEventListener('fullscreenchange', this.onFullscreenChange);
-  },
   beforeUnmount() {
-    document.removeEventListener('fullscreenchange', this.onFullscreenChange);
-    if (document.fullscreenElement) {
-      document.exitFullscreen();
-    }
     clearTimeout(this.noticeTimer);
   },
   methods: {
-    onFullscreenChange() {
-      this.fullscreen = !!document.fullscreenElement;
-    },
-    toggleFullscreen() {
-      if (document.fullscreenElement) {
-        document.exitFullscreen();
-      } else {
-        // Toute la page, pour que les fenêtres de confirmation restent visibles
-        document.documentElement.requestFullscreen().catch(() => {});
+    toggleMic() {
+      if (this.call.muted) {
+        this.notify('Place à la musique : le micro reviendra après');
+        return;
       }
+      this.$emit('mic', !this.call.mic);
     },
-    notify(text) {
+    notify(text, delay = 5000) {
       clearTimeout(this.noticeTimer);
       this.notice = text;
-      this.noticeTimer = setTimeout(() => { this.notice = null; }, 5000);
+      this.noticeTimer = setTimeout(() => { this.notice = null; }, delay);
     },
     askTake() {
       if (this.state.pilot && !this.state.lost) {
@@ -364,6 +416,76 @@ export default {
   .is-lost:hover {
     background: #7a2529;
     white-space: normal;
+  }
+}
+
+.ceremony-live__bar {
+  .is-cut,
+  .is-cut:hover {
+    background: #b3363b;
+  }
+
+  .ceremony-live__calls {
+    margin-left: 8px;
+  }
+}
+
+// Avec la visio : une vraie barre de commandes, sous les diapos et les visages
+.ceremony-live--docked {
+  grid-area: bar;
+  min-width: 0;
+
+  .ceremony-live__bar {
+    position: static;
+    justify-content: center;
+    gap: 8px;
+    max-width: none;
+    padding: 0;
+    background: none;
+    opacity: 1;
+
+    button {
+      min-height: 56px;
+      padding: 0 16px;
+      font-size: 17px;
+    }
+
+    .ceremony-live__device {
+      min-width: 170px;
+    }
+
+    .ceremony-live__device i {
+      margin-right: 8px;
+    }
+  }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .ceremony-live--docked .ceremony-live__bar {
+    gap: 6px;
+
+    button {
+      min-height: 52px;
+      padding: 0 11px;
+      font-size: 15px;
+    }
+
+    .ceremony-live__device {
+      flex: 1 1 auto;
+      min-width: 125px;
+    }
+  }
+}
+
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .ceremony-live--docked .ceremony-live__bar button {
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  .ceremony-live--docked .ceremony-live__bar .ceremony-live__device {
+    min-width: 0;
   }
 }
 

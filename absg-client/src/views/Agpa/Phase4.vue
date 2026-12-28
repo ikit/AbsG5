@@ -58,10 +58,12 @@
         to="/agpa/ceremony"
         icon="fas fa-tv"
         title="Suivre la cérémonie en direct"
-        desc="Vivez la remise des prix depuis le site, comme si vous y étiez."
+        :desc="visioEnabled ? 'Les diapos et la visio avec la famille, sur la même page.' : 'Vivez la remise des prix depuis le site, comme si vous y étiez.'"
         featured
       />
+      <!-- La visio intégrée à la cérémonie remplace ce lien, une fois configurée sur le serveur -->
       <LinkCard
+        v-if="!visioEnabled"
         href="https://meet.jit.si/AbsolumentG"
         icon="fas fa-video"
         title="Rejoindre la visioconférence"
@@ -79,6 +81,7 @@
 
 
 <script>
+import axios from 'axios';
 import { mapState } from '../../stores/helpers';
 import { format } from 'date-fns';
 import { fr } from "date-fns/locale";
@@ -97,7 +100,8 @@ export default {
     store,
     data: () => ({
         now: Date.now(),
-        timer: null
+        timer: null,
+        visioEnabled: false
     }),
     computed: {
         ...mapState([
@@ -134,6 +138,17 @@ export default {
                 res.push({ value: ids.length, label: "catégories" });
             }
             return res;
+        }
+    },
+    watch: {
+        'agpaMeta.year': {
+            immediate: true,
+            async handler(year) {
+                if (year) {
+                    const response = await axios.get(`/api/agpa/ceremony/${year}/visio`).catch(() => null);
+                    this.visioEnabled = !!response?.data?.enabled;
+                }
+            }
         }
     },
     mounted () {

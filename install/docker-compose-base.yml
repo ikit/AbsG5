@@ -79,6 +79,8 @@ services:
       - DB_NAME_DEFAULT=absg
       - PATH_FILES=/var/absg5/files
       - URL_FILES=https://domain.com/files/
+      - DAILY_API_KEY=${DAILY_API_KEY:-}
+      - VISIO_BACKUP_URL=${VISIO_BACKUP_URL:-}
     networks:
       - absg5_net
     dns:
