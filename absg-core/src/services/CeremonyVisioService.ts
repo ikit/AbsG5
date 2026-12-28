@@ -109,17 +109,22 @@ export class CeremonyVisioService {
         if (existing.ok) {
             return existing.data.url;
         }
-        const created = await this.call("POST", "/rooms", {
+        // Pas de max_participants : la formule gratuite refuse qu'on le règle, et applique sa propre limite
+        let created = await this.call("POST", "/rooms", {
             name,
             privacy: "private",
             properties: {
-                max_participants: 60,
                 start_audio_off: true,
                 enable_screenshare: false,
                 enable_chat: false,
                 geo: "eu-central-1"
             }
         });
+        if (created.status === 400) {
+            // Un réglage de confort refusé par la formule ne doit pas priver la famille de visio
+            logger.warning(`Visio de la cérémonie, réglages refusés : ${created.data?.info ?? created.data?.error ?? ""}`);
+            created = await this.call("POST", "/rooms", { name, privacy: "private" });
+        }
         if (created.ok) {
             return created.data.url;
         }
