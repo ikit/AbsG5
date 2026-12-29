@@ -337,8 +337,14 @@
         :pip="big"
         :pip-allowed="!silence"
         :backup-url="visio.backupUrl"
+        :reconnecting="reconnecting"
         class="ceremony__faces"
-        @rejoin="joinVisio(call.cam)"
+        @rejoin="rejoinVisio()"
+      />
+      <CeremonyNetworkNotice
+        v-if="inVisio"
+        :call="call"
+        @audio-only="visioCall.setAudioOnly(true)"
       />
 
       <CeremonyBar
@@ -355,6 +361,7 @@
         :big="big"
         @mic="visioCall.setMic($event)"
         @cam="visioCall.setCam($event)"
+        @audio-only="visioCall.setAudioOnly($event)"
         @join-call="doorOpen = true"
         @toggle-big="toggleBig()"
         @prev="navigate(-1)"
@@ -389,21 +396,27 @@ import {Chart} from 'highcharts-vue';
 import Reveal from 'reveal.js';
 import store from '../../stores/helpers';
 import { loadMusicCues, MusicMixer, MusicSequence } from '../../middleware/CeremonyMusicHelper';
-import { fetchCeremonyLive } from '../../middleware/CeremonyLive';
+import { askUntilAnswered, fetchCeremonyLive, fetchCeremonyVisio } from '../../middleware/CeremonyLive';
 import { buildCeremonySlides, collectCeremonyAssets, applyLocalAssets, CREDITS_MUSIC_URL } from '../../middleware/CeremonySlidesHelper';
-import { localizeCeremonyAssets, preloadCeremonyAssets, revokeLocalAssets } from '../../middleware/CeremonyAssetCache';
+import { GENTLE_CONCURRENCY, localizeCeremonyAssets, preloadCeremonyAssets, revokeLocalAssets } from '../../middleware/CeremonyAssetCache';
 import { CeremonySession } from '../../middleware/CeremonySession';
-import { CeremonyCall } from '../../middleware/CeremonyCall';
+import { CeremonyCall, NETWORK_LOSSES } from '../../middleware/CeremonyCall';
 import CeremonyDoor from '../../components/agpa/CeremonyDoor.vue';
 import CeremonyFaces from '../../components/agpa/CeremonyFaces.vue';
 import CeremonyBar from '../../components/agpa/CeremonyBar.vue';
 import CeremonyCustomSlide from '../../components/agpa/CeremonyCustomSlide.vue';
 import CeremonyIntro from '../../components/agpa/CeremonyIntro.vue';
+import CeremonyNetworkNotice from '../../components/agpa/CeremonyNetworkNotice.vue';
 import CeremonyWaiting from '../../components/agpa/CeremonyWaiting.vue';
 import BadgeMedallion from '../../components/badges/BadgeMedallion.vue';
 
 // Diapos fixes avant celles de l'édition (le titre)
 const FIXED_SLIDES = 1;
+
+// Retour automatique dans la visio après une coupure du réseau : délai avant chaque essai
+const REJOIN_DELAYS = [3000, 8000, 15000];
+// Une visio qui a tenu ce temps-là donne droit à de nouveaux essais
+const STABLE_VISIO = 30000;
 
 export default {
     name: "Ceremony",
@@ -416,6 +429,7 @@ export default {
         CeremonyDoor,
         CeremonyFaces,
         CeremonyIntro,
+        CeremonyNetworkNotice,
         CeremonyWaiting
     },
     data: () => ({
@@ -436,6 +450,7 @@ export default {
         // Visio (cf. CeremonyCall) : proposée par le serveur, état, et écran d'accueil
         visio: { open: false, backupUrl: null },
         call: null,
+        reconnecting: false,
         doorOpen: false,
         big: false,
         musicPaused: false,
@@ -516,6 +531,9 @@ export default {
     },
     beforeUnmount() {
         this.closed = true;
+        this.visioRequest?.stop();
+        this.liveRequest?.stop();
+        clearTimeout(this.rejoinTimer);
         clearInterval(this.clock);
         this.session?.stop();
         this.visioCall?.leave();
@@ -658,8 +676,11 @@ export default {
 
         // Cérémonie en direct ou à venir : on passe par la salle d'attente
         async initLive() {
-            const live = await fetchCeremonyLive(this.year);
-            if (!live?.live || this.closed) {
+            // On attend la réponse : sans elle, la cérémonie passerait pour une ancienne, avec ses résultats visibles
+            const live = await new Promise(resolve => {
+                this.liveRequest = askUntilAnswered(() => fetchCeremonyLive(this.year), resolve);
+            });
+            if (!live.live || this.closed) {
                 return;
             }
             const tick = () => { this.now = Date.now() + live.offset; };
@@ -687,7 +708,7 @@ export default {
 
         // Profite de l'attente pour charger les médias, puis les lit depuis l'appareil
         async preloadAssets(urls) {
-            await preloadCeremonyAssets(this.year, urls, progress => { this.preload = progress; });
+            await preloadCeremonyAssets(this.year, urls, progress => { this.preload = progress; }, GENTLE_CONCURRENCY);
             if (this.closed || this.state.stage !== "waiting") {
                 return;
             }
@@ -718,16 +739,44 @@ export default {
             }
         },
 
-        // Propose la visio si elle est ouverte (cérémonie de l'édition en cours)
-        async initVisio() {
-            const response = await axios.get(`/api/agpa/ceremony/${this.year}/visio`).catch(() => null);
-            if (response?.data?.open && !this.closed) {
-                this.visio = response.data;
+        // Propose la visio si elle est ouverte (cérémonie de l'édition en cours). Rend la main après le premier
+        // essai ; en cas d'échec, les suivants feront apparaître les boutons de la visio
+        initVisio() {
+            this.visioRequest?.stop();
+            this.visioRequest = askUntilAnswered(() => fetchCeremonyVisio(this.year), visio => { this.visio = visio; });
+            return this.visioRequest.first;
+        },
+
+        // Revient dans la visio comme on y était (caméra, son seul)
+        rejoinVisio(auto = false) {
+            const { cam, camBefore, audioOnly } = this.visioCall;
+            return this.joinVisio(audioOnly ? camBefore : cam, audioOnly, auto);
+        },
+
+        onVisioLost(cause) {
+            if (Date.now() - this.visioJoinedAt > STABLE_VISIO) {
+                this.rejoins = 0;
+            }
+            this.visioJoinedAt = Infinity;
+            this.networkLoss = NETWORK_LOSSES.includes(cause);
+            this.reconnecting = this.networkLoss && this.rejoins < REJOIN_DELAYS.length;
+            if (this.reconnecting) {
+                this.rejoinTimer = setTimeout(() => this.rejoinVisio(true), REJOIN_DELAYS[this.rejoins++]);
             }
         },
 
-        async joinVisio(camera) {
+        /**
+         * @param camera vrai pour entrer avec la caméra allumée
+         * @param audioOnly vrai pour entrer en son seul
+         * @param auto vrai si c'est un retour automatique après une coupure
+         */
+        async joinVisio(camera, audioOnly = false, auto = false) {
             this.doorOpen = false;
+            clearTimeout(this.rejoinTimer);
+            this.reconnecting = false;
+            if (!auto) {
+                this.rejoins = 0;
+            }
             // L'animateur diffusera la musique dans la visio (à préparer pendant le clic, cf. MusicMixer)
             if (this.isAdmin && !this.mixer) {
                 try {
@@ -743,23 +792,32 @@ export default {
                         this.call = state;
                     }
                 },
-                onDeviceError: message => this.$refs.bar?.notify(message, 10000)
+                onDeviceError: message => this.$refs.bar?.notify(message, 10000),
+                onLost: cause => {
+                    if (this.visioCall === visioCall && !this.closed) {
+                        this.onVisioLost(cause);
+                    }
+                }
             });
             this.visioCall = visioCall;
+            // Retenus dès maintenant, pour un nouvel essai si la demande d'accès échoue
+            Object.assign(visioCall, { cam: camera && !audioOnly, camBefore: camera, audioOnly });
             visioCall.setStatus("joining");
-            const response = await axios.post(`/api/agpa/ceremony/${this.year}/visio`).catch(() => null);
+            const response = await axios.post(`/api/agpa/ceremony/${this.year}/visio`, undefined, { timeout: 20000 }).catch(() => null);
             if (this.closed || this.visioCall !== visioCall) {
                 return;
             }
             if (!response?.data?.available) {
-                visioCall.drop("lost");
+                visioCall.drop("lost", response ? null : "connection-error");
                 return;
             }
-            if (await visioCall.join(response.data, camera)) {
+            if (await visioCall.join(response.data, camera, audioOnly)) {
+                this.visioJoinedAt = Date.now();
                 this.updateVisio();
-                this.$refs.bar?.notify(camera
+                const welcome = camera || audioOnly
                     ? "Votre micro est coupé. Touchez « Micro coupé » pour parler."
-                    : "Vous regardez sans être vu ni entendu.", 8000);
+                    : "Vous regardez sans être vu ni entendu.";
+                this.$refs.bar?.notify(auto ? "Vous êtes de retour dans la visio. Votre micro est coupé." : welcome, 8000);
             }
         },
 
@@ -796,6 +854,10 @@ export default {
             this.isPilot = this.session.isPilot;
             if (!state.online) {
                 return;
+            }
+            // La liaison avec le site est revenue : on peut retrouver la visio aussi
+            if (!former.online && this.networkLoss && this.call?.status === "lost") {
+                this.rejoinVisio(true);
             }
             if (this.live && state.stage !== former.stage) {
                 this.introEnded = false;

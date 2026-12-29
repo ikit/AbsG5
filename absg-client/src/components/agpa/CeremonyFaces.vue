@@ -16,6 +16,20 @@
       :person="pipFace"
       :speaks="true"
     />
+    <div
+      v-else-if="!pip && call.status === 'joined' && call.audioOnly"
+      class="faces__lost"
+      role="status"
+    >
+      <strong>Vous êtes en son seul</strong>
+      <span>Les visages sont masqués pour ménager votre connexion. Vous entendez la famille, et elle vous entend si votre micro est allumé.</span>
+      <button
+        type="button"
+        @click="allOpen = true"
+      >
+        {{ call.people.length > 1 ? `Voir les ${call.people.length} participants` : 'Vous êtes seul pour le moment' }}
+      </button>
+    </div>
     <template v-else-if="!pip && call.status === 'joined'">
       <CeremonyFace
         v-for="p of visible"
@@ -37,7 +51,8 @@
       class="faces__lost"
     >
       <strong>La visio est coupée</strong>
-      <span>La cérémonie continue ici. Pour retrouver la famille :</span>
+      <span v-if="reconnecting">Votre connexion a été perdue. Nous essayons de vous ramener dans la visio…</span>
+      <span v-else>La cérémonie continue ici. Pour retrouver la famille :</span>
       <button
         type="button"
         @click="$emit('rejoin')"
@@ -115,6 +130,8 @@ export default {
     pip: { type: Boolean, default: false },
     /** Pas de vignette par-dessus les diapos pendant la musique */
     pipAllowed: { type: Boolean, default: true },
+    /** Un retour automatique dans la visio est prévu */
+    reconnecting: { type: Boolean, default: false },
     backupUrl: { type: String, default: null }
   },
   emits: ['rejoin'],

@@ -120,6 +120,18 @@
           <span v-if="docked">{{ call.mic ? 'On vous entend' : 'Micro coupé' }}</span>
         </button>
         <button
+          v-if="call.audioOnly"
+          type="button"
+          class="ceremony-live__device"
+          aria-label="Remettre la vidéo"
+          title="Remettre la vidéo"
+          @click="$emit('audio-only', false)"
+        >
+          <i class="fas fa-video" />
+          <span v-if="docked">Remettre la vidéo</span>
+        </button>
+        <button
+          v-else
           type="button"
           class="ceremony-live__device"
           :class="{ 'is-cut': !call.cam }"
@@ -281,6 +293,12 @@
                 >
                   {{ callUsers.has(p.userId) ? 'En visio' : 'Pas en visio' }}
                 </td>
+                <td
+                  v-if="callUsers"
+                  :class="{ 'text-warning': callUsers.get(p.userId)?.net === 'weak' }"
+                >
+                  {{ networkLabel(callUsers.get(p.userId)) }}
+                </td>
               </tr>
             </tbody>
           </v-table>
@@ -303,6 +321,8 @@
 </template>
 
 <script>
+import { NETWORK_LABELS } from '../../middleware/CeremonyNetwork';
+
 export default {
   props: {
     /** L'état de la cérémonie (cf. CeremonySession) */
@@ -323,7 +343,7 @@ export default {
     /** Plein écran : les diapos seules, commandes réduites dans un coin */
     big: { type: Boolean, default: false }
   },
-  emits: ['mic', 'cam', 'join-call', 'toggle-big', 'prev', 'next', 'take', 'give', 'launch', 'stage', 'resume-music', 'stop-music', 'close'],
+  emits: ['mic', 'cam', 'audio-only', 'join-call', 'toggle-big', 'prev', 'next', 'take', 'give', 'launch', 'stage', 'resume-music', 'stop-music', 'close'],
   data: () => ({
     confirmOpen: false,
     detailsOpen: false,
@@ -339,9 +359,9 @@ export default {
     docked() {
       return !!this.call && !this.big;
     },
-    // Les utilisateurs présents dans la visio (connu seulement de ceux qui y sont)
+    // Les utilisateurs présents dans la visio, par identifiant (connu seulement de ceux qui y sont)
     callUsers() {
-      return this.call?.status === 'joined' ? new Set(this.call.people.map(p => p.userId)) : null;
+      return this.call?.status === 'joined' ? new Map(this.call.people.map(p => [p.userId, p])) : null;
     },
     inCallCount() {
       return this.others.filter(p => this.callUsers.has(p.userId)).length;
@@ -402,6 +422,10 @@ export default {
     clearTimeout(this.noticeTimer);
   },
   methods: {
+    networkLabel(person) {
+      if (!person) return '';
+      return `Connexion ${NETWORK_LABELS[person.net]?.toLowerCase() ?? 'inconnue'}${person.audioOnly ? ', son seul' : ''}`;
+    },
     toggleMic() {
       if (this.call.muted) {
         this.notify(['countdown', 'video'].includes(this.state.stage)

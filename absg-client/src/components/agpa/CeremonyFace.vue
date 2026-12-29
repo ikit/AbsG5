@@ -12,12 +12,19 @@
       muted
       :class="{ 'is-mirror': person.local }"
     />
-    <span v-else>{{ person.local ? 'Caméra coupée' : 'Sans caméra' }}</span>
+    <span v-else>{{ person.audioOnly ? 'Son seul' : person.local ? 'Caméra coupée' : 'Sans caméra' }}</span>
     <b class="face__name">
       <i
         v-if="!speaks"
         class="fas fa-microphone-slash"
         aria-label="Micro coupé"
+      />
+      <i
+        v-if="person.net === 'weak'"
+        class="fas fa-signal face__weak"
+        role="img"
+        aria-label="Connexion faible"
+        title="Connexion faible"
       />
       <span>{{ person.name }}</span>
     </b>
@@ -118,6 +125,10 @@ export default {
   i {
     font-size: 12px;
   }
+}
+
+.face__name .face__weak {
+  color: #ff9d5c;
 }
 
 .face__pilot {

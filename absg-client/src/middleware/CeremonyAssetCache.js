@@ -3,6 +3,8 @@
 
 const CACHE_PREFIX = "agpa-ceremony-";
 const CONCURRENCY = 6;
+// Pendant la visio, à qui il faut laisser du débit
+export const GENTLE_CONCURRENCY = 2;
 const RETRIES = 2;
 
 export const cacheName = year => `${CACHE_PREFIX}${year}`;
@@ -34,9 +36,10 @@ async function fetchWithRetry(url) {
  * @param year l'édition
  * @param urls les médias à mettre en cache
  * @param onProgress callback({ done, total, failed }) appelé à chaque fichier traité
+ * @param concurrency nombre de téléchargements simultanés
  * @return { total, failed: [url] } : failed liste les fichiers qui n'ont pas pu être téléchargés
  */
-export async function preloadCeremonyAssets(year, urls, onProgress = () => {}) {
+export async function preloadCeremonyAssets(year, urls, onProgress = () => {}, concurrency = CONCURRENCY) {
     const total = urls.length;
     const failed = [];
     let done = 0;
@@ -84,7 +87,7 @@ export async function preloadCeremonyAssets(year, urls, onProgress = () => {}) {
 
     progress();
     const queue = [...urls];
-    const workers = Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
+    const workers = Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
         while (queue.length > 0) {
             await processOne(queue.shift());
         }
