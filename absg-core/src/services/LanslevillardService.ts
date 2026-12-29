@@ -1,4 +1,4 @@
-import { Repository } from "typeorm";
+import { In, Repository } from "typeorm";
 import { BadRequestError, ForbiddenError, HttpError } from "routing-controllers";
 import { getRepository } from "../middleware/database";
 import { logger } from "../middleware/logger";
@@ -14,21 +14,25 @@ const LOG_LEVEL = LANSLEVILLARD_PREVIEW_USERS ? "info" : "notice";
 class LanslevillardService {
     private staysRepo: Repository<LanslevillardStay> = null;
     private itemsRepo: Repository<LanslevillardItem> = null;
+    private usersRepo: Repository<User> = null;
 
     public initService() {
         this.staysRepo = getRepository(LanslevillardStay);
         this.itemsRepo = getRepository(LanslevillardItem);
+        this.usersRepo = getRepository(User);
     }
 
-    /** Récupère tous les séjours et toutes les choses à prévoir */
+    /** Récupère tous les séjours, toutes les choses à prévoir et les personnes qui peuvent s'en charger */
     public async getPlanning() {
-        const [stays, items] = await Promise.all([
+        const [stays, items, users] = await Promise.all([
             this.staysRepo.find({ relations: { author: true }, order: { startDate: "ASC", id: "ASC" } }),
-            this.itemsRepo.find({ relations: { author: true, stay: true }, order: { id: "ASC" } })
+            this.itemsRepo.find({ relations: { author: true, assignees: true }, order: { id: "ASC" } }),
+            this.usersRepo.find({ where: { isActive: true }, order: { username: "ASC" } })
         ]);
         return {
             stays: stays.map(s => this.stayToJson(s)),
-            items: items.map(i => this.itemToJson(i))
+            items: items.map(i => this.itemToJson(i)),
+            users: users.map(u => this.userToJson(u))
         };
     }
 
@@ -65,7 +69,7 @@ class LanslevillardService {
         return this.stayToJson(saved);
     }
 
-    /** Supprime un séjour (par son auteur ou un admin) ; ce qui y était rattaché redevient sans séjour */
+    /** Supprime un séjour (par son auteur ou un admin) */
     public async deleteStay(id: number, user: User) {
         const stay = await this.findOwned(this.staysRepo, id, user);
         await this.staysRepo.remove(stay);
@@ -81,7 +85,7 @@ class LanslevillardService {
      * Tout le monde peut la modifier : n'importe qui peut s'en charger et la cocher.
      */
     public async saveItem(data: any, user: User) {
-        const values = parseItem(data);
+        const { values, assigneeIds } = parseItem(data);
         let item = new LanslevillardItem();
         if (data.id) {
             item = await this.itemsRepo.findOne({ where: { id: Number(data.id) }, relations: { author: true } });
@@ -92,14 +96,11 @@ class LanslevillardService {
             item.author = user;
         }
 
-        let stay: LanslevillardStay = null;
-        if (data.stayId) {
-            stay = await this.staysRepo.findOne({ where: { id: Number(data.stayId) } });
-            if (!stay) {
-                throw new BadRequestError("Ce séjour n'existe plus.");
-            }
+        const assignees = assigneeIds.length > 0 ? await this.usersRepo.find({ where: { id: In(assigneeIds) } }) : [];
+        if (assignees.length !== assigneeIds.length) {
+            throw new BadRequestError("Une des personnes choisies n'existe plus.");
         }
-        Object.assign(item, values, { stay });
+        Object.assign(item, values, { assignees });
         const saved = await this.itemsRepo.save(item);
 
         if (!data.id) {
@@ -130,15 +131,20 @@ class LanslevillardService {
     }
 
     private stayToJson({ author, ...stay }: LanslevillardStay) {
-        return { ...stay, author: author ? { id: author.id, username: author.username } : null };
+        return { ...stay, author: this.userToJson(author) };
     }
 
-    private itemToJson({ author, stay, ...item }: LanslevillardItem) {
+    private itemToJson({ author, assignees, ...item }: LanslevillardItem) {
         return {
             ...item,
-            stayId: stay ? stay.id : null,
-            author: author ? { id: author.id, username: author.username } : null
+            assignees: (assignees ?? []).map(u => this.userToJson(u)),
+            author: this.userToJson(author)
         };
+    }
+
+    /** Uniquement l'identifiant et le nom : rien d'autre du compte ne doit sortir */
+    private userToJson(user: User) {
+        return user ? { id: user.id, username: user.username } : null;
     }
 }
 

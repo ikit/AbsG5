@@ -38,7 +38,7 @@ describe('LanslevillardService', () => {
 
   beforeEach(() => {
     const existing = { id: 10, title: 'Fanny', kind: 'guibert', startDate: '2027-02-13', endDate: '2027-02-20', author }
-    const item = { id: 5, kind: 'bring', label: 'Ampoules', done: false, author, stay: null }
+    const item = { id: 5, kind: 'bring', label: 'Ampoules', done: false, author, assignees: [] }
     const fakeRepo = (row: any) => ({
       find: vi.fn(async () => [row]),
       findOne: vi.fn(async ({ where }) => (where.id === row.id ? row : null)),
@@ -49,6 +49,7 @@ describe('LanslevillardService', () => {
     items = fakeRepo(item)
     repos.set(LanslevillardStay, stays)
     repos.set(LanslevillardItem, items)
+    repos.set(User, { find: vi.fn(async () => [author, other]) })
     lanslevillardService.initService()
   })
 
@@ -79,9 +80,17 @@ describe('LanslevillardService', () => {
     expect(stays.remove).toHaveBeenCalledTimes(2)
   })
 
+  it('refuse une personne qui n\'existe plus', async () => {
+    await expect(lanslevillardService.saveItem({ kind: 'work', label: 'Volet', assigneeIds: [2, 3, 99] }, other))
+      .rejects.toBeInstanceOf(BadRequestError)
+    expect(items.save).not.toHaveBeenCalled()
+  })
+
   it('laisse tout le monde cocher une chose à prévoir, mais pas la supprimer', async () => {
-    const saved = await lanslevillardService.saveItem({ id: 5, kind: 'bring', label: 'Ampoules', done: true, stayId: 10 }, other)
-    expect(saved).toMatchObject({ done: true, stayId: 10, author: { id: 2 } })
+    const saved = await lanslevillardService.saveItem({ id: 5, kind: 'bring', label: 'Ampoules', done: true, assigneeIds: [2, 3] }, other)
+    expect(saved).toMatchObject({ done: true, author: { id: 2 } })
+    // Rien d'autre du compte ne sort (jeton, rôles…)
+    expect(saved.assignees).toEqual([{ id: 2, username: 'user2' }, { id: 3, username: 'user3' }])
     await expect(lanslevillardService.deleteItem(5, other)).rejects.toBeInstanceOf(ForbiddenError)
   })
 })

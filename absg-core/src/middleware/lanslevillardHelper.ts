@@ -106,14 +106,29 @@ export function parseStay(data: any) {
 
 /** Contrôle et nettoie les données d'une chose à prévoir envoyées par le client */
 export function parseItem(data: any) {
-    const label = cleanText(data?.label, 200, "Description");
+    const label = cleanText(data?.label, 200, "Action");
     if (!label) {
-        throw new BadRequestError("Il faut décrire ce qui est à prévoir.");
+        throw new BadRequestError("Il faut indiquer l'action à faire.");
     }
     if (!ITEM_KINDS.includes(data.kind)) {
         throw new BadRequestError("Type inconnu.");
     }
-    return { label, kind: data.kind as string, done: data.done === true };
+    if (data.dueDate && !isIsoDay(data.dueDate)) {
+        throw new BadRequestError("Date invalide.");
+    }
+    const ids = data.assigneeIds ?? [];
+    if (!Array.isArray(ids) || ids.length > 50 || ids.some(id => !Number.isInteger(id))) {
+        throw new BadRequestError("Personnes invalides.");
+    }
+    return {
+        values: {
+            label,
+            kind: data.kind as string,
+            done: data.done === true,
+            dueDate: (data.dueDate || null) as string | null
+        },
+        assigneeIds: [...new Set<number>(ids)]
+    };
 }
 
 /** « du 14 février au 21 février 2027 », pour les notifications */

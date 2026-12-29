@@ -1,5 +1,4 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
-import { LanslevillardStay } from "./LanslevillardStay";
+import { Column, CreateDateColumn, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 import { User } from "./User";
 
 /** Une chose à prévoir pour l'appartement de Lanslevillard : à ramener, travaux à faire... */
@@ -17,9 +16,13 @@ export class LanslevillardItem {
     @Column({ comment: "Si c'est fait", default: false })
     done: boolean;
 
-    @ManyToOne(() => LanslevillardStay, { nullable: true, onDelete: "SET NULL" })
-    @JoinColumn()
-    stay: LanslevillardStay;
+    // Type « date » : renvoyé tel quel au format YYYY-MM-DD, donc sans décalage de fuseau horaire
+    @Column("date", { comment: "Quand le faire", nullable: true })
+    dueDate: string;
+
+    @ManyToMany(() => User)
+    @JoinTable()
+    assignees: User[];
 
     @ManyToOne(() => User)
     @JoinColumn()

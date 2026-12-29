@@ -85,7 +85,7 @@
 </template>
 
 <script>
-import { WEEKDAYS, formatDay, formatNights, monthBands, nights, stayKind, staysOfMonth } from "../../middleware/lanslevillard";
+import { WEEKDAYS, formatDay, formatNights, itemsOfStay, monthBands, nights, stayKind, staysOfMonth } from "../../middleware/lanslevillard";
 import StayBar from "./StayBar.vue";
 
 // Un mois en détail : calendrier par semaines, puis les séjours avec leurs jours d'arrivée et de départ
@@ -115,7 +115,7 @@ export default {
         nights,
         stayKind,
         pending(stay) {
-            return this.items.filter(i => i.stayId === stay.id && !i.done).length;
+            return itemsOfStay(this.items, stay).filter(i => !i.done).length;
         }
     }
 };

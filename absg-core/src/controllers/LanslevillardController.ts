@@ -6,7 +6,7 @@ import { lanslevillardService } from "../services";
 @JsonController("/lanslevillard")
 export class LanslevillardController {
     /**
-     * Récupère les séjours et les choses à prévoir
+     * Récupère les séjours, les choses à prévoir et les personnes qui peuvent s'en charger
      */
     @Get("")
     getPlanning(@CurrentUser() user: any) {

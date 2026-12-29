@@ -38,8 +38,18 @@ describe('lanslevillardHelper', () => {
     }
   })
 
-  it('refuse une chose à prévoir sans description ou de type inconnu', () => {
-    expect(parseItem({ label: ' Ampoules ', kind: 'bring' })).toEqual({ label: 'Ampoules', kind: 'bring', done: false })
+  it('nettoie une chose à prévoir', () => {
+    expect(parseItem({ label: ' Ampoules ', kind: 'bring' })).toEqual({
+      values: { label: 'Ampoules', kind: 'bring', done: false, dueDate: null }, assigneeIds: []
+    })
+    expect(parseItem({ label: 'Volet', kind: 'work', dueDate: '2027-04-26', assigneeIds: [2, 3, 2] })).toMatchObject({
+      values: { dueDate: '2027-04-26' }, assigneeIds: [2, 3]
+    })
+  })
+
+  it('refuse une chose à prévoir invalide', () => {
+    expect(() => parseItem({ label: 'Volet', kind: 'work', dueDate: '2027-02-30' })).toThrow(BadRequestError)
+    expect(() => parseItem({ label: 'Volet', kind: 'work', assigneeIds: ['2'] })).toThrow(BadRequestError)
     expect(() => parseItem({ label: '', kind: 'bring' })).toThrow(BadRequestError)
     expect(() => parseItem({ label: 'Ampoules', kind: 'x' })).toThrow(BadRequestError)
   })

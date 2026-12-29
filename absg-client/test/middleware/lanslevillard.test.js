@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
-  findConflicts, formatDay, formatRange, freePeriods, fromDay, layoutBand, monthBands, monthStart,
-  staysOfMonth, toDay, todayIso, weekday, yearBands
+  findConflicts, formatDay, formatRange, freePeriods, fromDay, itemsOfStay, layoutBand, monthBands, monthStart,
+  sortItems, staysOfMonth, toDay, todayIso, weekday, yearBands
 } from '@/middleware/lanslevillard'
 
 const stay = (id, startDate, endDate) => ({ id, startDate, endDate })
@@ -39,6 +39,14 @@ describe('lanslevillard', () => {
     ])
     expect(freePeriods(stays, 2027, '2027-01-05')[0]).toEqual({ startDate: '2027-01-05', endDate: '2027-01-10', nights: 5 })
     expect(freePeriods(stays, 2026, '2027-01-05')).toEqual([])
+  })
+
+  it('rattache à un séjour ce qui est daté pendant celui-ci, et trie par date', () => {
+    const items = [
+      { id: 1, dueDate: null }, { id: 2, dueDate: '2027-02-20' }, { id: 3, dueDate: '2027-02-13' }, { id: 4, dueDate: '2027-02-21' }
+    ]
+    expect(itemsOfStay(items, stay(1, '2027-02-13', '2027-02-20')).map(i => i.id)).toEqual([2, 3])
+    expect(sortItems(items).map(i => i.id)).toEqual([3, 2, 4, 1])
   })
 
   it('partage la case d\'un jour de relève et empile les séjours simultanés', () => {

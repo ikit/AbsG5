@@ -156,7 +156,7 @@
         <ItemsPanel
           class="lans__panel"
           :items="items"
-          :stays="stays"
+          :users="users"
           :today="today"
           :user="user"
           :save="saveItem"
@@ -206,6 +206,7 @@ export default {
     data: () => ({
         stays: [],
         items: [],
+        users: [],
         loading: false,
         loaded: false,
         failed: false,
@@ -277,6 +278,7 @@ export default {
             if (data) {
                 this.stays = data.stays;
                 this.items = data.items;
+                this.users = data.users;
                 this.loaded = true;
             }
         },

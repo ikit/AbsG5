@@ -74,7 +74,7 @@
               <v-icon size="14">
                 {{ item.done ? 'fas fa-check' : itemKind(item.kind).icon }}
               </v-icon>
-              {{ item.label }}
+              {{ item.label }}<template v-if="item.assignees.length"> ({{ item.assignees.map(u => u.username).join(', ') }})</template>
             </li>
           </ul>
         </template>
@@ -130,7 +130,7 @@
 </template>
 
 <script>
-import { formatDay, formatNights, itemKind, nights, stayKind } from "../../middleware/lanslevillard";
+import { formatDay, formatNights, itemKind, itemsOfStay, nights, stayKind } from "../../middleware/lanslevillard";
 
 export default {
     name: "StayDetails",
@@ -148,7 +148,7 @@ export default {
             return stayKind(this.stay.kind);
         },
         stayItems() {
-            return this.items.filter(i => i.stayId === this.stay.id);
+            return itemsOfStay(this.items, this.stay);
         }
     },
     watch: {

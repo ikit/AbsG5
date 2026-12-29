@@ -141,6 +141,18 @@ export function freePeriods(stays, year, fromIso) {
     return result;
 }
 
+// --- Choses à prévoir --------------------------------------------------------------
+
+/** Ce qui est daté pendant un séjour (jours d'arrivée et de départ compris) */
+export function itemsOfStay(items, stay) {
+    return items.filter(i => i.dueDate && i.dueDate >= stay.startDate && i.dueDate <= stay.endDate);
+}
+
+/** Tri par date, ce qui n'est pas daté à la fin */
+export function sortItems(items) {
+    return [...items].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.id - b.id);
+}
+
 // --- Mise en place sur les calendriers -------------------------------------------
 
 /**
