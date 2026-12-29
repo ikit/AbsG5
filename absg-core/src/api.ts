@@ -55,6 +55,10 @@ AppDataSource.initialize()
         // Create base Express app first
         const expressApp = express();
 
+        // L'API est derrière un seul proxy (nginx) : on lit la vraie IP du visiteur dans X-Forwarded-For.
+        // Ne pas mettre `true` : un client pourrait alors falsifier son IP.
+        expressApp.set("trust proxy", 1);
+
         // Security middleware (must be first)
         expressApp.use(helmet({
             contentSecurityPolicy: process.env.NODE_ENV === "production" ? undefined : false,
@@ -67,10 +71,10 @@ AppDataSource.initialize()
             credentials: true
         }));
 
-        // Rate limiting
+        // Rate limiting, par IP : un même foyer partage donc le même quota
         const limiter = rateLimit({
             windowMs: 15 * 60 * 1000, // 15 minutes
-            max: 500, // 500 requests per 15 minutes
+            max: 3000, // 3000 requests per 15 minutes
             standardHeaders: true,
             legacyHeaders: false,
         });
