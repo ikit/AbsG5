@@ -97,6 +97,8 @@ export default {
                 if (!this.date) {
                     throw new Error("Date invalide");
                 }
+                // Bonne durée dès le premier affichage
+                this.diff = Math.max(0, this.date - this.now);
                 interval = setInterval(() => {
                     this.now = Math.trunc((new Date()).getTime() / 1000);
                 }, 1000);

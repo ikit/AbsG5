@@ -14,9 +14,24 @@ export enum CeremonyMessage {
     give = "ceremonyGive", // { clientId } : le pilote passe la main à un autre admin
     slide = "ceremonySlide", // { slide, hash } : le pilote change de diapo
     ack = "ceremonyAck", // { seq } : l'appareil affiche la diapo n° seq
+    launch = "ceremonyLaunch", // { skipVideo } : un admin lance la cérémonie depuis la salle d'attente
+    stage = "ceremonyStage", // { stage } : le pilote passe à une autre étape (cf. PILOT_STAGES)
+    quiet = "ceremonyQuiet", // { quiet } : la musique du pilote joue, les micros sont coupés
     // serveur -> client
     state = "ceremonyState"
 }
+
+/** Étapes d'une cérémonie en direct. Les anciennes cérémonies, que chacun revoit librement, restent à "waiting" */
+export type CeremonyStage = "waiting" | "countdown" | "video" | "slides" | "finished";
+
+/** Les étapes que le pilote peut choisir, selon l'étape en cours ("waiting" : retour à la salle d'attente) */
+const PILOT_STAGES: Record<CeremonyStage, CeremonyStage[]> = {
+    waiting: [],
+    countdown: ["waiting"],
+    video: ["slides", "waiting"],
+    slides: ["finished", "waiting"],
+    finished: ["waiting"]
+};
 
 /** Un appareil qui suit la cérémonie */
 interface Participant {
@@ -44,6 +59,11 @@ interface CeremonySession {
     hash: string;
     seq: number; // augmente à chaque changement de diapo
     broadcastTimer: NodeJS.Timeout | null;
+    stage: CeremonyStage;
+    stageAt: number; // début de l'étape
+    stageTimer: NodeJS.Timeout | null; // fin du décompte
+    quiet: boolean; // musique en cours : micros coupés
+    emptyTimer: NodeJS.Timeout | null; // oubli d'une cérémonie lancée puis désertée
 }
 
 export interface CeremonySessionOptions {
@@ -52,6 +72,8 @@ export interface CeremonySessionOptions {
     lostDelay?: number; // délai de grâce avant de déclarer le pilote perdu (microcoupure, page rechargée)
     releaseDelay?: number; // sans remplaçant pendant ce délai, la cérémonie redevient libre
     broadcastDelay?: number; // regroupement des confirmations des appareils
+    countdownDelay?: number; // durée du décompte avant la vidéo d'introduction
+    emptyDelay?: number; // une cérémonie lancée reste en mémoire pendant ce délai quand tout le monde est parti
 }
 
 /** Retrouve l'utilisateur à partir de son jeton de session (mêmes règles que jwtAuthorizationChecker) */
@@ -75,6 +97,8 @@ export class CeremonySessionService {
     private sessions = new Map<number, CeremonySession>();
     // La cérémonie suivie par chaque connexion
     private joined = new Map<WebSocket, { year: number; clientId: string }>();
+    // Fin de chaque cérémonie, conservée après le départ de tout le monde
+    private finished = new Map<number, number>();
     private alive = new WeakMap<WebSocket, boolean>();
     private options: Required<CeremonySessionOptions>;
     private pingTimer: NodeJS.Timeout | null = null;
@@ -86,6 +110,8 @@ export class CeremonySessionService {
             lostDelay: 5000,
             releaseDelay: 15 * 60 * 1000,
             broadcastDelay: 200,
+            countdownDelay: 5000,
+            emptyDelay: 30 * 60 * 1000,
             ...options
         };
     }
@@ -104,11 +130,22 @@ export class CeremonySessionService {
     stop() {
         clearInterval(this.pingTimer);
         for (const session of this.sessions.values()) {
-            clearTimeout(session.lostTimer);
-            clearTimeout(session.broadcastTimer);
+            this.clearTimers(session);
         }
         this.sessions.clear();
         this.joined.clear();
+    }
+
+    private clearTimers(session: CeremonySession) {
+        clearTimeout(session.lostTimer);
+        clearTimeout(session.broadcastTimer);
+        clearTimeout(session.stageTimer);
+        clearTimeout(session.emptyTimer);
+    }
+
+    /** Heure de fin de la cérémonie, ou null si elle n'a pas été menée à son terme */
+    getFinishedAt(year: number): number | null {
+        return this.finished.get(year) ?? null;
     }
 
     /** Une coupure réseau ne ferme pas toujours la connexion : on interroge régulièrement chaque appareil */
@@ -152,6 +189,22 @@ export class CeremonySessionService {
                 case CeremonyMessage.slide:
                     this.changeSlide(session, participant, payload);
                     break;
+                case CeremonyMessage.launch:
+                    this.launch(session, participant, payload);
+                    break;
+                case CeremonyMessage.stage:
+                    if (session.pilot?.clientId === participant.clientId && PILOT_STAGES[session.stage].includes(payload?.stage)) {
+                        this.setStage(session, payload.stage);
+                        this.broadcast(session);
+                    }
+                    break;
+                case CeremonyMessage.quiet:
+                    if (session.pilot?.clientId === participant.clientId && typeof payload?.quiet === "boolean"
+                        && payload.quiet !== session.quiet) {
+                        session.quiet = payload.quiet;
+                        this.broadcast(session);
+                    }
+                    break;
                 case CeremonyMessage.ack:
                     if (Number.isInteger(payload?.seq) && payload.seq <= session.seq) {
                         participant.seq = payload.seq;
@@ -182,10 +235,12 @@ export class CeremonySessionService {
         if (!session) {
             session = {
                 year, participants: new Map(), pilot: null, lost: false, lostTimer: null,
-                slide: null, hash: "-", seq: 0, broadcastTimer: null
+                slide: null, hash: "-", seq: 0, broadcastTimer: null,
+                stage: "waiting", stageAt: Date.now(), stageTimer: null, quiet: false, emptyTimer: null
             };
             this.sessions.set(year, session);
         }
+        clearTimeout(session.emptyTimer);
         const former = session.participants.get(clientId);
         if (former && former.userId !== user.id) {
             return;
@@ -225,6 +280,8 @@ export class CeremonySessionService {
         if (session?.pilot && !session.participants.has(session.pilot.clientId) && !session.lost && !session.lostTimer) {
             session.lostTimer = setTimeout(() => {
                 session.lost = true;
+                // Sa musique s'est arrêtée avec lui : la famille peut se reparler
+                session.quiet = false;
                 logger.warning(`Cérémonie ${session.year} : ${session.pilot.username} (pilote) ne répond plus`);
                 session.lostTimer = setTimeout(() => this.release(session), this.options.releaseDelay);
                 this.broadcast(session);
@@ -242,12 +299,57 @@ export class CeremonySessionService {
         session.participants.delete(link.clientId);
         // Une cérémonie sans personne est oubliée, sauf si le pilote est peut-être en train de revenir
         if (session.participants.size === 0 && session.pilot?.clientId !== link.clientId && !session.lostTimer) {
-            this.sessions.delete(link.year);
-            clearTimeout(session.broadcastTimer);
+            this.forget(session);
             return null;
         }
         this.broadcast(session, true);
         return session;
+    }
+
+    /** Plus personne : la cérémonie est oubliée, après un délai si elle a été lancée */
+    private forget(session: CeremonySession) {
+        const drop = () => {
+            this.clearTimers(session);
+            this.sessions.delete(session.year);
+        };
+        if (session.stage === "waiting") {
+            drop();
+        } else {
+            clearTimeout(session.emptyTimer);
+            session.emptyTimer = setTimeout(drop, this.options.emptyDelay);
+        }
+    }
+
+    /** Lance la cérémonie pour tout le monde : décompte, vidéo d'introduction, puis diapos */
+    private launch(session: CeremonySession, participant: Participant, payload: any) {
+        const { pilot } = session;
+        const free = !pilot || session.lost || pilot.clientId === participant.clientId;
+        if (!participant.admin || session.stage !== "waiting" || !free) {
+            return;
+        }
+        logger.info(`Cérémonie ${session.year} : lancée par ${participant.username}`);
+        this.setStage(session, "countdown");
+        session.stageTimer = setTimeout(() => {
+            this.setStage(session, payload?.skipVideo === true ? "slides" : "video");
+            this.broadcast(session);
+        }, this.options.countdownDelay);
+        this.setPilot(session, participant);
+    }
+
+    private setStage(session: CeremonySession, stage: CeremonyStage) {
+        clearTimeout(session.stageTimer);
+        session.stageTimer = null;
+        if (stage === "finished") {
+            this.finished.set(session.year, Date.now());
+        } else {
+            // Nouveau départ : le pilote enverra sa diapo en arrivant à l'étape des diapos
+            this.finished.delete(session.year);
+            session.slide = null;
+            session.hash = "-";
+        }
+        session.stage = stage;
+        session.stageAt = Date.now();
+        session.quiet = false;
     }
 
     private setPilot(session: CeremonySession, { clientId, userId, username }: Participant) {
@@ -255,23 +357,26 @@ export class CeremonySessionService {
         session.lostTimer = null;
         session.lost = false;
         if (session.pilot?.clientId !== clientId) {
+            session.quiet = false;
             logger.info(`Cérémonie ${session.year} : ${username} pilote les diapos`);
         }
         session.pilot = { clientId, userId, username };
         this.broadcast(session);
     }
 
-    /** Plus de pilote : chacun navigue librement */
+    /** Plus de pilote. Une cérémonie lancée reste où elle en est, en attendant qu'un autre admin prenne la main */
     private release(session: CeremonySession) {
         clearTimeout(session.lostTimer);
         session.lostTimer = null;
         session.lost = false;
         session.pilot = null;
-        session.slide = null;
-        session.hash = "-";
+        session.quiet = false;
+        if (session.stage === "waiting") {
+            session.slide = null;
+            session.hash = "-";
+        }
         if (session.participants.size === 0) {
-            clearTimeout(session.broadcastTimer);
-            this.sessions.delete(session.year);
+            this.forget(session);
             return;
         }
         this.broadcast(session);
@@ -317,9 +422,10 @@ export class CeremonySessionService {
     }
 
     private send(session: CeremonySession, adminsOnly: boolean) {
-        const { year, pilot, lost, slide, hash, seq } = session;
+        const { year, pilot, lost, slide, hash, seq, stage, quiet } = session;
         const all = [...session.participants.values()];
-        const state = { year, pilot, lost, slide, hash, seq };
+        // Durée écoulée plutôt qu'une heure : les horloges des appareils ne sont pas toutes justes
+        const state = { year, pilot, lost, slide, hash, seq, stage, quiet, elapsed: Date.now() - session.stageAt };
         const forAll = JSON.stringify({ message: CeremonyMessage.state, payload: state });
         const forAdmins = JSON.stringify({
             message: CeremonyMessage.state,

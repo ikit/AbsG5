@@ -75,7 +75,22 @@
           <i class="fas fa-music" /> Lancer la musique
         </button>
         <button
-          v-if="!isPilot"
+          v-if="canLaunch"
+          type="button"
+          class="is-main"
+          @click="launchOpen = true"
+        >
+          <i class="fas fa-play" /> Lancer la cérémonie
+        </button>
+        <button
+          v-if="live && isPilot && state.stage === 'video'"
+          type="button"
+          @click="$emit('stage', 'slides')"
+        >
+          <i class="fas fa-forward" /> Passer la vidéo
+        </button>
+        <button
+          v-if="!isPilot && !canLaunch"
           type="button"
           class="is-main"
           @click="askTake"
@@ -163,6 +178,64 @@
     </v-dialog>
 
     <v-dialog
+      v-model="launchOpen"
+      max-width="480"
+      :z-index="10100"
+    >
+      <v-card>
+        <v-card-title>Lancer la cérémonie ?</v-card-title>
+        <v-card-text class="text-body-1">
+          <p v-if="early">
+            <strong>L'heure prévue n'est pas encore passée.</strong>
+          </p>
+          Un décompte de 5 secondes puis la vidéo démarreront pour tout le monde, micros coupés.
+          Vous animerez ensuite les diapos.
+        </v-card-text>
+        <v-card-actions class="flex-wrap">
+          <v-btn @click="launchOpen = false">
+            Annuler
+          </v-btn>
+          <v-spacer />
+          <v-btn @click="launch(true)">
+            Sans la vidéo
+          </v-btn>
+          <v-btn
+            color="primary"
+            variant="flat"
+            @click="launch(false)"
+          >
+            Lancer
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog
+      v-model="resetOpen"
+      max-width="440"
+      :z-index="10200"
+    >
+      <v-card>
+        <v-card-text class="text-body-1">
+          Ramener tout le monde dans la salle d'attente ? Il faudra relancer la cérémonie depuis le début.
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn @click="resetOpen = false">
+            Annuler
+          </v-btn>
+          <v-btn
+            color="primary"
+            variant="flat"
+            @click="reset"
+          >
+            Revenir à la salle d'attente
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog
       v-model="detailsOpen"
       max-width="560"
       scrollable
@@ -213,6 +286,12 @@
           </v-table>
         </v-card-text>
         <v-card-actions>
+          <v-btn
+            v-if="live && isPilot && state.stage !== 'waiting'"
+            @click="resetOpen = true"
+          >
+            Revenir à la salle d'attente
+          </v-btn>
           <v-spacer />
           <v-btn @click="detailsOpen = false">
             Fermer
@@ -230,6 +309,10 @@ export default {
     state: { type: Object, required: true },
     isAdmin: { type: Boolean, default: false },
     isPilot: { type: Boolean, default: false },
+    /** Vrai pour la cérémonie en direct : seul le pilote change de diapo */
+    live: { type: Boolean, default: false },
+    /** Vrai avant l'heure prévue */
+    early: { type: Boolean, default: false },
     /** Vrai si la musique du slide affiché ne joue pas */
     musicBlocked: { type: Boolean, default: false },
     /** Vrai pendant la séquence en musique, qui fait avancer les diapos toute seule */
@@ -240,10 +323,12 @@ export default {
     /** Plein écran : les diapos seules, commandes réduites dans un coin */
     big: { type: Boolean, default: false }
   },
-  emits: ['mic', 'cam', 'join-call', 'toggle-big', 'prev', 'next', 'take', 'give', 'resume-music', 'stop-music', 'close'],
+  emits: ['mic', 'cam', 'join-call', 'toggle-big', 'prev', 'next', 'take', 'give', 'launch', 'stage', 'resume-music', 'stop-music', 'close'],
   data: () => ({
     confirmOpen: false,
     detailsOpen: false,
+    launchOpen: false,
+    resetOpen: false,
     // Absent sur iPhone, où une page web ne peut pas passer en plein écran
     fullscreenEnabled: !!document.fullscreenEnabled,
     notice: null,
@@ -262,7 +347,14 @@ export default {
       return this.others.filter(p => this.callUsers.has(p.userId)).length;
     },
     canNavigate() {
-      return !this.musicPlaying && (this.isPilot || !this.state.pilot);
+      if (this.musicPlaying) return false;
+      return this.live
+        ? this.isPilot && ['slides', 'finished'].includes(this.state.stage)
+        : this.isPilot || !this.state.pilot;
+    },
+    // Depuis la salle d'attente, sauf si un autre admin a déjà la main
+    canLaunch() {
+      return this.live && this.isAdmin && this.state.stage === 'waiting' && (this.isPilot || !this.state.pilot || this.state.lost);
     },
     // Tous les appareils sauf celui du pilote, ceux qui ne suivent pas en premier
     others() {
@@ -291,6 +383,10 @@ export default {
     }
   },
   watch: {
+    // Lancée entre-temps par un autre admin
+    canLaunch(can) {
+      if (!can) this.launchOpen = false;
+    },
     'state.pilot'(pilot, former) {
       if (pilot?.clientId === former?.clientId) return;
       this.confirmOpen = false;
@@ -308,7 +404,9 @@ export default {
   methods: {
     toggleMic() {
       if (this.call.muted) {
-        this.notify('Place à la musique : le micro reviendra après');
+        this.notify(['countdown', 'video'].includes(this.state.stage)
+          ? 'Place à la vidéo : le micro reviendra après'
+          : 'Place à la musique : le micro reviendra après');
         return;
       }
       this.$emit('mic', !this.call.mic);
@@ -328,6 +426,15 @@ export default {
     take() {
       this.confirmOpen = false;
       this.$emit('take');
+    },
+    launch(skipVideo) {
+      this.launchOpen = false;
+      this.$emit('launch', skipVideo);
+    },
+    reset() {
+      this.resetOpen = false;
+      this.detailsOpen = false;
+      this.$emit('stage', 'waiting');
     },
     give(participant) {
       this.detailsOpen = false;

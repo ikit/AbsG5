@@ -15,20 +15,23 @@
               <h2>{{ year }}</h2>
             </section>
 
-            <section>
-              <h3>Participation</h3>
-              <highcharts
-                ref="statsChart"
-                :options="stats.diag1"
-              />
-            </section>
-
             <section
               v-for="(slide, cidx) in slides"
               :key="cidx"
-              class="ceremony-slide-full"
+              :class="{ 'ceremony-slide-full': slide.type !== 'stats' }"
               :data-transition="slide.transition"
             >
+              <template v-if="slide.type === 'stats'">
+                <h3>Participation</h3>
+                <highcharts
+                  :ref="setStatsChart"
+                  :options="stats.diag1"
+                />
+              </template>
+              <CeremonyCustomSlide
+                v-if="slide.type === 'custom'"
+                :slide="slide"
+              />
               <div
                 v-if="slide.type === 'category'"
                 class="ceremony-slide-full category-slide"
@@ -309,14 +312,30 @@
             </section>
           </div>
         </div>
+
+        <!-- En direct : salle d'attente, puis décompte et vidéo, par-dessus les diapos -->
+        <CeremonyWaiting
+          v-if="live && (state.stage === 'waiting' || !canEnter)"
+          :remaining="live.start - now"
+          :open="canEnter"
+          :progress="preload"
+        />
+        <CeremonyIntro
+          v-if="live && canEnter && ['waiting', 'countdown', 'video'].includes(state.stage)"
+          ref="intro"
+          :stage="state.stage"
+          :stage-at="state.stageAt"
+          @ended="onIntroEnded()"
+          @failed="onIntroFailed()"
+        />
       </div>
 
       <CeremonyFaces
         v-if="inVisio"
         :call="call"
-        :pilot-id="live.pilot?.userId"
+        :pilot-id="state.pilot?.userId"
         :pip="big"
-        :pip-allowed="!musicSlide"
+        :pip-allowed="!silence"
         :backup-url="visio.backupUrl"
         class="ceremony__faces"
         @rejoin="joinVisio(call.cam)"
@@ -324,13 +343,15 @@
 
       <CeremonyBar
         ref="bar"
-        :state="live"
+        :state="state"
+        :live="!!live"
+        :early="!!live && now < live.start"
         :is-admin="isAdmin"
         :is-pilot="isPilot"
         :music-blocked="musicBlocked"
         :music-playing="musicPlaying"
         :call="inVisio ? call : null"
-        :can-join-call="visio.open && !inVisio"
+        :can-join-call="visio.open && !inVisio && !doorOpen"
         :big="big"
         @mic="visioCall.setMic($event)"
         @cam="visioCall.setCam($event)"
@@ -340,6 +361,8 @@
         @next="navigate(1)"
         @take="session.take()"
         @give="session.give($event)"
+        @launch="session.launch($event)"
+        @stage="session.sendStage($event)"
         @resume-music="playSlideMusic()"
         @stop-music="stopMusic()"
         @close="close()"
@@ -348,9 +371,10 @@
       <CeremonyDoor
         v-if="doorOpen"
         :name="user?.username ?? ''"
-        :pilot="live.pilot?.username"
-        @join="joinVisio($event)"
-        @skip="doorOpen = false"
+        :started="!!live && state.stage !== 'waiting'"
+        :visio="visio.open"
+        @join="enter(true, $event)"
+        @skip="enter(false)"
       />
     </div>
   </div>
@@ -365,14 +389,21 @@ import {Chart} from 'highcharts-vue';
 import Reveal from 'reveal.js';
 import store from '../../stores/helpers';
 import { loadMusicCues, MusicMixer, MusicSequence } from '../../middleware/CeremonyMusicHelper';
+import { fetchCeremonyLive } from '../../middleware/CeremonyLive';
 import { buildCeremonySlides, collectCeremonyAssets, applyLocalAssets, CREDITS_MUSIC_URL } from '../../middleware/CeremonySlidesHelper';
-import { localizeCeremonyAssets, revokeLocalAssets } from '../../middleware/CeremonyAssetCache';
+import { localizeCeremonyAssets, preloadCeremonyAssets, revokeLocalAssets } from '../../middleware/CeremonyAssetCache';
 import { CeremonySession } from '../../middleware/CeremonySession';
 import { CeremonyCall } from '../../middleware/CeremonyCall';
 import CeremonyDoor from '../../components/agpa/CeremonyDoor.vue';
 import CeremonyFaces from '../../components/agpa/CeremonyFaces.vue';
 import CeremonyBar from '../../components/agpa/CeremonyBar.vue';
+import CeremonyCustomSlide from '../../components/agpa/CeremonyCustomSlide.vue';
+import CeremonyIntro from '../../components/agpa/CeremonyIntro.vue';
+import CeremonyWaiting from '../../components/agpa/CeremonyWaiting.vue';
 import BadgeMedallion from '../../components/badges/BadgeMedallion.vue';
+
+// Diapos fixes avant celles de l'édition (le titre)
+const FIXED_SLIDES = 1;
 
 export default {
     name: "Ceremony",
@@ -381,8 +412,11 @@ export default {
         highcharts: Chart,
         BadgeMedallion,
         CeremonyBar,
+        CeremonyCustomSlide,
         CeremonyDoor,
-        CeremonyFaces
+        CeremonyFaces,
+        CeremonyIntro,
+        CeremonyWaiting
     },
     data: () => ({
         isLoading: false,
@@ -390,10 +424,15 @@ export default {
         slides: [],
         isAdmin: false,
         isPilot: false,
-        live: { pilot: null, lost: false, online: false, slide: null, seq: 0, participants: [] },
+        state: {
+            pilot: null, lost: false, online: false, slide: null, seq: 0, participants: [], stage: "waiting", stageAt: 0, quiet: false
+        },
+        // Cérémonie en direct (cf. CeremonyLive), ou null pour une ancienne cérémonie, que chacun revoit librement
+        live: null,
+        now: Date.now(),
+        preload: { done: 0, total: 0 },
         musicBlocked: false,
         musicPlaying: false,
-        musicSlide: false,
         // Visio (cf. CeremonyCall) : proposée par le serveur, état, et écran d'accueil
         visio: { open: false, backupUrl: null },
         call: null,
@@ -448,6 +487,24 @@ export default {
         ...mapState(["user"]),
         inVisio() {
             return !!this.call && this.call.status !== "idle";
+        },
+        // La salle d'attente est ouverte (à tout moment pour les admins, qui peuvent faire un essai)
+        canEnter() {
+            return !this.live || this.isAdmin || this.now >= this.live.openAt;
+        },
+        // Vidéo ou musique en cours : tous les micros sont coupés, et reviennent ensuite comme avant
+        silence() {
+            return (!!this.live && ["countdown", "video"].includes(this.state.stage)) || this.state.quiet || this.musicPlaying;
+        }
+    },
+    watch: {
+        silence() {
+            this.updateVisio();
+        },
+        canEnter(can) {
+            if (can && this.live && this.session) {
+                this.openDoor();
+            }
         }
     },
     mounted() {
@@ -455,10 +512,11 @@ export default {
         // La page ne défile pas pendant la cérémonie
         document.documentElement.classList.add("reveal-full-page");
         document.addEventListener("fullscreenchange", this.onFullscreenChange);
-        this.initView()
+        this.initView();
     },
     beforeUnmount() {
         this.closed = true;
+        clearInterval(this.clock);
         this.session?.stop();
         this.visioCall?.leave();
         this.mixer?.close();
@@ -471,7 +529,7 @@ export default {
         this.music?.sequence?.stop(0);
         this.creditsMusic?.stop(0);
         window.removeEventListener("keydown", this.onMusicKeydown, true);
-        revokeLocalAssets(this.localAssets);
+        this.localAssets?.forEach(revokeLocalAssets);
         this.deck?.destroy();
     },
     methods: {
@@ -481,15 +539,22 @@ export default {
             // Reset photos list
             this.photosGalery = [];
             this.photosGalleryIndex = 0;
-            Promise.all([axios.get(`/api/agpa/ceremony/${this.year}`), loadMusicCues()]).then(async ([response, cues]) => {
+            Promise.all([
+                axios.get(`/api/agpa/ceremony/${this.year}`),
+                loadMusicCues(),
+                this.initLive()
+            ]).then(async ([response, cues]) => {
                 const data = parseAxiosResponse(response);
                 let creditsMusicUrl = CREDITS_MUSIC_URL;
+                let assets = [];
                 if (data) {
                     const built = buildCeremonySlides(data, cues);
                     // Médias lus depuis le cache local quand la cérémonie a été préchargée (cf. CeremonyMenu)
-                    this.localAssets = await localizeCeremonyAssets(this.year, collectCeremonyAssets(built));
-                    applyLocalAssets(built, this.localAssets);
-                    creditsMusicUrl = this.localAssets.get(CREDITS_MUSIC_URL) ?? CREDITS_MUSIC_URL;
+                    assets = collectCeremonyAssets(built);
+                    const local = await localizeCeremonyAssets(this.year, assets);
+                    this.localAssets = [local];
+                    applyLocalAssets(built, local);
+                    creditsMusicUrl = local.get(CREDITS_MUSIC_URL) ?? CREDITS_MUSIC_URL;
 
                     this.stats.diag1.series = built.statsSeries;
                     this.slides = built.slides;
@@ -510,7 +575,9 @@ export default {
                     controls: false,
                     // Les diapos occupent leur cadre, et non toute la page (la visio est à côté)
                     embedded: true,
-                    keyboard: this.keyBindings(),
+                    // En direct, seul le pilote change de diapo : personne ne voit les résultats en avance
+                    keyboard: !this.live && this.keyBindings(),
+                    touch: !this.live,
                     // Pas de mode défilement sur téléphone : on y suit les diapos du pilote comme ailleurs
                     scrollActivationWidth: null
                 });
@@ -518,11 +585,12 @@ export default {
 
                 // On s'abonne aux événements
                 this.deck.on( 'slidechanged', event => {
-                    // Reflow du graphique Highcharts quand on arrive sur le slide des stats (index 1)
-                    if (event.indexh === 1 && this.$refs.statsChart) {
+                    const slide = this.slides[event.indexh - FIXED_SLIDES];
+                    // Reflow du graphique Highcharts quand on arrive sur le slide des stats
+                    if (slide?.type === "stats") {
                         // Attendre que le DOM soit mis à jour et que le slide soit visible
                         this.$nextTick(() => {
-                            const chart = this.$refs.statsChart.chart;
+                            const chart = this.statsChart?.chart;
                             if (chart) {
                                 chart.reflow();
                             }
@@ -534,11 +602,15 @@ export default {
                     }
                     if (this.leads()) {
                         // Arrivée sur le palmarès "Meilleur photographe" ou sur le générique : on lance la musique
-                        if (this.slides[event.indexh - 2]?.type === "bpThanks" || this.isCreditsSlide()) {
+                        if (slide?.type === "bpThanks" || this.isCreditsSlide()) {
                             this.playSlideMusic();
                         } else {
                             this.creditsMusic.stop();
                         }
+                    }
+                    // Dernière diapo : la cérémonie est terminée, chacun peut la revoir librement
+                    if (this.live && this.isPilot && this.state.stage === "slides" && this.deck.isLastSlide()) {
+                        this.session.sendStage("finished");
                     }
                     this.checkMusic();
                 });
@@ -549,6 +621,8 @@ export default {
                     cues: [],
                     endTime: Infinity,
                     onCue: () => {},
+                    // Fin de la musique : la famille retrouve ses micros
+                    onEnd: () => this.checkMusic(),
                     onBlocked: () => this.checkMusic()
                 });
                 this.creditsMusic.audio.addEventListener("loadedmetadata", () => {
@@ -566,7 +640,6 @@ export default {
                 // Le cadre change de taille quand on rejoint la visio ou qu'on passe en plein écran
                 this.stageObserver = new ResizeObserver(() => this.deck.layout());
                 this.stageObserver.observe(this.$refs.stage);
-                this.initVisio();
                 this.session = new CeremonySession({
                     year: this.year,
                     // Le jeton utilisé pour les appels à l'API (absent de user après la vérification de session)
@@ -574,7 +647,75 @@ export default {
                     onState: (state, former) => this.onLiveState(state, former)
                 });
                 this.session.start();
+                if (this.live) {
+                    this.openDoor();
+                    this.preloadAssets(assets);
+                } else {
+                    this.initVisio();
+                }
             });
+        },
+
+        // Cérémonie en direct ou à venir : on passe par la salle d'attente
+        async initLive() {
+            const live = await fetchCeremonyLive(this.year);
+            if (!live?.live || this.closed) {
+                return;
+            }
+            const tick = () => { this.now = Date.now() + live.offset; };
+            tick();
+            this.live = live;
+            this.clock = setInterval(tick, 500);
+        },
+
+        // Écran d'accueil : le clic pour entrer autorise aussi le son de la vidéo
+        async openDoor() {
+            if (!this.canEnter) {
+                return;
+            }
+            await this.initVisio();
+            this.doorOpen = !this.closed;
+        },
+
+        enter(visio, camera) {
+            this.$refs.intro?.unlock();
+            this.doorOpen = false;
+            if (visio) {
+                this.joinVisio(camera);
+            }
+        },
+
+        // Profite de l'attente pour charger les médias, puis les lit depuis l'appareil
+        async preloadAssets(urls) {
+            await preloadCeremonyAssets(this.year, urls, progress => { this.preload = progress; });
+            if (this.closed || this.state.stage !== "waiting") {
+                return;
+            }
+            const local = await localizeCeremonyAssets(this.year, urls);
+            if (this.closed) {
+                revokeLocalAssets(local);
+                return;
+            }
+            this.localAssets?.push(local);
+            applyLocalAssets({ slides: this.slides, credits: this.credits }, local);
+        },
+
+        setStatsChart(el) {
+            this.statsChart = el;
+        },
+
+        // Fin de la vidéo chez le pilote : les diapos s'ouvrent pour tout le monde
+        onIntroEnded() {
+            this.introEnded = true;
+            if (this.isPilot) {
+                this.session.sendStage("slides");
+            }
+        },
+
+        onIntroFailed() {
+            if (this.isPilot) {
+                this.$refs.bar?.notify("La vidéo ne se lit pas ici. « Passer la vidéo » ouvrira les diapos pour tout le monde.", 15000);
+            }
         },
 
         // Propose la visio si elle est ouverte (cérémonie de l'édition en cours)
@@ -582,7 +723,6 @@ export default {
             const response = await axios.get(`/api/agpa/ceremony/${this.year}/visio`).catch(() => null);
             if (response?.data?.open && !this.closed) {
                 this.visio = response.data;
-                this.doorOpen = true;
             }
         },
 
@@ -623,10 +763,10 @@ export default {
             }
         },
 
-        // Musique : diffusée par l'animateur, et les micros sont coupés pendant ce temps
+        // Musique : diffusée par l'animateur. Les micros sont coupés pendant la musique et la vidéo
         updateVisio() {
             this.visioCall?.shareMusic(this.isPilot && this.mixer ? this.mixer.track : null);
-            this.visioCall?.setMuted(this.isPilot ? this.musicPlaying : !!this.live.pilot && this.musicSlide);
+            this.visioCall?.setMuted(this.silence);
         },
 
         // Plein écran du navigateur quand il existe ; sinon (iPhone), les diapos occupent toute la page
@@ -652,10 +792,23 @@ export default {
         // Nouvel état reçu du serveur : changement de pilote ou de diapo, suivi des participants
         onLiveState(state, former) {
             const wasPilot = this.isPilot;
-            this.live = state;
+            this.state = state;
             this.isPilot = this.session.isPilot;
             if (!state.online) {
                 return;
+            }
+            if (this.live && state.stage !== former.stage) {
+                this.introEnded = false;
+                if (state.stage === "waiting" && former.online) {
+                    // Retour à la salle d'attente : on repart du début
+                    this.music?.sequence?.stop(0);
+                    this.releaseNavigation();
+                    this.deck.slide(0);
+                }
+            }
+            // Le pilote a repris la main après avoir vu la fin de la vidéo
+            if (this.isPilot && state.stage === "video" && this.introEnded) {
+                this.session.sendStage("slides");
             }
 
             // On suit la diapo du pilote. Celui qui reprend une cérémonie en cours s'aligne aussi dessus
@@ -669,17 +822,21 @@ export default {
                 this.creditsMusic.stop();
                 window.removeEventListener("keydown", this.onMusicKeydown, true);
                 this.musicPaused = false;
-                this.setNavigation(!state.pilot);
+                this.setNavigation(!state.pilot && !this.locked());
             } else if (!this.music?.sequence?.playing) {
-                this.setNavigation(true);
+                this.setNavigation(!this.locked());
             }
 
-            if (this.isPilot && !wasPilot) {
-                // Première prise de main : tout le monde vient sur la diapo du pilote
+            const starting = !!this.live && state.stage === "slides" && former.stage !== "slides";
+            if (this.isPilot && (!wasPilot || starting) && !this.beforeSlides()) {
+                // Première prise de main, ou début des diapos : tout le monde vient sur la diapo du pilote
                 if (state.slide === null) {
                     this.sendSlide();
                 }
-                this.playSlideMusic();
+                // Le podium se passe de musique une fois sa séquence terminée
+                if (this.currentSlide()?.type !== "bpPodium") {
+                    this.playSlideMusic();
+                }
             } else if (this.isPilot && !former.online) {
                 // Retour après une coupure : le pilote a pu changer de diapo entre-temps
                 this.sendSlide();
@@ -692,22 +849,37 @@ export default {
 
         // Vrai si cet appareil gère les diapos et la musique : pilote, ou admin qui revoit seul une cérémonie
         leads() {
-            return this.isPilot || (this.isAdmin && !this.live.pilot);
+            return this.isPilot || (this.isAdmin && !this.state.pilot && !this.live);
+        },
+
+        // En direct, avant l'arrivée des diapos
+        beforeSlides() {
+            return !!this.live && !["slides", "finished"].includes(this.state.stage);
+        },
+
+        // En direct, seul le pilote change de diapo, même s'il s'absente, jusqu'à la fin de la cérémonie
+        locked() {
+            return this.beforeSlides() || (!!this.live && !this.isPilot && this.state.stage !== "finished");
+        },
+
+        currentSlide() {
+            return this.slides[this.deck.getIndices().h - FIXED_SLIDES];
         },
 
         followSlide({ slide, hash }) {
-            // +2 : slides fixes du début (titre et participation)
             // La signature sert de secours si les diapos ne sont pas dans le même ordre sur cet appareil
-            const idx = this.slides[slide - 2]?.hash === hash ? -1 : this.slides.findIndex(s => s.hash === hash);
-            const target = idx > -1 ? idx + 2 : slide;
+            const idx = this.slides[slide - FIXED_SLIDES]?.hash === hash ? -1 : this.slides.findIndex(s => s.hash === hash);
+            const target = idx > -1 ? idx + FIXED_SLIDES : slide;
             if (this.deck.getIndices().h !== target) {
                 this.deck.slide(target, 0, 0);
             }
         },
 
         sendSlide() {
-            const { h } = this.deck.getIndices();
-            this.session.sendSlide(h, this.slides[h - 2]?.hash ?? "-");
+            // Rien à suivre tant que la cérémonie en direct n'en est pas aux diapos
+            if (!this.beforeSlides()) {
+                this.session.sendSlide(this.deck.getIndices().h, this.currentSlide()?.hash ?? "-");
+            }
         },
 
         setNavigation(enabled) {
@@ -716,7 +888,7 @@ export default {
 
         navigate(step) {
             // Pendant la musique, c'est elle qui fait avancer les diapos
-            if (this.music?.sequence?.playing) {
+            if (this.music?.sequence?.playing || this.locked()) {
                 return;
             }
             if (step > 0) {
@@ -728,19 +900,19 @@ export default {
 
         isCreditsSlide() {
             // Slide "Merci !" (juste après les slides générés)
-            return this.deck.getIndices().h === this.slides.length + 2;
+            return this.deck.getIndices().h === this.slides.length + FIXED_SLIDES;
         },
 
         // Repère musical du slide affiché, ou null s'il ne fait pas partie de la séquence musicale
         slideCue() {
-            return this.slides[this.deck.getIndices().h - 2]?.cue ?? null;
+            return this.currentSlide()?.cue ?? null;
         },
 
         // Lance la musique du slide affiché. En cours de séquence, elle reprend au début de ce slide
         playSlideMusic() {
             const cue = this.slideCue();
             if (cue !== null && this.music?.sequence && !this.music.sequence.playing) {
-                this.startMusic(this.slides[this.deck.getIndices().h - 2].type === "bpThanks" ? 0 : cue + 0.05);
+                this.startMusic(this.currentSlide().type === "bpThanks" ? 0 : cue + 0.05);
             } else if (this.isCreditsSlide() && !this.creditsMusic.playing) {
                 this.creditsMusic.start();
             }
@@ -750,11 +922,17 @@ export default {
         // Propose au pilote de lancer la musique si le slide affiché devrait en avoir
         checkMusic() {
             this.musicPlaying = !!this.music?.sequence?.playing;
-            this.musicSlide = this.slideCue() !== null;
-            this.musicBlocked = this.isPilot && (
-                (this.slideCue() !== null && !!this.music?.sequence && !this.music.sequence.playing) ||
+            // Sur le podium, la musique est terminée : l'animateur passe à la suite quand il le souhaite
+            const expected = this.slideCue() !== null && this.currentSlide().type !== "bpPodium";
+            this.musicBlocked = this.isPilot && !this.beforeSlides() && (
+                (expected && !!this.music?.sequence && !this.music.sequence.playing) ||
                 (this.isCreditsSlide() && !this.creditsMusic.playing)
             );
+            // Séquence du palmarès ou générique : les micros de tout le monde sont coupés
+            const quiet = this.musicPlaying || !!this.creditsMusic?.playing;
+            if (this.isPilot && quiet !== this.state.quiet) {
+                this.session.sendQuiet(quiet);
+            }
             this.updateVisio();
         },
 
@@ -764,15 +942,15 @@ export default {
                 audioUrl,
                 endTime,
                 cues: slides.map(s => s.cue),
-                // +2 : slides fixes du début (titre et participation)
-                onCue: idx => this.deck.slide(this.musicStart + idx + 2),
+                onCue: idx => this.deck.slide(this.musicStart + idx + FIXED_SLIDES),
                 onBlocked: () => {
                     this.releaseNavigation();
                     this.checkMusic();
                 },
+                // On reste sur le podium : la famille se reparle, et l'animateur passe à la suite
                 onEnd: () => {
                     this.releaseNavigation();
-                    this.deck.next();
+                    this.checkMusic();
                 }
             });
         },
@@ -810,10 +988,14 @@ export default {
         releaseNavigation() {
             this.musicPaused = false;
             window.removeEventListener("keydown", this.onMusicKeydown, true);
-            this.setNavigation(true);
+            this.setNavigation(!this.locked());
         },
 
         close() {
+            // Le pilote qui quitte pendant le générique a terminé la cérémonie
+            if (this.live && this.isPilot && this.state.stage === "slides" && this.isCreditsSlide()) {
+                this.session.sendStage("finished");
+            }
             // Les anciennes cérémonies s'ouvrent dans leur propre onglet ; sinon, retour au menu
             window.close();
             if (!window.closed) {

@@ -38,7 +38,7 @@ async function activeUserNames() {
  */
 export class CeremonyVisioService {
     /** Ouverture de la salle avant la cérémonie, fermeture après, et durée maximale d'une connexion */
-    static readonly OPEN_BEFORE = HOUR;
+    static readonly OPEN_BEFORE = HOUR / 2;
     static readonly OPEN_AFTER = 8 * HOUR;
     static readonly MAX_STAY = 5 * HOUR;
 
@@ -67,6 +67,21 @@ export class CeremonyVisioService {
             enabled,
             open: enabled && (await this.isOpen(year, isAdmin)),
             backupUrl: backup && /^https:\/\//.test(backup) ? backup : null
+        };
+    }
+
+    /**
+     * Où en est la cérémonie : ouverture de la salle d'attente, début, et direct en cours ou à venir
+     * @param finishedAt heure de fin de la cérémonie (un essai terminé avant l'heure ne compte pas)
+     */
+    async getLive(year: number, finishedAt: number | null) {
+        const { year: current, start } = await this.options.ceremony();
+        const now = this.options.now();
+        return {
+            live: year === current && now <= start + CeremonyVisioService.OPEN_AFTER && !(finishedAt >= start),
+            openAt: start - CeremonyVisioService.OPEN_BEFORE,
+            start,
+            now
         };
     }
 

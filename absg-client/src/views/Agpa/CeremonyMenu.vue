@@ -128,28 +128,34 @@
       </p>
       <Timer
         v-if="timerEnable && current.ceremonyDate"
-        ref="timer"
+        :key="current.ceremonyDate.getTime()"
         :end="current.ceremonyDate"
         style="margin: auto"
-        @completed="onTimerCompleted()"
       />
+      <!-- La cérémonie s'ouvre dans son propre onglet, d'abord en salle d'attente -->
       <div
-        v-else
-        class="text-center"
+        v-if="access !== 'soon' || isAdmin"
+        class="ceremony-menu__join"
       >
         <v-btn
+          v-if="access !== 'soon'"
           color="primary"
-          :disabled="!assetsReady"
-          :loading="!assetsReady"
-          @click="startCeremony()"
+          size="large"
+          :href="ceremonyUrl"
+          target="_blank"
         >
-          <v-icon
-            small
-            left
-          >
+          <v-icon start>
             fas fa-play
           </v-icon>
-          Lancer la cérémonie
+          {{ access === 'over' ? 'Revoir la cérémonie' : 'Rejoindre la cérémonie' }}
+        </v-btn>
+        <v-btn
+          v-else
+          variant="text"
+          :href="ceremonyUrl"
+          target="_blank"
+        >
+          Ouvrir la salle d'attente (admins)
         </v-btn>
       </div>
       <div class="ceremony-menu__preload">
@@ -179,14 +185,14 @@
           </v-btn>
         </template>
         <p v-else>
-          Vous êtes prêt pour la cérémonie
+          Tout est prêt sur votre appareil pour la cérémonie
         </p>
       </div>
     </v-card>
 
     <!-- Panneau annonce prochaine édition (Période Interlude: février à septembre) -->
     <v-card
-      v-if="!current.displayed && isInterludePeriod"
+      v-if="isInterludePeriod"
       :style="{
         margin: $vuetify.display.smAndDown ? '20px auto' : '40px auto',
         width: $vuetify.display.smAndDown ? '100%' : '600px',
@@ -227,10 +233,7 @@
       </p>
     </v-card>
 
-    <div
-      v-if="!current.displayed"
-      class="preloadInfo"
-    >
+    <div class="preloadInfo">
       <p v-if="timerEnable">
         Vous avez encore le temps... en attendant vous pouvez revoir les anciennes cérémonies :
       </p>
@@ -239,10 +242,7 @@
       </p>
     </div>
 
-    <v-container
-      v-if="!current.displayed"
-      fluid
-    >
+    <v-container fluid>
       <div class="ceremony-editions-grid">
         <a
           v-for="edition in formerEditions"
@@ -263,25 +263,6 @@
         </a>
       </div>
     </v-container>
-
-    <div :class="{ ceremony: current.displayed, hiddenCeremony: !current.displayed }">
-      <video
-        ref="video"
-        class="ceremony-menu__video"
-        width="100%"
-        height="100%"
-        controls
-        preload="auto"
-        @ended="openCeremonySlideShow()"
-      >
-        <!-- TODO: Restaurer après migration - fichier manquant -->
-        <!-- <source
-          src="/files/agpa/intro.mp4"
-          type="video/mp4"
-        > -->
-        Your browser does not support the video tag.
-      </video>
-    </div>
   </v-container>
 </template>
 
@@ -294,6 +275,7 @@ import { parseAxiosResponse } from '../../middleware/CommonHelper';
 import Timer from '../../components/Timer.vue';
 import { loadMusicCues } from '../../middleware/CeremonyMusicHelper';
 import { buildCeremonySlides, collectCeremonyAssets } from '../../middleware/CeremonySlidesHelper';
+import { ceremonyAccess, fetchCeremonyLive } from '../../middleware/CeremonyLive';
 import { preloadCeremonyAssets } from '../../middleware/CeremonyAssetCache';
 
 export default {
@@ -304,19 +286,20 @@ export default {
     },
     data: () => ({
         isLoading: false,
-        timerEnable: true, // par défaut on l'affich pour éviter les probleme d'init avec le DOM
+        isAdmin: false,
+        now: Date.now(),
+        clock: null,
+        live: null, // où en est la cérémonie (cf. CeremonyLive)
         // Préchargement des médias de la cérémonie
         assetsReady: false,
         preloadDone: 0,
         preloadTotal: 0,
         preloadFailed: 0,
         preloadYear: null,
-        pendingStart: false,
 
         formerEditions: [],
         current: {
-            ceremonyDate: null,
-            displayed: false
+            ceremonyDate: null
         },
 
         // Debug mode
@@ -330,6 +313,22 @@ export default {
             'agpaMeta',
             'user'
         ]),
+
+        ceremonyUrl() {
+            return `/agpa/ceremony/${this.agpaMeta?.year}`;
+        },
+
+        // Ce qu'on propose à la famille : attendre, rejoindre la salle d'attente, ou revoir la cérémonie
+        access() {
+            if (this.debugMode && this.debugPhase) {
+                return this.debugPhase === 'phase5' ? 'over' : 'soon';
+            }
+            return this.live ? ceremonyAccess(this.live, this.now) : (this.timerEnable ? 'soon' : 'started');
+        },
+
+        timerEnable() {
+            return !this.current.ceremonyDate || this.now + (this.live?.offset ?? 0) < this.current.ceremonyDate.getTime();
+        },
 
         isInterludePeriod() {
             // En mode debug, vérifier si on est en période interlude
@@ -355,13 +354,6 @@ export default {
         }
     },
     watch: {
-        // Fin du compte à rebours avant la fin du préchargement : on lance la cérémonie dès que tout est en cache
-        assetsReady(ready) {
-            if (ready && this.pendingStart) {
-                this.pendingStart = false;
-                this.startCeremony();
-            }
-        },
         'settings': function () {
             if (this.agpaMeta && this.settings) {
                 setTimeout(() => this.resetTimer());
@@ -374,6 +366,9 @@ export default {
         }
     },
     mounted() {
+        this.clock = setInterval(() => { this.now = Date.now(); }, 1000);
+        // De retour de la cérémonie, ouverte dans un autre onglet
+        window.addEventListener('focus', this.refreshLive);
         this.isAdmin = this.user?.roles?.find(e => e === "admin") !== undefined;
 
         // Activer le mode debug si URL contient ?debug=true (pour les admins uniquement)
@@ -407,7 +402,17 @@ export default {
             store.commit("onError", err);
         });
     },
+    beforeUnmount() {
+        clearInterval(this.clock);
+        window.removeEventListener('focus', this.refreshLive);
+    },
     methods: {
+        async refreshLive() {
+            if (this.agpaMeta) {
+                this.live = await fetchCeremonyLive(this.agpaMeta.year) ?? this.live;
+            }
+        },
+
         resetTimer() {
             if (!this.agpaMeta) return;
 
@@ -416,57 +421,17 @@ export default {
             const boundaries = Array.isArray(this.agpaMeta.boudaries) ? this.agpaMeta.boudaries : [];
             if (boundaries[3]) {
                 this.current.ceremonyDate = new Date(boundaries[3].endDate);
-                this.timerEnable = new Date() < this.current.ceremonyDate;
             }
 
             // Une seule fois par édition (resetTimer est rappelé à chaque mise à jour des settings)
             if (this.preloadYear !== this.agpaMeta.year) {
+                this.refreshLive();
                 this.preloadCeremony();
             }
         },
 
-        onTimerCompleted() {
-            this.timerEnable = false;
-            if (this.assetsReady) {
-                this.startCeremony();
-            } else {
-                this.pendingStart = true;
-            }
-        },
-
-        startCeremony() {
-            if (!this.assetsReady) {
-                return;
-            }
-            // Impossible de lancer la cérémonie avant l'heure (sauf simulation admin)
-            if (!this.debugMode && (!this.current.ceremonyDate || new Date() < this.current.ceremonyDate)) {
-                return;
-            }
-            if (this.$refs.timer) {
-                this.$refs.timer.stop();
-            }
-
-            // Vérifier si la vidéo d'intro a une source
-            const video = this.$refs.video;
-            if (video && video.src && video.src.length > 0) {
-                // La vidéo d'intro est disponible, la lancer avec fondu au noir
-                this.current.displayed = true;
-                video.play();
-            } else {
-                // Pas de vidéo d'intro, rediriger directement vers la cérémonie
-                this.openCeremonySlideShow();
-            }
-        },
-
-        openCeremonySlideShow() {
-            this.$refs.video.pause();
-            // Rediriger vers la page de cérémonie (plein écran) via le router
-            this.$router.push(`/agpa/ceremony/${this.agpaMeta.year}`);
-        },
-
-        // Met en cache les médias de la cérémonie (photos, avatars, coupes, musiques) : le bouton
-        // "Lancer la cérémonie" reste désactivé tant que ce n'est pas terminé
-        // TODO: ajouter la vidéo d'intro (/files/agpa/intro.mp4) quand elle sera restaurée
+        // Met en cache les médias de la cérémonie (photos, avatars, coupes, musiques). La salle d'attente
+        // prend le relais si ce n'est pas terminé, et charge la vidéo d'introduction
         async preloadCeremony() {
             const year = this.agpaMeta.year;
             this.preloadYear = year;
@@ -512,14 +477,10 @@ export default {
                 // Période 1: Nouvelle édition (phases 1-4: octobre à cérémonie)
                 // Simuler qu'on est le 15 novembre avec cérémonie dans 1 mois
                 this.current.ceremonyDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-                this.timerEnable = true;
-                this.current.displayed = false;
             } else if (phase === 'phase5') {
                 // Période 2: Post-cérémonie (phase 5: de fin cérémonie à fin janvier)
                 // Simuler qu'on est en janvier, cérémonie passée
                 this.current.ceremonyDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-                this.timerEnable = false;
-                this.current.displayed = false;
             } else if (phase === 'interlude') {
                 // Période 3: Interlude (février à septembre)
                 // Simuler qu'on est en mars, cérémonie très loin dans le futur (octobre prochain)
@@ -529,8 +490,6 @@ export default {
                     nextOctober.setFullYear(currentYear + 1);
                 }
                 this.current.ceremonyDate = nextOctober;
-                this.timerEnable = true;
-                this.current.displayed = false;
             }
         }
     }
@@ -590,50 +549,16 @@ export default {
   }
 }
 
-.hiddenCeremony {
-    display: none;
-}
-.ceremony {
-    opacity:0;
-    position: fixed;
-    overflow: hidden;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: #000;
-    z-index: 10000;
-    -moz-animation: anim 3s linear forwards;
-    -webkit-animation: anim 3s linear forwards;
-    -o-animation: anim 3s linear forwards;
-    -ms-animation: anim 3s linear forwards;
-    animation: anim 3s linear forwards;
-}
-@-moz-keyframes anim {
-   0%  {opacity:0;}
-   100% {opacity:1;}
-}
-@-webkit-keyframes anim {
-   0%  {opacity:0;}
-   100% {opacity:1;}
-}
-@-o-keyframes anim {
-   0%  {opacity:0;}
-   100% {opacity:1;}
-}
-@-ms-keyframes anim {
-   0%  {opacity:0;}
-   100% {opacity:1;}
-}
-@keyframes anim {
-   0%  {opacity:0;}
-   100% {opacity:1;}
-}
 .ceremony-menu__debug-hint {
     margin-top: 10px;
     font-size: 0.8em;
     text-align: center;
     opacity: 0.7;
+}
+
+.ceremony-menu__join {
+    margin-top: 20px;
+    text-align: center;
 }
 
 .ceremony-menu__preload {
@@ -650,10 +575,6 @@ export default {
 
 .ceremony-menu__preload-warning {
     color: rgb(var(--v-theme-warning));
-}
-
-.ceremony-menu__video {
-    margin: auto;
 }
 
 .preloadInfo {

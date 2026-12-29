@@ -55,6 +55,24 @@ describe('CeremonySession', () => {
     expect(onState).toHaveBeenCalledTimes(1)
   })
 
+  it('situe le début de l\'étape à l\'horloge de l\'appareil', () => {
+    receive({ year: 2026, pilot: null, stage: 'video', elapsed: 4000 })
+    expect(session.state.stage).toBe('video')
+    expect(performance.now() - session.state.stageAt).toBeGreaterThanOrEqual(4000)
+    expect(performance.now() - session.state.stageAt).toBeLessThan(4500)
+  })
+
+  it('lance la cérémonie, change d\'étape et coupe les micros', () => {
+    session.launch(true)
+    session.sendStage('slides')
+    session.sendQuiet(true)
+    expect(sent.slice(1)).toEqual([
+      { message: 'ceremonyLaunch', payload: { skipVideo: true } },
+      { message: 'ceremonyStage', payload: { stage: 'slides' } },
+      { message: 'ceremonyQuiet', payload: { quiet: true } }
+    ])
+  })
+
   it('n\'envoie rien si la liaison est coupée', () => {
     window.$socket.readyState = WebSocket.CLOSED
     session.take()

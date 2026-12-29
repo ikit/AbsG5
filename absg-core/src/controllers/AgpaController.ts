@@ -14,6 +14,7 @@ import {
 import { AgpaPhoto, User } from "../entities";
 import { agpaService, AgpaAlgorithmVersion } from "../services/AgpaService";
 import { agpaBadgeService } from "../services/AgpaBadgeService";
+import { ceremonySessionService } from "../services/CeremonySessionService";
 import { ceremonyVisioService } from "../services/CeremonyVisioService";
 import { getMetaData, getLastStartedEdition } from "../middleware/agpaCommonHelpers";
 import { AppDataSource } from "../data-source";
@@ -179,6 +180,14 @@ export class AgpaController {
     @Get("/ceremony/:year([0-9]{4})")
     getCeremony(@Param("year") year: number) {
         return agpaService.getCeremonyData(year);
+    }
+
+    /**
+     * Indique si la cérémonie est en direct (ou à venir), et quand ouvre sa salle d'attente
+     */
+    @Get("/ceremony/:year([0-9]{4})/live")
+    getCeremonyLive(@Param("year") year: number) {
+        return ceremonyVisioService.getLive(year, ceremonySessionService.getFinishedAt(year));
     }
 
     /**

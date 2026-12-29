@@ -46,7 +46,7 @@ const until = (check: () => unknown) => vi.waitFor(() => { if (!check()) throw n
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 function start(options = {}) {
-  service = new CeremonySessionService({ authenticate, pingDelay: 1000, lostDelay: 60, releaseDelay: 5000, broadcastDelay: 5, ...options })
+  service = new CeremonySessionService({ authenticate, pingDelay: 1000, lostDelay: 60, releaseDelay: 5000, broadcastDelay: 5, countdownDelay: 40, ...options })
   server = new WebSocketServer({ port: 0 })
   service.initService(server)
 }
@@ -247,6 +247,118 @@ describe('CeremonySessionService', () => {
     marc.ws.terminate()
     await until(() => jeanne.state.lost)
     await until(() => jeanne.state.pilot === null)
+  })
+
+  describe('en direct', () => {
+    const launched = async (stage = 'video') => {
+      const marc = await open('marc')
+      const lucie = await open('lucie')
+      const jeanne = await open('jeanne')
+      await until(() => marc.state && lucie.state && jeanne.state)
+      marc.send('ceremonyLaunch', { skipVideo: stage === 'slides' })
+      await until(() => [marc, lucie, jeanne].every(c => c.state.stage === stage))
+      return { marc, lucie, jeanne }
+    }
+
+    it('ne démarre que si un admin la lance, avec un décompte puis la vidéo', async () => {
+      const marc = await open('marc')
+      const jeanne = await open('jeanne')
+      await until(() => marc.state && jeanne.state)
+      expect(jeanne.state).toMatchObject({ stage: 'waiting', quiet: false })
+      jeanne.send('ceremonyLaunch')
+      await pause(60)
+      expect(marc.state.stage).toBe('waiting')
+      marc.send('ceremonyLaunch')
+      await until(() => jeanne.state.stage === 'countdown')
+      expect(jeanne.state.pilot.username).toBe('Marc')
+      await until(() => jeanne.state.stage === 'video')
+      // Seul le pilote passe aux diapos
+      jeanne.send('ceremonyStage', { stage: 'slides' })
+      await pause(20)
+      expect(marc.state.stage).toBe('video')
+      marc.send('ceremonyStage', { stage: 'slides' })
+      await until(() => jeanne.state.stage === 'slides')
+    })
+
+    it('peut être lancée sans la vidéo, mais pas à la place de celui qui anime', async () => {
+      const marc = await open('marc')
+      const lucie = await open('lucie')
+      await until(() => marc.state && lucie.state)
+      marc.send('ceremonyTake')
+      await until(() => lucie.state.pilot)
+      lucie.send('ceremonyLaunch')
+      await pause(60)
+      expect(marc.state.stage).toBe('waiting')
+      marc.send('ceremonyLaunch', { skipVideo: true })
+      await until(() => lucie.state.stage === 'slides')
+    })
+
+    it('indique à un retardataire où en est la vidéo', async () => {
+      await launched()
+      await pause(60)
+      const late = await open('jeanne', { clientId: 'jeanne-page-2' })
+      await until(() => late.state)
+      expect(late.state.stage).toBe('video')
+      expect(late.state.elapsed).toBeGreaterThanOrEqual(50)
+    })
+
+    it('coupe les micros à la demande du pilote seulement, et les rend s\'il ne répond plus', async () => {
+      const { marc, lucie, jeanne } = await launched('slides')
+      lucie.send('ceremonyQuiet', { quiet: true })
+      await pause(20)
+      expect(jeanne.state.quiet).toBe(false)
+      marc.send('ceremonyQuiet', { quiet: true })
+      await until(() => jeanne.state.quiet)
+      marc.ws.terminate()
+      await until(() => jeanne.state.lost)
+      expect(jeanne.state.quiet).toBe(false)
+    })
+
+    it('rend les micros quand un autre admin prend la main', async () => {
+      const { marc, lucie, jeanne } = await launched('slides')
+      marc.send('ceremonyQuiet', { quiet: true })
+      await until(() => jeanne.state.quiet)
+      lucie.send('ceremonyTake')
+      await until(() => jeanne.state.pilot.username === 'Lucie')
+      expect(jeanne.state.quiet).toBe(false)
+    })
+
+    it('reste à sa diapo si le pilote part, ou si tout le monde part', async () => {
+      const { marc, lucie, jeanne } = await launched('slides')
+      marc.slide(12)
+      await until(() => jeanne.state.slide === 12)
+      marc.send('ceremonyLeave')
+      await until(() => jeanne.state.pilot === null)
+      expect(jeanne.state).toMatchObject({ stage: 'slides', slide: 12 })
+      lucie.send('ceremonyLeave')
+      jeanne.send('ceremonyLeave')
+      await pause(20)
+      const back = await open('marc', { clientId: 'marc-page-2' })
+      await until(() => back.state)
+      expect(back.state).toMatchObject({ stage: 'slides', slide: 12 })
+    })
+
+    it('oublie un essai abandonné', async () => {
+      service.stop(); server.close()
+      start({ emptyDelay: 20 })
+      const { marc, lucie, jeanne } = await launched('slides')
+      for (const c of [marc, lucie, jeanne]) c.send('ceremonyLeave')
+      await pause(80)
+      const back = await open('jeanne', { clientId: 'jeanne-page-2' })
+      await until(() => back.state)
+      expect(back.state.stage).toBe('waiting')
+    })
+
+    it('retient la fin de la cérémonie, sauf retour à la salle d\'attente', async () => {
+      const { marc, jeanne } = await launched('slides')
+      expect(service.getFinishedAt(2026)).toBeNull()
+      marc.send('ceremonyStage', { stage: 'finished' })
+      await until(() => jeanne.state.stage === 'finished')
+      expect(service.getFinishedAt(2026)).toBeGreaterThan(0)
+      marc.send('ceremonyStage', { stage: 'waiting' })
+      await until(() => jeanne.state.stage === 'waiting')
+      expect(service.getFinishedAt(2026)).toBeNull()
+    })
   })
 
   it('détecte un pilote muet dont la connexion n\'est pas fermée', async () => {

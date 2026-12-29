@@ -2,6 +2,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   buildCeremonySlides, stableShuffle, collectCeremonyAssets, applyLocalAssets, CREDITS_MUSIC_URL, CEREMONY_BACKGROUND_URL
 } from '../../src/middleware/CeremonySlidesHelper'
+import { buildCustomSlides } from '../../src/middleware/CeremonyCustomSlides'
+import { ceremonyAccess } from '../../src/middleware/CeremonyLive'
 import { preloadCeremonyAssets, localizeCeremonyAssets } from '../../src/middleware/CeremonyAssetCache'
 
 const photo = (userId, i, award) => ({
@@ -22,7 +24,7 @@ describe('buildCeremonySlides', () => {
   it('construit catégories, photos, délibération et récompenses', () => {
     const { slides, credits, music } = buildCeremonySlides(data, null)
     expect(slides.map(s => s.type)).toEqual([
-      'category', 'photo', 'photo', 'photo', 'awardWaiting', 'photoAward', 'photoAward',
+      'stats', 'category', 'photo', 'photo', 'photo', 'awardWaiting', 'photoAward', 'photoAward',
       'category', 'bestAuthorWaiting', 'bestAuthorAward'
     ])
     expect(credits).toHaveLength(3)
@@ -30,6 +32,57 @@ describe('buildCeremonySlides', () => {
     expect(slides.every(s => typeof s.hash === 'string')).toBe(true)
     // Les données d'origine ne sont pas modifiées
     expect(data.authors.map(a => a.userId)).toEqual([1, 2, 3])
+  })
+})
+
+describe('diapos propres à une édition', () => {
+  const title = { template: 'title', title: 'Bonjour' }
+  const photoSlide = { template: 'photo', steps: true, question: 'Qui ?', photo: '2024/a.jpg', caption: 'A', userId: 7, cup: -3 }
+  const types = extras => buildCeremonySlides(data, null, { 2025: extras }).slides.map(s => s.type)
+
+  it('se placent avant la participation et après le palmarès', () => {
+    const usual = types({})
+    expect(types({ intro: [title] })).toEqual(['custom', ...usual])
+    expect(types({ outro: [title] })).toEqual([...usual, 'custom'])
+    expect(types({ intro: [title], outro: [title] })).toEqual(['custom', ...usual, 'custom'])
+    // Une autre édition n'est pas concernée
+    expect(buildCeremonySlides(data, null, { 2024: { intro: [title] } }).slides.map(s => s.type)).toEqual(usual)
+  })
+
+  it('font une diapo par étape, synchronisable et préchargée', () => {
+    const built = buildCeremonySlides(data, null, { 2025: { intro: [photoSlide, { ...title }, { ...title }] } })
+    const custom = built.slides.filter(s => s.type === 'custom')
+    expect(custom.map(s => s.step)).toEqual([0, 1, 0, 0])
+    expect(custom.map(s => s.transition)).toEqual(['fade', 'none', 'fade', 'fade'])
+    expect(new Set(built.slides.map(s => s.hash)).size).toBe(built.slides.length)
+    expect(collectCeremonyAssets(built)).toEqual(expect.arrayContaining([
+      '/files/agpa/2024/mini/a.jpg', '/files/avatars/007.png', '/img/agpa/cupesMaxi/c-3.png'
+    ]))
+  })
+
+  it('n\'ont qu\'une étape sans l\'option steps', () => {
+    const items = [{ value: '1', label: 'a' }, { value: '2', label: 'b' }]
+    const count = steps => buildCustomSlides(2030, 'intro', { 2030: { intro: [{ template: 'stats', items, steps }] } }).length
+    expect(count(false)).toBe(1)
+    expect(count(true)).toBe(2)
+  })
+
+  it('présentent la rétrospective en 2026 seulement', () => {
+    const slides = buildCustomSlides(2026, 'intro')
+    expect(slides[0]).toMatchObject({ template: 'title', title: 'Rétrospective' })
+    expect(slides.filter(s => s.number).map(s => s.number)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1])
+    expect(slides).toHaveLength(32)
+    expect(buildCustomSlides(2025, 'intro')).toEqual([])
+    expect(buildCustomSlides(2027, 'intro')).toEqual([])
+  })
+})
+
+describe('ceremonyAccess', () => {
+  it('ouvre la salle d\'attente avant l\'heure, à l\'horloge du serveur', () => {
+    const live = { live: true, openAt: 1000, start: 2000, offset: 100 }
+    expect([800, 900, 1899, 1900].map(now => ceremonyAccess(live, now))).toEqual(['soon', 'open', 'open', 'started'])
+    expect(ceremonyAccess({ ...live, live: false }, 1900)).toBe('over')
+    expect(ceremonyAccess(null, 0)).toBe('over')
   })
 })
 
@@ -73,8 +126,8 @@ describe('applyLocalAssets', () => {
     const built = buildCeremonySlides(data, null)
     const hashes = built.slides.map(s => s.hash)
     applyLocalAssets(built, new Map([['/files/avatars/001.png', 'blob:a1'], ['/img/agpa/cupesMaxi/c1.png', 'blob:c1']]))
-    expect(built.slides[0].cupUrl).toBe('blob:c1')
-    expect(built.slides[7].cupUrl).toBe('/img/agpa/cupesMaxi/c-1.png')
+    expect(built.slides[1].cupUrl).toBe('blob:c1')
+    expect(built.slides[8].cupUrl).toBe('/img/agpa/cupesMaxi/c-1.png')
     expect(built.credits.find(c => c.userId === 1).avatar).toBe('blob:a1')
     expect(built.slides.find(s => s.type === 'bestAuthorAward').avatar).toBe('blob:a1')
     // La signature des slides (synchronisation entre participants) ne dépend pas des url locales

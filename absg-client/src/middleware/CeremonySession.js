@@ -1,7 +1,9 @@
 // Suivi en direct d'une cérémonie AGPA (cf. absg-core/src/services/CeremonySessionService.ts) :
 // un seul admin pilote les diapos à la fois, les autres appareils suivent.
 
-const NO_SESSION = { pilot: null, lost: false, slide: null, hash: "-", seq: 0, participants: [] };
+const NO_SESSION = {
+    pilot: null, lost: false, slide: null, hash: "-", seq: 0, participants: [], stage: "waiting", elapsed: 0, quiet: false
+};
 
 const newClientId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
 
@@ -16,13 +18,15 @@ export class CeremonySession {
         this.token = token;
         this.onState = onState;
         this.clientId = newClientId();
-        this.state = { ...NO_SESSION, online: false };
+        this.state = { ...NO_SESSION, stageAt: 0, online: false };
         this.onOpen = () => this.join();
         this.onClose = () => this.update({ online: false });
         this.onMessage = event => {
             const { message, payload } = event.detail ?? {};
             if (message === "ceremonyState" && payload?.year === this.year) {
-                this.update({ ...NO_SESSION, ...payload, online: true });
+                // Début de l'étape en cours, à l'horloge de cet appareil
+                const stageAt = performance.now() - (payload.elapsed ?? 0);
+                this.update({ ...NO_SESSION, ...payload, stageAt, online: true });
             }
         };
     }
@@ -60,6 +64,21 @@ export class CeremonySession {
 
     sendSlide(slide, hash) {
         this.send("ceremonySlide", { slide, hash });
+    }
+
+    /** Lance la cérémonie pour tout le monde */
+    launch(skipVideo) {
+        this.send("ceremonyLaunch", { skipVideo });
+    }
+
+    /** Passe à une autre étape : "slides", "finished", ou "waiting" pour revenir à la salle d'attente */
+    sendStage(stage) {
+        this.send("ceremonyStage", { stage });
+    }
+
+    /** Coupe les micros de tout le monde pendant la musique, ou les rend */
+    sendQuiet(quiet) {
+        this.send("ceremonyQuiet", { quiet });
     }
 
     /** Confirme que la diapo courante du pilote est affichée sur cet appareil */

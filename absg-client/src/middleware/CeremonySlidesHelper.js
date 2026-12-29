@@ -1,6 +1,7 @@
 import md5 from "md5";
 import { padNumber } from './CommonHelper';
 import { buildMusicSlides } from './CeremonyMusicHelper';
+import { buildCustomSlides } from './CeremonyCustomSlides';
 
 const avatarUrl = userId => `/files/avatars/${padNumber(userId, 3)}.png`;
 const photoUrl = photo => `/files/agpa/${photo.year}/mini/${photo.filename}`;
@@ -25,10 +26,12 @@ export function stableShuffle(items, key) {
  * Construit les slides de la cérémonie à partir des données de l'édition
  * @param data les données de la cérémonie (/api/agpa/ceremony/:year)
  * @param cues le découpage de la musique du palmarès "Meilleur photographe" (ou null)
+ * @param extras les diapos propres à certaines éditions (cf. src/ceremonies)
  * @return { slides, credits, music, musicStart, statsSeries }
  */
-export function buildCeremonySlides(data, cues) {
-    let slides = [];
+export function buildCeremonySlides(data, cues, extras) {
+    // Diapos propres à l'édition, puis graphique de participation
+    let slides = [...buildCustomSlides(data.year, "intro", extras), { type: "stats" }];
     let music = null;
     let musicStart = null;
 
@@ -115,6 +118,8 @@ export function buildCeremonySlides(data, cues) {
             slides = slides.concat(awards);
         }
     }
+
+    slides = slides.concat(buildCustomSlides(data.year, "outro", extras));
 
     // Générique de fin : tous les participants, dans le désordre
     const credits = stableShuffle(data.authors, a => `${data.year}-${a.userId}`)

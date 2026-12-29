@@ -12,6 +12,21 @@
       />
     </div>
 
+    <!-- Pas de résultats avant la remise des prix : la cérémonie peut commencer un peu en retard -->
+    <nav
+      v-else-if="isLive"
+      class="p5-links"
+      aria-label="Suivre la cérémonie"
+    >
+      <LinkCard
+        :href="`/agpa/ceremony/${year}`"
+        icon="fas fa-tv"
+        title="Rejoindre la cérémonie"
+        desc="Les résultats s'afficheront ici une fois la cérémonie terminée."
+        featured
+      />
+    </nav>
+
     <template v-else-if="hasResults">
       <!-- Grands prix -->
       <h2 class="p5__heading">
@@ -44,6 +59,7 @@
     </template>
 
     <nav
+      v-if="!isLoading && !isLive"
       class="p5-links"
       aria-label="Après la cérémonie"
     >
@@ -75,6 +91,7 @@
 import axios from 'axios';
 import { mapState } from '../../stores/helpers';
 import store from '../../stores/helpers';
+import { fetchCeremonyLive } from '../../middleware/CeremonyLive';
 
 import GrandsPrix from './components/GrandsPrix.vue';
 import LaureatCard from './components/LaureatCard.vue';
@@ -102,6 +119,7 @@ export default {
     store,
     data: () => ({
         isLoading: false,
+        isLive: false,
         ceremony: null,
         photographerPoints: null
     }),
@@ -157,11 +175,27 @@ export default {
         } else {
             store.dispatch('initAGPA');
         }
+        window.addEventListener('focus', this.onFocus);
+    },
+    beforeUnmount() {
+        window.removeEventListener('focus', this.onFocus);
     },
     methods: {
-        refresh() {
+        async refresh() {
             axios.get(`/api/agpa/close-edition`);
-            this.loadResults();
+            this.isLoading = !this.ceremony;
+            this.isLive = !!(await fetchCeremonyLive(this.year))?.live;
+            if (this.isLive) {
+                this.isLoading = false;
+            } else {
+                this.loadResults();
+            }
+        },
+        // De retour de la cérémonie, ouverte dans un autre onglet
+        onFocus() {
+            if (this.isLive) {
+                this.refresh();
+            }
         },
         loadResults() {
             const year = this.year;

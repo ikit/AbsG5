@@ -55,6 +55,15 @@
       aria-label="Suivre la cérémonie"
     >
       <LinkCard
+        v-if="canJoin"
+        :href="`/agpa/ceremony/${agpaMeta.year}`"
+        icon="fas fa-tv"
+        title="Rejoindre la cérémonie"
+        desc="La salle d'attente est ouverte : retrouvez la famille avant le début."
+        featured
+      />
+      <LinkCard
+        v-else
         to="/agpa/ceremony"
         icon="fas fa-tv"
         title="Suivre la cérémonie en direct"
@@ -86,6 +95,7 @@ import { mapState } from '../../stores/helpers';
 import { format } from 'date-fns';
 import { fr } from "date-fns/locale";
 import store from '../../stores/helpers';
+import { ceremonyAccess, fetchCeremonyLive } from '../../middleware/CeremonyLive';
 
 import LinkCard from './components/LinkCard.vue';
 import PhaseHeader from './components/PhaseHeader.vue';
@@ -101,6 +111,7 @@ export default {
     data: () => ({
         now: Date.now(),
         timer: null,
+        live: null, // où en est la cérémonie (cf. CeremonyLive)
         visioEnabled: false
     }),
     computed: {
@@ -111,6 +122,9 @@ export default {
         ceremony() {
             const b = this.agpaMeta && Array.isArray(this.agpaMeta.boudaries) ? this.agpaMeta.boudaries[3] : null;
             return b ? new Date(b.endDate) : null;
+        },
+        canJoin() {
+            return ['open', 'started'].includes(ceremonyAccess(this.live, this.now));
         },
         ceremonyDate() {
             return this.ceremony ? format(this.ceremony, "EEEE d MMMM 'à' HH'h'mm", { locale: fr }) : "";
@@ -145,6 +159,7 @@ export default {
             immediate: true,
             async handler(year) {
                 if (year) {
+                    fetchCeremonyLive(year).then(live => { this.live = live; });
                     const response = await axios.get(`/api/agpa/ceremony/${year}/visio`).catch(() => null);
                     this.visioEnabled = !!response?.data?.enabled;
                 }

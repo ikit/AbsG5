@@ -9,32 +9,37 @@
         alt=""
       >
       <h1>La cérémonie est ouverte</h1>
-      <p>Bonjour {{ name }}. {{ pilot ? `${pilot} anime la cérémonie.` : 'Elle va bientôt commencer.' }}</p>
+      <p>Bonjour {{ name }}. {{ started ? 'Elle a déjà commencé, entrez vite !' : 'Elle va bientôt commencer.' }}</p>
       <button
         type="button"
         class="door__main"
-        @click="$emit('join', true)"
+        @click="$emit(visio ? 'join' : 'skip', true)"
       >
-        <i class="fas fa-video" /> Rejoindre la cérémonie
+        <i :class="visio ? 'fas fa-video' : 'fas fa-tv'" /> Rejoindre la cérémonie
       </button>
-      <p class="door__hint">
+      <p
+        v-if="visio"
+        class="door__hint"
+      >
         Votre appareil va demander à utiliser la caméra et le micro : touchez <strong>Autoriser</strong>.
         Votre micro sera coupé en arrivant.
       </p>
-      <button
-        type="button"
-        class="door__alt"
-        @click="$emit('join', false)"
-      >
-        Regarder sans caméra ni micro
-      </button>
-      <button
-        type="button"
-        class="door__alt"
-        @click="$emit('skip')"
-      >
-        Voir les diapos sans la visio
-      </button>
+      <template v-if="visio">
+        <button
+          type="button"
+          class="door__alt"
+          @click="$emit('join', false)"
+        >
+          Regarder sans caméra ni micro
+        </button>
+        <button
+          type="button"
+          class="door__alt"
+          @click="$emit('skip')"
+        >
+          Voir les diapos sans la visio
+        </button>
+      </template>
     </div>
   </div>
 </template>
@@ -43,8 +48,10 @@
 export default {
   props: {
     name: { type: String, required: true },
-    /** Le nom de la personne qui anime */
-    pilot: { type: String, default: null }
+    /** Vrai si un admin a déjà lancé la cérémonie */
+    started: { type: Boolean, default: false },
+    /** Faux si la visio n'est pas proposée : reste un simple bouton d'entrée, qui autorise le son */
+    visio: { type: Boolean, default: true }
   },
   emits: ['join', 'skip']
 };

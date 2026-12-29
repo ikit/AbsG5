@@ -46,11 +46,24 @@ describe('CeremonyVisioService', () => {
   it('n\'est ouverte à la famille que le jour de la cérémonie, à tout moment aux admins', async () => {
     const open = async (time: number, admin = false, year = 2026) => { now = time; return (await service.getStatus(year, admin)).open }
     expect(await open(START - 2 * HOUR)).toBe(false)
+    expect(await open(START - HOUR / 2 - 1)).toBe(false)
     expect(await open(START - HOUR / 2)).toBe(true)
     expect(await open(START + 3 * HOUR)).toBe(true)
     expect(await open(START + 9 * HOUR)).toBe(false)
     expect(await open(START - 200 * HOUR, true)).toBe(true)
     expect(await open(START, true, 2025)).toBe(false)
+  })
+
+  it('sait si la cérémonie est en direct, à venir ou terminée', async () => {
+    now = START - 48 * HOUR
+    expect(await service.getLive(2026, null)).toEqual({ live: true, openAt: START - HOUR / 2, start: START, now })
+    expect((await service.getLive(2025, null)).live).toBe(false)
+    now = START + HOUR
+    // Un essai mené à son terme la veille ne clôt pas la cérémonie
+    expect((await service.getLive(2026, START - 24 * HOUR)).live).toBe(true)
+    expect((await service.getLive(2026, START + HOUR / 2)).live).toBe(false)
+    now = START + 9 * HOUR
+    expect((await service.getLive(2026, null)).live).toBe(false)
   })
 
   it('crée une salle privée une seule fois, avec un jeton personnel qui expire', async () => {
