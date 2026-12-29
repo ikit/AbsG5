@@ -26,6 +26,7 @@ const ACTIONS_LABELS = [
     { route: "/forum/tbz", label: "Forum - T.B.Z." },
     { route: "/forum", label: "Forum" },
     { route: "/immt", label: "Photos - Image du moment" },
+    { route: "/lanslevillard", label: "Lanslevillard" },
     { route: "/homepage", label: "Accueil Absolument G" },
     { route: "/settings", label: "Paramètres" },
     { route: "/photos", label: "Photos" },

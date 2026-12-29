@@ -1,0 +1,87 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { ForbiddenError, BadRequestError } from 'routing-controllers'
+
+// Les vraies entités TypeORM ne se chargent pas sous Vitest (pas de métadonnées de décorateurs)
+vi.mock('../../src/entities', () => ({
+  LanslevillardStay: class LanslevillardStay {},
+  LanslevillardItem: class LanslevillardItem {},
+  LogModule: { lanslevillard: 'lanslevillard' },
+  User: class User {
+    roles: string[] = []
+    is(role: string) {
+      return this.roles.includes(role)
+    }
+  }
+}))
+
+const repos = new Map<unknown, any>()
+vi.mock('../../src/middleware/database', () => ({
+  getRepository: (target: unknown) => repos.get(target)
+}))
+vi.mock('../../src/middleware/logger', () => ({
+  logger: { notice: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn() }
+}))
+
+import { lanslevillardService } from '../../src/services/LanslevillardService'
+import { LanslevillardItem, LanslevillardStay, User } from '../../src/entities'
+
+const makeUser = (id: number, roles: string[] = []): User =>
+  Object.assign(new User(), { id, username: `user${id}`, roles, token: 'secret' })
+const admin = makeUser(1, ['admin'])
+const author = makeUser(2)
+const other = makeUser(3)
+
+describe('LanslevillardService', () => {
+  let stays: any
+  let items: any
+  const data = (extra = {}) => ({ title: 'Paul', kind: 'guyomard', startDate: '2027-02-20', endDate: '2027-02-27', ...extra })
+
+  beforeEach(() => {
+    const existing = { id: 10, title: 'Fanny', kind: 'guibert', startDate: '2027-02-13', endDate: '2027-02-20', author }
+    const item = { id: 5, kind: 'bring', label: 'Ampoules', done: false, author, stay: null }
+    const fakeRepo = (row: any) => ({
+      find: vi.fn(async () => [row]),
+      findOne: vi.fn(async ({ where }) => (where.id === row.id ? row : null)),
+      save: vi.fn(async e => ({ id: 99, ...e })),
+      remove: vi.fn(async e => e)
+    })
+    stays = fakeRepo(existing)
+    items = fakeRepo(item)
+    repos.set(LanslevillardStay, stays)
+    repos.set(LanslevillardItem, items)
+    lanslevillardService.initService()
+  })
+
+  it('enregistre un séjour qui commence le jour d\'un départ, sans exposer le jeton de l\'auteur', async () => {
+    const saved = await lanslevillardService.saveStay(data(), other)
+    expect(saved.author).toEqual({ id: 3, username: 'user3' })
+  })
+
+  it('refuse un chevauchement (409), sauf accord explicite', async () => {
+    const overlap = data({ startDate: '2027-02-18' })
+    await expect(lanslevillardService.saveStay(overlap, other)).rejects.toMatchObject({ httpCode: 409 })
+    expect(stays.save).not.toHaveBeenCalled()
+    await lanslevillardService.saveStay({ ...overlap, allowOverlap: true }, other)
+    expect(stays.save).toHaveBeenCalled()
+  })
+
+  it('un séjour modifié ne se chevauche pas lui-même et garde son auteur', async () => {
+    await lanslevillardService.saveStay(data({ id: 10, startDate: '2027-02-14' }), admin)
+    expect(stays.save.mock.calls[0][0].author).toBe(author)
+  })
+
+  it('réserve la modification et la suppression à l\'auteur et aux admins', async () => {
+    await expect(lanslevillardService.saveStay(data({ id: 10 }), other)).rejects.toBeInstanceOf(ForbiddenError)
+    await expect(lanslevillardService.deleteStay(10, other)).rejects.toBeInstanceOf(ForbiddenError)
+    await expect(lanslevillardService.deleteStay(999, admin)).rejects.toBeInstanceOf(BadRequestError)
+    await lanslevillardService.deleteStay(10, author)
+    await lanslevillardService.deleteStay(10, admin)
+    expect(stays.remove).toHaveBeenCalledTimes(2)
+  })
+
+  it('laisse tout le monde cocher une chose à prévoir, mais pas la supprimer', async () => {
+    const saved = await lanslevillardService.saveItem({ id: 5, kind: 'bring', label: 'Ampoules', done: true, stayId: 10 }, other)
+    expect(saved).toMatchObject({ done: true, stayId: 10, author: { id: 2 } })
+    await expect(lanslevillardService.deleteItem(5, other)).rejects.toBeInstanceOf(ForbiddenError)
+  })
+})

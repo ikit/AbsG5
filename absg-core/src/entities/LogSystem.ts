@@ -19,6 +19,7 @@ export enum LogModule {
     agpa = "agpa",
     forum = "forum",
     gtheque = "gtheque",
+    lanslevillard = "lanslevillard",
     users = "users"
 }
 

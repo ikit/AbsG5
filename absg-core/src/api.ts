@@ -16,6 +16,7 @@ import {
     citationService,
     homepageService,
     immtService,
+    lanslevillardService,
     agendaService,
     voyagService,
     eventService,
@@ -44,6 +45,7 @@ AppDataSource.initialize()
         forumService.initService();
         homepageService.initService();
         immtService.initService();
+        lanslevillardService.initService();
         voyagService.initService();
         userService.initService();
         albumService.initService();

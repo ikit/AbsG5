@@ -10,6 +10,8 @@ export * from "./ForumTopic";
 export * from "./EventG";
 export * from "./Forum";
 export * from "./Immt";
+export * from "./LanslevillardItem";
+export * from "./LanslevillardStay";
 export * from "./LogPassag";
 export * from "./LogSystem";
 export * from "./ForumMessage";

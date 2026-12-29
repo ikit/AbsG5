@@ -640,8 +640,8 @@ export default {
     }
 }
 
-// Sous 1200 px, la barre se resserre pour que les 5 rubriques tiennent
-@media (max-width: 1199.98px) {
+// Sous 1400 px, la barre se resserre pour que les 6 rubriques tiennent
+@media (max-width: 1399.98px) {
     .gala-appbar__link {
         font-size: 13px;
         letter-spacing: .16em;
@@ -652,6 +652,17 @@ export default {
     }
     .gala-appbar__username {
         display: none;
+    }
+}
+
+// Sous 1100 px (tablette), encore un cran
+@media (max-width: 1099.98px) {
+    .gala-appbar__link {
+        letter-spacing: .06em;
+        padding: 0 7px;
+    }
+    .gala-appbar:not(.gala-appbar--mobile) :deep(.v-toolbar__content) {
+        padding: 0 24px 0 16px;
     }
 }
 
