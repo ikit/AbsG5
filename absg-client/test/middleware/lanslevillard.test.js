@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  expensesWithProgress, findConflicts, formatDay, formatEuros, formatRange, freePeriods, fromDay, itemsOfStay, layoutBand, monthBands, monthStart, parseEuros, potBalance,
+  expensesWithProgress, findConflicts, formatDay, formatEuros, formatRange, fromDay, itemsOfStay, layoutBand, monthBands, monthStart, parseEuros, potBalance,
   sortItems, staysOfMonth, toDay, todayIso, weekday, yearBands
 } from '@/middleware/lanslevillard'
 
@@ -26,19 +26,6 @@ describe('lanslevillard', () => {
     expect(findConflicts(stays, stay(3, '2027-02-19', '2027-02-25')).map(s => s.id)).toEqual([1, 2])
     expect(findConflicts(stays, stay(1, '2027-02-14', '2027-02-20'))).toEqual([])
     expect(findConflicts(stays, stay(3, '2027-02-19', ''))).toEqual([])
-  })
-
-  it('liste les périodes libres', () => {
-    const stays = [
-      stay(1, '2026-12-26', '2027-01-02'), stay(2, '2027-01-10', '2027-01-20'),
-      stay(3, '2027-01-12', '2027-01-15'), stay(4, '2027-01-20', '2027-01-27')
-    ]
-    expect(freePeriods(stays, 2027, '2026-06-01')).toEqual([
-      { startDate: '2027-01-02', endDate: '2027-01-10', nights: 8 },
-      { startDate: '2027-01-27', endDate: null, nights: null }
-    ])
-    expect(freePeriods(stays, 2027, '2027-01-05')[0]).toEqual({ startDate: '2027-01-05', endDate: '2027-01-10', nights: 5 })
-    expect(freePeriods(stays, 2026, '2027-01-05')).toEqual([])
   })
 
   it('rattache à un séjour ce qui est daté pendant celui-ci, et trie par date', () => {

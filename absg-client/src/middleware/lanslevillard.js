@@ -127,7 +127,7 @@ export function formatNights(count) {
     return `${count} nuit${count > 1 ? "s" : ""}`;
 }
 
-// --- Chevauchements et périodes libres -----------------------------------------
+// --- Chevauchements ---------------------------------------------------------
 
 /** Premier jour où l'appartement est rendu : une occupation d'un seul jour prend la journée entière */
 function releaseDay(stay) {
@@ -146,27 +146,6 @@ export function findConflicts(stays, period) {
     const start = toDay(period.startDate);
     const end = releaseDay(period);
     return stays.filter(s => s.id !== period.id && toDay(s.startDate) < end && start < releaseDay(s));
-}
-
-/**
- * Périodes libres d'une année, à partir d'une date
- * @returns {{startDate: string, endDate: string|null, nights: number|null}[]} endDate null = rien de prévu ensuite
- */
-export function freePeriods(stays, year, fromIso) {
-    let cursor = Math.max(monthStart(year, 1), toDay(fromIso));
-    const yearEnd = monthStart(year + 1, 1);
-    const result = [];
-    for (const stay of [...stays].sort((a, b) => toDay(a.startDate) - toDay(b.startDate))) {
-        const start = toDay(stay.startDate);
-        if (start > cursor && cursor < yearEnd) {
-            result.push({ startDate: fromDay(cursor), endDate: fromDay(start), nights: start - cursor });
-        }
-        cursor = Math.max(cursor, releaseDay(stay));
-    }
-    if (cursor < yearEnd) {
-        result.push({ startDate: fromDay(cursor), endDate: null, nights: null });
-    }
-    return result;
 }
 
 // --- Choses à prévoir --------------------------------------------------------------

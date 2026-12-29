@@ -111,50 +111,9 @@
         </li>
       </ul>
 
-      <div
-        class="lans__panels"
-        :class="{ 'lans__panels--single': month || !showFree }"
-      >
-        <section
-          v-if="!month && showFree"
-          class="lans__panel"
-        >
-          <h3 class="lans__panel-title">
-            Quand c'est libre
-          </h3>
-          <ul
-            v-if="free.length"
-            class="lans__free"
-          >
-            <li
-              v-for="period in free"
-              :key="period.startDate"
-            >
-              <button
-                type="button"
-                @click="createStay(period.startDate, period.endDate)"
-              >
-                <span class="lans__free-label">{{ freeLabel(period) }}</span>
-                <span
-                  v-if="period.nights"
-                  class="lans__free-nights"
-                >{{ formatNights(period.nights) }}</span>
-                <v-icon size="12">
-                  fas fa-plus
-                </v-icon>
-              </button>
-            </li>
-          </ul>
-          <p
-            v-else
-            class="lans__empty"
-          >
-            Plus aucune période libre en {{ year }}.
-          </p>
-        </section>
-
+      <div class="lans__panels">
         <ItemsPanel
-          class="lans__panel"
+          class="lans__panel lans__panel--wide"
           :items="items"
           :users="users"
           :today="today"
@@ -211,7 +170,7 @@ import store from "../store";
 import { useUserStore } from "../stores/user";
 import { parseAxiosResponse } from "../middleware/CommonHelper";
 import {
-    MONTHS, STAY_KINDS, formatDay, formatNights, freePeriods, fromDay, toDay, todayIso
+    MONTHS, STAY_KINDS, fromDay, toDay, todayIso
 } from "../middleware/lanslevillard";
 import YearPlanner from "./Lanslevillard/YearPlanner.vue";
 import MonthPlanner from "./Lanslevillard/MonthPlanner.vue";
@@ -266,12 +225,6 @@ export default {
         nextLink() {
             return this.linkTo(1);
         },
-        showFree() {
-            return this.year >= this.currentYear;
-        },
-        free() {
-            return freePeriods(this.stays, this.year, this.today);
-        },
         detailsStay() {
             return this.stays.find(s => s.id === this.details.id) ?? null;
         }
@@ -280,18 +233,12 @@ export default {
         this.load();
     },
     methods: {
-        formatNights,
         linkTo(step) {
             if (!this.month) {
                 return `/lanslevillard/${this.year + step}`;
             }
             const index = this.year * 12 + this.month - 1 + step;
             return `/lanslevillard/${Math.floor(index / 12)}/${index % 12 + 1}`;
-        },
-        freeLabel(period) {
-            return period.endDate
-                ? `Du ${formatDay(period.startDate)} au ${formatDay(period.endDate)}`
-                : `À partir du ${formatDay(period.startDate)}`;
         },
         canEdit(stay) {
             return !!stay && !!this.user && (stay.author?.id === this.user.id || !!this.user.roles?.includes("admin"));
@@ -327,12 +274,9 @@ export default {
         openStay(stay) {
             this.details = { open: true, id: stay.id };
         },
-        // Nouveau séjour : une semaine à partir de la date choisie, ou moins si la période libre est plus courte
-        createStay(startDate = null, freeUntil = null) {
-            let endDate = startDate ? fromDay(toDay(startDate) + 7) : null;
-            if (freeUntil && freeUntil < endDate) {
-                endDate = freeUntil;
-            }
+        // Nouveau séjour : une semaine à partir de la date choisie
+        createStay(startDate = null) {
+            const endDate = startDate ? fromDay(toDay(startDate) + 7) : null;
             this.editor = { open: true, stay: { startDate, endDate, kind: this.user?.rootFamily, title: this.user?.username } };
         },
         editStay() {
@@ -517,65 +461,14 @@ export default {
     margin-top: 28px;
 }
 
-.lans__panels--single {
-    grid-template-columns: minmax(0, 1fr);
-}
-
 .lans__panel {
     @include gala-card(false);
     padding: 18px 20px;
 }
 
-.lans__panel-title {
-    font-family: $gala-font-serif;
-    font-weight: 600;
-    font-size: 24px;
-    line-height: 1.2;
-    color: $gala-ivory;
-    margin-bottom: 8px;
-}
-
-.lans__free {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-
-    li + li {
-        border-top: 1px solid rgba(226, 192, 107, .16);
-    }
-
-    button {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        width: 100%;
-        min-height: 44px;
-        text-align: left;
-        color: $gala-ivory;
-
-        &:hover {
-            color: $gala-gold-light;
-        }
-    }
-
-    .v-icon {
-        color: $gala-gold;
-    }
-}
-
-.lans__free-label {
-    flex: 1 1 auto;
-}
-
-.lans__free-nights {
-    white-space: nowrap;
-    font-size: 13px;
-    color: $gala-muted;
-}
-
-.lans__empty {
-    color: $gala-muted;
-    margin: 0;
+// Occupe toute la largeur, au-dessus des finances et de l'inventaire
+.lans__panel--wide {
+    grid-column: 1 / -1;
 }
 
 @include gala-mobile {
