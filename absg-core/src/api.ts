@@ -59,6 +59,11 @@ AppDataSource.initialize()
         // Ne pas mettre `true` : un client pourrait alors falsifier son IP.
         expressApp.set("trust proxy", 1);
 
+        // Contrôle de santé de Docker (HEALTHCHECK du Dockerfile), placé avant la limite de requêtes et les logs
+        expressApp.get("/api/health", (req, res) => {
+            res.json({ status: "ok" });
+        });
+
         // Security middleware (must be first)
         expressApp.use(helmet({
             contentSecurityPolicy: process.env.NODE_ENV === "production" ? undefined : false,
