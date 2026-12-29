@@ -119,7 +119,7 @@ export async function p4CheckVotes(ctx) {
             const stats = {
                 userId: -1, // L'id de l'utilisateur
                 username: "", // Le nom de l'utilisateur
-                age: 0, // Son age
+                age: null, // Son age (null si sa date de naissance est inconnue)
                 votesScore: 0, // Le nombre total de points qu'il a attribué dans la catégorie
                 valid: false, // Si ses votes sont considérés comme valides pour cette catégorie
                 errors: {
@@ -140,7 +140,7 @@ export async function p4CheckVotes(ctx) {
                 stats.votes.push(vote);
                 stats.userId = vote.userId;
                 stats.username = vote.username;
-                stats.age = ctx.year - vote.dateOfBirth.substr(0, 4);
+                stats.age = vote.dateOfBirth ? ctx.year - +vote.dateOfBirth.substring(0, 4) : null;
                 vote.error = false;
 
                 // Vérification note du vote compris entre 1 et 2 (on accepte les vote zéro utilisé pour le meilleur titre)
@@ -167,8 +167,8 @@ export async function p4CheckVotes(ctx) {
                     stats.errors.yearError = true;
                 }
 
-                // Vérification de l'âge du juré (doit avoir 12 ans pour être pris en compte)
-                if (stats.age < 12) {
+                // Vérification de l'âge du juré (doit avoir 12 ans pour être pris en compte ; âge inconnu = adulte)
+                if (stats.age !== null && stats.age < 12) {
                     stats.errors.childError = true;
                 }
             }
@@ -501,7 +501,7 @@ export async function p4DiamondAttribution(ctx: any) {
             let isDiamond = p1.awards.find(a => a.categoryId > 0);
             isDiamond = isDiamond ? isDiamond.award === AgpaAwardType.diamond : false;
 
-            const maxJudgesNumber = ctx.categories[p1.categoryId].votes.filter(j => j.age >= 12).length;
+            const maxJudgesNumber = ctx.categories[p1.categoryId].votes.filter(j => j.age === null || j.age >= 12).length;
             if (isDiamond && p1.votes >= maxJudgesNumber - 1) {
                 const idxAward = ctx.photos[cat.photos[0]].awards.findIndex(a => a.categoryId === cat.id);
                 ctx.photos[cat.photos[0]].awards[idxAward].award = AgpaAwardType.diamond;

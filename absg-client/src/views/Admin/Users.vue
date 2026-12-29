@@ -90,178 +90,185 @@
           {{ userEditor.id != -1 ? `Editer le compte utilisateur n°${userEditor.id}` : "Nouvel utilisateur" }}
         </v-card-title>
 
-        <v-container
-          grid-list-sm
-          class="pa-4"
+        <v-form
+          ref="userForm"
+          @submit.prevent
         >
-          <v-row>
-            <v-col>
-              <h2>Compte utilisateur</h2>
-              <p style="opacity: 0.5">
-                Informations obligatoires.
-              </p>
-              <v-text-field
-                v-model="userEditor.username"
-                prepend-icon="fas fa-user"
-                label="Pseudo"
-              />
+          <v-container
+            grid-list-sm
+            class="pa-4"
+          >
+            <v-row>
+              <v-col>
+                <h2>Compte utilisateur</h2>
+                <p style="opacity: 0.5">
+                  Informations obligatoires.
+                </p>
+                <v-text-field
+                  v-model="userEditor.username"
+                  prepend-icon="fas fa-user"
+                  label="Pseudo"
+                />
 
-              <v-text-field
-                v-model="userEditor.person.email"
-                prepend-icon="fas fa-at"
-                label="Email"
-              />
+                <v-text-field
+                  v-model="userEditor.person.email"
+                  prepend-icon="fas fa-at"
+                  label="Email"
+                />
 
-              <v-text-field
-                v-model="userEditor.password"
-                prepend-icon="fas fa-unlock"
-                label="Mot de passe"
-              />
-              <v-select
-                v-model="userEditor.roles"
-                prepend-icon="fas fa-user-tag"
-                prepend-inner=""
-                :items="roles"
-                attach
-                chips
-                label="Rôles"
-                multiple
-                item-title="label"
-                item-value="id"
-              />
-            </v-col>
+                <v-text-field
+                  v-model="userEditor.password"
+                  prepend-icon="fas fa-unlock"
+                  label="Mot de passe"
+                />
+                <v-select
+                  v-model="userEditor.roles"
+                  prepend-icon="fas fa-user-tag"
+                  prepend-inner=""
+                  :items="roles"
+                  attach
+                  chips
+                  label="Rôles"
+                  multiple
+                  item-title="label"
+                  item-value="id"
+                />
+              </v-col>
 
-            <v-col>
-              <h2>Informations personnelles</h2>
-              <p style="opacity: 0.5">
-                Informations optionnels mais recommandées.
-              </p>
-              <v-text-field
-                v-model="userEditor.person.lastname"
-                label="Nom"
-              />
+              <v-col>
+                <h2>Informations personnelles</h2>
+                <p style="opacity: 0.5">
+                  La date de naissance est obligatoire, le reste est recommandé.
+                </p>
+                <v-text-field
+                  v-model="userEditor.person.lastname"
+                  label="Nom"
+                />
 
-              <v-text-field
-                v-model="userEditor.person.firstname"
-                label="Prénom"
-              />
+                <v-text-field
+                  v-model="userEditor.person.firstname"
+                  label="Prénom"
+                />
 
-              <v-select
-                v-model="userEditor.person.sex"
-                :items="sexes"
-                label="Sexe"
-                item-title="label"
-                item-value="id"
-              />
+                <v-select
+                  v-model="userEditor.person.sex"
+                  :items="sexes"
+                  label="Sexe"
+                  item-title="label"
+                  item-value="id"
+                />
 
-              <v-select
-                v-model="userEditor.rootFamily"
-                :items="rootFamillies"
-                label="Maison mère"
-                item-title="label"
-                item-value="id"
-              />
-            </v-col>
-          </v-row>
+                <BirthDateField v-model="userEditor.person.dateOfBirth" />
 
-          <v-row>
-            <v-col cols="12">
-              <h2>Relations familiales</h2>
-              <p style="opacity: 0.5">
-                Informations optionnelles pour les badges AGPA.
-              </p>
-            </v-col>
-          </v-row>
+                <v-select
+                  v-model="userEditor.rootFamily"
+                  :items="rootFamillies"
+                  label="Maison mère"
+                  item-title="label"
+                  item-value="id"
+                />
+              </v-col>
+            </v-row>
 
-          <v-row>
-            <v-col cols="4">
-              <v-select
-                v-model="userEditor.person.motherId"
-                :items="mothersListForRelations"
-                label="Mère"
-                clearable
-                item-title="displayName"
-                item-value="personId"
-              >
-                <template #item="{ props, item }">
-                  <v-list-item v-bind="props">
-                    <template #prepend>
-                      <v-avatar size="32">
+            <v-row>
+              <v-col cols="12">
+                <h2>Relations familiales</h2>
+                <p style="opacity: 0.5">
+                  Informations optionnelles pour les badges AGPA.
+                </p>
+              </v-col>
+            </v-row>
+
+            <v-row>
+              <v-col cols="4">
+                <v-select
+                  v-model="userEditor.person.motherId"
+                  :items="mothersListForRelations"
+                  label="Mère"
+                  clearable
+                  item-title="displayName"
+                  item-value="personId"
+                >
+                  <template #item="{ props, item }">
+                    <v-list-item v-bind="props">
+                      <template #prepend>
+                        <v-avatar size="32">
+                          <img :src="item.raw.url">
+                        </v-avatar>
+                      </template>
+                    </v-list-item>
+                  </template>
+                  <template #selection="{ item }">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                      <v-avatar size="24">
                         <img :src="item.raw.url">
                       </v-avatar>
-                    </template>
-                  </v-list-item>
-                </template>
-                <template #selection="{ item }">
-                  <div style="display: flex; align-items: center; gap: 8px;">
-                    <v-avatar size="24">
-                      <img :src="item.raw.url">
-                    </v-avatar>
-                    {{ item.raw.displayName }}
-                  </div>
-                </template>
-              </v-select>
-            </v-col>
+                      {{ item.raw.displayName }}
+                    </div>
+                  </template>
+                </v-select>
+              </v-col>
 
-            <v-col cols="4">
-              <v-select
-                v-model="userEditor.person.fatherId"
-                :items="fathersListForRelations"
-                label="Père"
-                clearable
-                item-title="displayName"
-                item-value="personId"
-              >
-                <template #item="{ props, item }">
-                  <v-list-item v-bind="props">
-                    <template #prepend>
-                      <v-avatar size="32">
+              <v-col cols="4">
+                <v-select
+                  v-model="userEditor.person.fatherId"
+                  :items="fathersListForRelations"
+                  label="Père"
+                  clearable
+                  item-title="displayName"
+                  item-value="personId"
+                >
+                  <template #item="{ props, item }">
+                    <v-list-item v-bind="props">
+                      <template #prepend>
+                        <v-avatar size="32">
+                          <img :src="item.raw.url">
+                        </v-avatar>
+                      </template>
+                    </v-list-item>
+                  </template>
+                  <template #selection="{ item }">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                      <v-avatar size="24">
                         <img :src="item.raw.url">
                       </v-avatar>
-                    </template>
-                  </v-list-item>
-                </template>
-                <template #selection="{ item }">
-                  <div style="display: flex; align-items: center; gap: 8px;">
-                    <v-avatar size="24">
-                      <img :src="item.raw.url">
-                    </v-avatar>
-                    {{ item.raw.displayName }}
-                  </div>
-                </template>
-              </v-select>
-            </v-col>
+                      {{ item.raw.displayName }}
+                    </div>
+                  </template>
+                </v-select>
+              </v-col>
 
-            <v-col cols="4">
-              <v-select
-                v-model="userEditor.person.spouseId"
-                :items="spousesListForRelations"
-                label="Conjoint(e)"
-                clearable
-                item-title="displayName"
-                item-value="personId"
-              >
-                <template #item="{ props, item }">
-                  <v-list-item v-bind="props">
-                    <template #prepend>
-                      <v-avatar size="32">
+              <v-col cols="4">
+                <v-select
+                  v-model="userEditor.person.spouseId"
+                  :items="spousesListForRelations"
+                  label="Conjoint(e)"
+                  clearable
+                  item-title="displayName"
+                  item-value="personId"
+                >
+                  <template #item="{ props, item }">
+                    <v-list-item v-bind="props">
+                      <template #prepend>
+                        <v-avatar size="32">
+                          <img :src="item.raw.url">
+                        </v-avatar>
+                      </template>
+                    </v-list-item>
+                  </template>
+                  <template #selection="{ item }">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                      <v-avatar size="24">
                         <img :src="item.raw.url">
                       </v-avatar>
-                    </template>
-                  </v-list-item>
-                </template>
-                <template #selection="{ item }">
-                  <div style="display: flex; align-items: center; gap: 8px;">
-                    <v-avatar size="24">
-                      <img :src="item.raw.url">
-                    </v-avatar>
-                    {{ item.raw.displayName }}
-                  </div>
-                </template>
-              </v-select>
-            </v-col>
-          </v-row>
-        </v-container>
+                      {{ item.raw.displayName }}
+                    </div>
+                  </template>
+                </v-select>
+              </v-col>
+            </v-row>
+          </v-container>
+        </v-form>
         <v-card-actions>
           <v-spacer />
           <v-btn
@@ -345,8 +352,22 @@
 import axios from 'axios';
 import store from '../../stores/helpers';
 import { parseAxiosResponse, getPeopleAvatar } from '../../middleware/CommonHelper';
+import BirthDateField from '../../components/BirthDateField.vue';
+
+/** Fiche personne vide, pour un nouveau compte ou un compte sans fiche */
+const emptyPerson = () => ({
+    lastname: "",
+    firstname: "",
+    sex: "undefined",
+    email: "",
+    dateOfBirth: null,
+    motherId: null,
+    fatherId: null,
+    spouseId: null,
+});
 
 export default {
+    components: { BirthDateField },
     store,
     data: () => ({
         isLoading: false, // Est-ce qu'on est en train de charger la liste des utilisateurs ou non
@@ -396,6 +417,7 @@ export default {
                 firstname: null,
                 sex: null,
                 email: null,
+                dateOfBirth: null,
                 motherId: null,
                 fatherId: null,
                 spouseId: null,
@@ -517,15 +539,8 @@ export default {
             this.userEditor.password = "";
             this.userEditor.roles = ["member"];
             this.userEditor.rootFamily = null;
-            this.userEditor.person = {
-                lastname: "",
-                firstname: "",
-                sex: "undefined",
-                email: "",
-                motherId: null,
-                fatherId: null,
-                spouseId: null,
-            }
+            this.userEditor.person = emptyPerson();
+            this.$refs.userForm?.resetValidation();
         },
         editUser(user) {
             this.userEditor.open = true;
@@ -534,10 +549,17 @@ export default {
             this.userEditor.password = "";
             this.userEditor.roles = user.roles;
             this.userEditor.rootFamily = user.rootFamily;
-            this.userEditor.person = user.person;
+            // Copie : la liste ne doit changer qu'après l'enregistrement
+            this.userEditor.person = { ...emptyPerson(), ...user.person };
+            this.$refs.userForm?.resetValidation();
         },
-        saveUser(user = null) {
+        async saveUser(user = null) {
             if (!user) {
+                const { valid } = await this.$refs.userForm.validate();
+                if (!valid) {
+                    store.commit('onWarning', 'Certaines informations sont manquantes ou invalides');
+                    return;
+                }
                 user = this.userEditor;
             }
 
@@ -547,11 +569,12 @@ export default {
 
             // On envoie au serveur
             axios.post(`/api/users`, user).then(
-                savedUser => {
+                response => {
+                    const savedUser = parseAxiosResponse(response);
                     // on reset l'IHM
                     that.resetDialog();
                     // On ajoute le nouvel utilisateur à la liste
-                    that.refreshUser(savedUser);
+                    that.refreshUser({ ...savedUser, ...getPeopleAvatar(savedUser) });
                 },
                 err => {
                     store.commit('onError', err);

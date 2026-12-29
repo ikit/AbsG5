@@ -4,6 +4,7 @@ import { User, LogPassag, Person, LogModule, withoutUserSecrets } from "../entit
 import { format, differenceInDays } from "date-fns";
 import { cleanString, sendEmail, saveImage } from "../middleware/commonHelper";
 import { logger } from "../middleware/logger";
+import { checkBirthDate } from "../middleware/birthDateHelper";
 import { hashPassword, createToken, createResetToken, checkToken } from "../middleware";
 import { BadRequestError } from "routing-controllers";
 import * as path from "path";
@@ -66,6 +67,7 @@ class UserService {
         }
         userData = withoutUserSecrets(userData);
         userData.usernameClean = usernameClean;
+        userData.person = { ...userData.person, dateOfBirth: checkBirthDate(userData.person?.dateOfBirth) };
 
         try {
             // On crée le profile personnel associé a compte utilisateur
@@ -101,9 +103,16 @@ class UserService {
 
         // On met de côté le mot de passe actuelle
         const currentPwdHash = user.passwordHash;
+        const currentBirthDate = user.person?.dateOfBirth ?? null;
+        // Activer ou désactiver un compte reste possible même si sa fiche est incomplète
+        const isActivityChange = typeof userData.isActive === "boolean" && userData.isActive !== user.isActive;
 
         // On met à jours les infos de l'utilisateur (le jeton et l'empreinte du mot de passe ne viennent jamais du client)
         user.fromJSON(withoutUserSecrets(userData));
+        if (!isActivityChange) {
+            user.person = user.person ?? new Person();
+            user.person.dateOfBirth = checkBirthDate(user.person.dateOfBirth, currentBirthDate);
+        }
 
         // On gère le cas du password
         if (userData.password) {
@@ -423,6 +432,7 @@ class UserService {
         firstname?: string;
         lastname?: string;
         sex?: string;
+        dateOfBirth?: string;
         motherId?: number;
         fatherId?: number;
         spouseId?: number;
@@ -453,6 +463,9 @@ class UserService {
         }
         if (profileData.sex !== undefined) {
             user.person.sex = profileData.sex as any;
+        }
+        if (profileData.dateOfBirth !== undefined) {
+            user.person.dateOfBirth = checkBirthDate(profileData.dateOfBirth, user.person.dateOfBirth);
         }
         if (profileData.motherId !== undefined) {
             user.person.motherId = profileData.motherId;

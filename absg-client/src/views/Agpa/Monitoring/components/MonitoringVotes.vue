@@ -181,7 +181,7 @@
           >
             <td>
               {{ voter.username }}
-              <span class="monitoring-muted">- {{ voter.age }} ans</span>
+              <span class="monitoring-muted">- {{ formatAge(voter.age) }}</span>
             </td>
             <td
               v-for="(cat, idx) of voter.votes"
@@ -274,7 +274,7 @@
               <ul>
                 <li>Nom: {{ selectedVote.username }}</li>
                 <li>Id: {{ selectedVote.userId }}</li>
-                <li>Age: {{ selectedVote.age }}</li>
+                <li>Age: {{ formatAge(selectedVote.age) }}</li>
               </ul>
 
               <b>Erreurs détectées:</b>
@@ -427,6 +427,9 @@ export default {
     }
   },
   methods: {
+    formatAge(age) {
+      return age === null || age === undefined ? 'âge inconnu' : `${age} ans`;
+    },
     toggleFamily(key) {
       this.collapsedFamilies[key] = !this.collapsedFamilies[key];
     },

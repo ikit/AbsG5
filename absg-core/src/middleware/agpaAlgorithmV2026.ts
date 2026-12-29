@@ -755,7 +755,7 @@ async function processCategoryDiamondV2026(cat: any, ctx: any) {
         let isDiamond = p1.awards?.find(a => a.categoryId > 0);
         isDiamond = isDiamond ? isDiamond.award === AgpaAwardType.diamond : false;
 
-        const maxJudgesNumber = ctx.categories[p1.categoryId]?.votes?.filter(j => j.age >= 12).length || 0;
+        const maxJudgesNumber = ctx.categories[p1.categoryId]?.votes?.filter(j => j.age === null || j.age >= 12).length || 0;
         if (isDiamond && (p1.votes || 0) >= maxJudgesNumber - 1) {
             const idxAward = p1.awards?.findIndex(a => a.categoryId === cat.id);
             if (idxAward !== undefined && idxAward >= 0) {

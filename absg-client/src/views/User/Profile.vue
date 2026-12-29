@@ -154,6 +154,20 @@
                 </v-col>
               </v-row>
 
+              <v-row>
+                <v-col
+                  cols="12"
+                  sm="6"
+                >
+                  <BirthDateField
+                    v-model="profileData.dateOfBirth"
+                    prepend-icon="fas fa-birthday-cake"
+                    variant="underlined"
+                    density="compact"
+                  />
+                </v-col>
+              </v-row>
+
               <!-- Relations familiales -->
               <v-row>
                 <v-col
@@ -514,9 +528,11 @@ import store from '../../stores/helpers';
 import { parseAxiosResponse } from '../../middleware/CommonHelper';
 import { mapState } from '../../stores/helpers';
 import ImageEditor from '../../components/ImageEditor.vue';
+import BirthDateField from '../../components/BirthDateField.vue';
 
 export default {
   components: {
+    BirthDateField,
     ImageEditor
   },
   store,
@@ -531,6 +547,7 @@ export default {
       lastname: '',
       sex: 'undefined',
       email: '',
+      dateOfBirth: null,
       motherId: null,
       fatherId: null,
       spouseId: null
@@ -592,7 +609,7 @@ export default {
     },
     hasProfileChanges() {
       if (!this.originalProfileData) return false;
-      return ['firstname', 'lastname', 'sex', 'email', 'motherId', 'fatherId', 'spouseId'].some(
+      return ['firstname', 'lastname', 'sex', 'email', 'dateOfBirth', 'motherId', 'fatherId', 'spouseId'].some(
         key => this.profileData[key] !== this.originalProfileData[key]
       );
     },
@@ -607,8 +624,8 @@ export default {
       })).filter(p => p.personId !== this.profile?.personId);
     },
     userBirthYear() {
-      if (!this.profile?.dateOfBirth) return null;
-      const dateParts = this.profile.dateOfBirth.split('.');
+      if (!this.profileData.dateOfBirth) return null;
+      const dateParts = this.profileData.dateOfBirth.split('.');
       if (dateParts.length > 0) {
         return parseInt(dateParts[0], 10);
       }
@@ -680,6 +697,7 @@ export default {
           lastname: this.profile.lastname || '',
           sex: this.profile.sex || 'undefined',
           email: this.profile.email || '',
+          dateOfBirth: this.profile.dateOfBirth || null,
           motherId: this.profile.motherId || null,
           fatherId: this.profile.fatherId || null,
           spouseId: this.profile.spouseId || null
@@ -704,6 +722,12 @@ export default {
 
     async saveProfile() {
       if (!this.hasProfileChanges) return;
+
+      const { valid } = await this.$refs.profileForm.validate();
+      if (!valid) {
+        store.commit('onWarning', 'Certaines informations sont manquantes ou invalides');
+        return;
+      }
 
       this.isSavingProfile = true;
       try {
