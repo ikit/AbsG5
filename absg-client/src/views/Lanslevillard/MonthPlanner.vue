@@ -34,6 +34,14 @@
           :length="7"
           @open="$emit('open', $event)"
         />
+        <MemoMark
+          v-for="mark in week.marks"
+          :key="`memo-${mark.index}`"
+          class="month__memo"
+          :mark="mark"
+          :style="{ right: `calc(${(6 - mark.index) / 7 * 100}% + var(--mark-margin))` }"
+          @open="$emit('open-memo', $event)"
+        />
       </div>
     </div>
 
@@ -68,9 +76,9 @@
           <span class="month__meta">
             {{ formatNights(nights(stay)) }}<template v-if="stay.guests">, {{ stay.guests }} pers.</template>
             <span
-              v-if="pending(stay)"
-              class="month__pending"
-            >{{ pending(stay) }} à prévoir</span>
+              v-if="memoCount(stay)"
+              class="month__memos"
+            >{{ memoCount(stay) }} mémo{{ memoCount(stay) > 1 ? 's' : '' }}</span>
           </span>
         </button>
       </li>
@@ -85,25 +93,27 @@
 </template>
 
 <script>
-import { WEEKDAYS, formatDay, formatNights, itemsOfStay, monthBands, nights, stayKind, staysOfMonth } from "../../middleware/lanslevillard";
+import { WEEKDAYS, formatDay, formatNights, memoMarks, memosOfStay, monthBands, nights, stayKind, staysOfMonth } from "../../middleware/lanslevillard";
+import MemoMark from "./MemoMark.vue";
 import StayBar from "./StayBar.vue";
 
 // Un mois en détail : calendrier par semaines, puis les séjours avec leurs jours d'arrivée et de départ
 export default {
     name: "MonthPlanner",
-    components: { StayBar },
+    components: { MemoMark, StayBar },
     props: {
         stays: { type: Array, required: true },
-        items: { type: Array, required: true },
+        memos: { type: Array, required: true },
         year: { type: Number, required: true },
         month: { type: Number, required: true },
         today: { type: String, required: true }
     },
-    emits: ["open", "create"],
+    emits: ["open", "open-memo", "create"],
     data: () => ({ weekdays: WEEKDAYS }),
     computed: {
         weeks() {
-            return monthBands(this.stays, this.year, this.month);
+            return monthBands(this.stays, this.year, this.month)
+                .map(week => ({ ...week, marks: memoMarks(this.memos, week.monday, 7) }));
         },
         monthStays() {
             return staysOfMonth(this.stays, this.year, this.month);
@@ -114,8 +124,8 @@ export default {
         formatNights,
         nights,
         stayKind,
-        pending(stay) {
-            return itemsOfStay(this.items, stay).filter(i => !i.done).length;
+        memoCount(stay) {
+            return memosOfStay(this.memos, stay).length;
         }
     }
 };
@@ -128,6 +138,8 @@ export default {
     --bar-top: 36px;
     --bar-h: 26px;
     --bar-gap: 3px;
+    --mark-size: 24px;
+    --mark-margin: 8px;
     @include gala-card(false);
     overflow: hidden;
 }
@@ -185,6 +197,11 @@ export default {
         color: $gala-btn-text;
         font-weight: 700;
     }
+}
+
+// En haut à droite de la case du jour, en face du numéro
+.month__memo {
+    top: 6px;
 }
 
 .month__number {
@@ -265,9 +282,9 @@ export default {
     color: $gala-silver;
 }
 
-.month__pending {
+.month__memos {
     display: block;
-    color: $gala-warn;
+    color: $gala-gold-light;
 }
 
 .month__free {
@@ -276,6 +293,15 @@ export default {
 }
 
 @include gala-phone {
+    .month {
+        --mark-size: 18px;
+        --mark-margin: 2px;
+    }
+
+    .month__memo {
+        top: 9px;
+    }
+
     .month__stay {
         grid-template-columns: minmax(0, 1fr);
         padding: 12px 14px;
@@ -285,7 +311,7 @@ export default {
         text-align: left;
     }
 
-    .month__pending {
+    .month__memos {
         display: inline;
         margin-left: 8px;
     }

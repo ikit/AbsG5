@@ -1,23 +1,23 @@
-import { In, Repository } from "typeorm";
+import { Repository } from "typeorm";
 import { BadRequestError, ForbiddenError, HttpError } from "routing-controllers";
 import { getRepository } from "../middleware/database";
 import { logger } from "../middleware/logger";
 import {
-    LANSLEVILLARD_PREVIEW_USERS, formatCents, formatPeriod, parseContribution, parseExpense, parseInventoryItem, parseItem,
+    LANSLEVILLARD_PREVIEW_USERS, formatCents, formatPeriod, parseContribution, parseExpense, parseInventoryItem, parseMemo,
     parseStay, periodsOverlap
 } from "../middleware/lanslevillardHelper";
 import {
-    LanslevillardContribution, LanslevillardExpense, LanslevillardInventoryItem, LanslevillardItem, LanslevillardStay,
+    LanslevillardContribution, LanslevillardExpense, LanslevillardInventoryItem, LanslevillardMemo, LanslevillardStay,
     LogModule, User
 } from "../entities";
 
 /** « notice » prévient toute la famille ; pendant la validation, « info » ne fait que garder une trace */
 const LOG_LEVEL = LANSLEVILLARD_PREVIEW_USERS ? "info" : "notice";
 
-/** Appartement de Lanslevillard : planning, choses à prévoir, inventaire et finances */
+/** Appartement de Lanslevillard : planning, mémos, inventaire et finances */
 class LanslevillardService {
     private staysRepo: Repository<LanslevillardStay> = null;
-    private itemsRepo: Repository<LanslevillardItem> = null;
+    private memosRepo: Repository<LanslevillardMemo> = null;
     private usersRepo: Repository<User> = null;
     private inventoryRepo: Repository<LanslevillardInventoryItem> = null;
     private expensesRepo: Repository<LanslevillardExpense> = null;
@@ -25,18 +25,18 @@ class LanslevillardService {
 
     public initService() {
         this.staysRepo = getRepository(LanslevillardStay);
-        this.itemsRepo = getRepository(LanslevillardItem);
+        this.memosRepo = getRepository(LanslevillardMemo);
         this.usersRepo = getRepository(User);
         this.inventoryRepo = getRepository(LanslevillardInventoryItem);
         this.expensesRepo = getRepository(LanslevillardExpense);
         this.contributionsRepo = getRepository(LanslevillardContribution);
     }
 
-    /** Récupère tout ce qui concerne l'appartement, et les personnes qui peuvent être désignées */
+    /** Récupère tout ce qui concerne l'appartement, et les personnes qui peuvent participer au pot */
     public async getPlanning() {
-        const [stays, items, users, inventory, expenses, contributions] = await Promise.all([
+        const [stays, memos, users, inventory, expenses, contributions] = await Promise.all([
             this.staysRepo.find({ relations: { author: true }, order: { startDate: "ASC", id: "ASC" } }),
-            this.itemsRepo.find({ relations: { author: true, assignees: true }, order: { id: "ASC" } }),
+            this.memosRepo.find({ relations: { author: true }, order: { date: "ASC", id: "ASC" } }),
             this.usersRepo.find({ where: { isActive: true }, order: { username: "ASC" } }),
             this.inventoryRepo.find({ relations: { author: true }, order: { label: "ASC", id: "ASC" } }),
             this.expensesRepo.find({ relations: { author: true }, order: { id: "ASC" } }),
@@ -47,7 +47,7 @@ class LanslevillardService {
         ]);
         return {
             stays: stays.map(s => this.withAuthor(s)),
-            items: items.map(i => this.itemToJson(i)),
+            memos: memos.map(m => this.withAuthor(m)),
             users: users.map(u => this.userToJson(u)),
             inventory: inventory.map(i => this.withAuthor(i)),
             expenses: expenses.map(e => this.withAuthor(e)),
@@ -100,40 +100,36 @@ class LanslevillardService {
     }
 
     /**
-     * Crée ou modifie (si l'id est renseigné) une chose à prévoir.
-     * Tout le monde peut la modifier : n'importe qui peut s'en charger et la cocher.
+     * Crée ou modifie (si l'id est renseigné) un mémo.
+     * Tout le monde peut le modifier : n'importe qui peut le compléter ou s'en charger.
      */
-    public async saveItem(data: any, user: User) {
-        const { values, assigneeIds } = parseItem(data);
-        let item = new LanslevillardItem();
+    public async saveMemo(data: any, user: User) {
+        const values = parseMemo(data);
+        let memo = new LanslevillardMemo();
         if (data.id) {
-            item = await this.itemsRepo.findOne({ where: { id: Number(data.id) }, relations: { author: true } });
-            if (!item) {
-                throw new BadRequestError("Cette ligne n'existe plus.");
+            memo = await this.memosRepo.findOne({ where: { id: Number(data.id) }, relations: { author: true } });
+            if (!memo) {
+                throw new BadRequestError("Ce mémo n'existe plus.");
             }
         } else {
-            item.author = user;
+            memo.author = user;
         }
-
-        const assignees = assigneeIds.length > 0 ? await this.usersRepo.find({ where: { id: In(assigneeIds) } }) : [];
-        if (assignees.length !== assigneeIds.length) {
-            throw new BadRequestError("Une des personnes choisies n'existe plus.");
-        }
-        Object.assign(item, values, { assignees });
-        const saved = await this.itemsRepo.save(item);
+        const saved = await this.memosRepo.save(Object.assign(memo, values));
 
         if (!data.id) {
-            logger[LOG_LEVEL](`Lanslevillard : « ${saved.label} » ajouté aux choses à prévoir par ${user.username}`, {
+            const extract = saved.text.length > 80 ? `${saved.text.substring(0, 80)}…` : saved.text;
+            const day = formatPeriod({ startDate: saved.date, endDate: saved.date });
+            logger[LOG_LEVEL](`Lanslevillard : mémo « ${extract} » ajouté ${day} par ${user.username}`, {
                 userId: user.id,
                 module: LogModule.lanslevillard
             });
         }
-        return this.itemToJson(saved);
+        return this.withAuthor(saved);
     }
 
-    /** Supprime une chose à prévoir (par son auteur ou un admin) */
-    public async deleteItem(id: number, user: User) {
-        await this.itemsRepo.remove(await this.findOwned(this.itemsRepo, id, user));
+    /** Supprime un mémo (par son auteur ou un admin) */
+    public async deleteMemo(id: number, user: User) {
+        await this.memosRepo.remove(await this.findOwned(this.memosRepo, id, user));
         return { id };
     }
 
@@ -271,14 +267,6 @@ class LanslevillardService {
             ...contribution,
             expenseId: expense ? expense.id : null,
             user: this.userToJson(user),
-            author: this.userToJson(author)
-        };
-    }
-
-    private itemToJson({ author, assignees, ...item }: LanslevillardItem) {
-        return {
-            ...item,
-            assignees: (assignees ?? []).map(u => this.userToJson(u)),
             author: this.userToJson(author)
         };
     }

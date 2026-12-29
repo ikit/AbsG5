@@ -6,7 +6,7 @@ import { lanslevillardService } from "../services";
 @JsonController("/lanslevillard")
 export class LanslevillardController {
     /**
-     * Récupère les séjours, les choses à prévoir, l'inventaire et les finances
+     * Récupère les séjours, les mémos, l'inventaire et les finances
      */
     @Get("")
     getPlanning(@CurrentUser() user: any) {
@@ -34,21 +34,21 @@ export class LanslevillardController {
     }
 
     /**
-     * Crée ou modifie (si l'id est renseigné) une chose à prévoir
+     * Crée ou modifie (si l'id est renseigné) un mémo
      */
-    @Post("/item")
-    saveItem(@Body() body: any, @CurrentUser() user: any) {
+    @Post("/memo")
+    saveMemo(@Body() body: any, @CurrentUser() user: any) {
         checkPreviewAccess(user);
-        return lanslevillardService.saveItem(body, user);
+        return lanslevillardService.saveMemo(body, user);
     }
 
     /**
-     * Supprime une chose à prévoir
+     * Supprime un mémo
      */
-    @Delete("/item/:id([0-9]+)")
-    deleteItem(@Param("id") id: number, @CurrentUser() user: any) {
+    @Delete("/memo/:id([0-9]+)")
+    deleteMemo(@Param("id") id: number, @CurrentUser() user: any) {
         checkPreviewAccess(user);
-        return lanslevillardService.deleteItem(id, user);
+        return lanslevillardService.deleteMemo(id, user);
     }
 
     /**

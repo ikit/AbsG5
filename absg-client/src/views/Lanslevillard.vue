@@ -9,13 +9,22 @@
           Qui prend l'appartement, et quand
         </div>
       </div>
-      <v-btn
-        class="gala-btn lans__add"
-        prepend-icon="fas fa-plus"
-        @click="createStay()"
-      >
-        Ajouter un séjour
-      </v-btn>
+      <div class="lans__actions">
+        <v-btn
+          class="gala-btn--secondary"
+          prepend-icon="fas fa-plus"
+          @click="openMemo(null)"
+        >
+          Mémo
+        </v-btn>
+        <v-btn
+          class="gala-btn"
+          prepend-icon="fas fa-plus"
+          @click="createStay()"
+        >
+          Séjour
+        </v-btn>
+      </div>
     </header>
 
     <nav
@@ -83,19 +92,22 @@
       <MonthPlanner
         v-if="month"
         :stays="stays"
-        :items="items"
+        :memos="memos"
         :year="year"
         :month="month"
         :today="today"
         @open="openStay"
+        @open-memo="openMemo"
         @create="createStay"
       />
       <YearPlanner
         v-else
         :stays="stays"
+        :memos="memos"
         :year="year"
         :today="today"
         @open="openStay"
+        @open-memo="openMemo"
       />
 
       <ul class="lans__legend">
@@ -111,44 +123,35 @@
         </li>
       </ul>
 
-      <div class="lans__panels">
-        <ItemsPanel
-          class="lans__panel lans__panel--wide"
-          :items="items"
+      <!-- Inventaire et finances : uniquement sur la page principale, le mois reste centré sur les séjours -->
+      <div
+        v-if="!month"
+        class="lans__panels"
+      >
+        <FinancePanel
+          class="lans__panel"
+          :expenses="expenses"
+          :contributions="contributions"
           :users="users"
-          :today="today"
           :user="user"
-          :save="saveItem"
-          :remove="removeItem"
+          :today="today"
+          :save="saveEntry"
+          :remove="removeEntry"
         />
-
-        <!-- Inventaire et finances : uniquement sur la page principale, le mois reste centré sur les séjours -->
-        <template v-if="!month">
-          <FinancePanel
-            class="lans__panel"
-            :expenses="expenses"
-            :contributions="contributions"
-            :users="users"
-            :user="user"
-            :today="today"
-            :save="saveEntry"
-            :remove="removeEntry"
-          />
-          <InventoryPanel
-            class="lans__panel"
-            :inventory="inventory"
-            :user="user"
-            :save="saveEntry"
-            :remove="removeEntry"
-          />
-        </template>
+        <InventoryPanel
+          class="lans__panel"
+          :inventory="inventory"
+          :user="user"
+          :save="saveEntry"
+          :remove="removeEntry"
+        />
       </div>
     </template>
 
     <StayDetails
       v-model="details.open"
       :stay="detailsStay"
-      :items="items"
+      :memos="memos"
       :can-edit="canEdit(detailsStay)"
       :busy="saving"
       @edit="editStay"
@@ -161,6 +164,14 @@
       :saving="saving"
       @save="saveStay"
     />
+    <MemoEditor
+      v-model="memoEditor.open"
+      :memo="memoEditor.memo"
+      :can-remove="canEdit(memoEditor.memo)"
+      :saving="saving"
+      @save="saveMemo"
+      @remove="removeMemo"
+    />
   </div>
 </template>
 
@@ -170,24 +181,24 @@ import store from "../store";
 import { useUserStore } from "../stores/user";
 import { parseAxiosResponse } from "../middleware/CommonHelper";
 import {
-    MONTHS, STAY_KINDS, fromDay, toDay, todayIso
+    MONTHS, STAY_KINDS, formatDay, fromDay, toDay, todayIso
 } from "../middleware/lanslevillard";
 import YearPlanner from "./Lanslevillard/YearPlanner.vue";
 import MonthPlanner from "./Lanslevillard/MonthPlanner.vue";
-import ItemsPanel from "./Lanslevillard/ItemsPanel.vue";
 import FinancePanel from "./Lanslevillard/FinancePanel.vue";
 import InventoryPanel from "./Lanslevillard/InventoryPanel.vue";
 import StayDetails from "./Lanslevillard/StayDetails.vue";
 import StayEditor from "./Lanslevillard/StayEditor.vue";
+import MemoEditor from "./Lanslevillard/MemoEditor.vue";
 
 const API = "/api/lanslevillard";
 
 export default {
     name: "Lanslevillard",
-    components: { YearPlanner, MonthPlanner, ItemsPanel, FinancePanel, InventoryPanel, StayDetails, StayEditor },
+    components: { YearPlanner, MonthPlanner, FinancePanel, InventoryPanel, StayDetails, StayEditor, MemoEditor },
     data: () => ({
         stays: [],
-        items: [],
+        memos: [],
         users: [],
         inventory: [],
         expenses: [],
@@ -199,7 +210,8 @@ export default {
         today: todayIso(),
         kinds: STAY_KINDS,
         details: { open: false, id: null },
-        editor: { open: false, stay: null }
+        editor: { open: false, stay: null },
+        memoEditor: { open: false, memo: null }
     }),
     computed: {
         user() {
@@ -240,8 +252,9 @@ export default {
             const index = this.year * 12 + this.month - 1 + step;
             return `/lanslevillard/${Math.floor(index / 12)}/${index % 12 + 1}`;
         },
-        canEdit(stay) {
-            return !!stay && !!this.user && (stay.author?.id === this.user.id || !!this.user.roles?.includes("admin"));
+        // Un séjour ou un mémo : son auteur et les admins
+        canEdit(entry) {
+            return !!entry && !!this.user && (entry.author?.id === this.user.id || !!this.user.roles?.includes("admin"));
         },
         async load() {
             this.loading = true;
@@ -250,7 +263,7 @@ export default {
             this.failed = !data;
             if (data) {
                 this.stays = data.stays;
-                this.items = data.items;
+                this.memos = data.memos;
                 this.users = data.users;
                 this.inventory = data.inventory;
                 this.expenses = data.expenses;
@@ -307,29 +320,28 @@ export default {
             this.saving = false;
         },
 
-        // --- Choses à prévoir (renvoient true si c'est enregistré) ---
-        async saveItem(item) {
-            const saved = await this.request(() => axios.post(`${API}/item`, item));
-            if (!saved) {
-                return false;
-            }
-            const index = this.items.findIndex(i => i.id === saved.id);
-            if (index > -1) {
-                this.items.splice(index, 1, saved);
-            } else {
-                this.items.push(saved);
-            }
-            return true;
+        // --- Mémos ---
+        openMemo(memo) {
+            this.memoEditor = { open: true, memo };
         },
-        async removeItem(item) {
-            if (await this.request(() => axios.delete(`${API}/item/${item.id}`))) {
-                this.items = this.items.filter(i => i.id !== item.id);
-                return true;
+        async saveMemo(memo) {
+            this.saving = true;
+            if (await this.saveEntry("memo", memo)) {
+                this.memoEditor.open = false;
+                store.commit("onSnack", `Mémo enregistré au ${formatDay(memo.date, { year: true })}.`);
             }
-            return false;
+            this.saving = false;
+        },
+        async removeMemo(id) {
+            this.saving = true;
+            if (await this.removeEntry("memo", id)) {
+                this.memoEditor.open = false;
+                store.commit("onSnack", "Mémo supprimé.");
+            }
+            this.saving = false;
         },
 
-        // --- Inventaire et finances : type = inventory, expense ou contribution ---
+        // --- Inventaire et finances : type = memo, inventory, expense ou contribution ---
         // On recharge tout : ces données dépendent les unes des autres (le solde, les participations d'une dépense…)
         async saveEntry(type, entry) {
             const saved = await this.request(() => axios.post(`${API}/${type}`, entry));
@@ -353,6 +365,7 @@ export default {
 @use '@/themes/gala' as *;
 
 .lans {
+    width: 100%;
     max-width: 1200px;
     margin: 0 auto;
     padding: 24px 32px 48px;
@@ -383,8 +396,10 @@ export default {
     color: $gala-silver;
 }
 
-.lans__add {
+.lans__actions {
     flex: 0 0 auto;
+    display: flex;
+    gap: 12px;
 }
 
 .lans__nav {
@@ -466,11 +481,6 @@ export default {
     padding: 18px 20px;
 }
 
-// Occupe toute la largeur, au-dessus des finances et de l'inventaire
-.lans__panel--wide {
-    grid-column: 1 / -1;
-}
-
 @include gala-mobile {
     .lans__panels {
         grid-template-columns: minmax(0, 1fr);
@@ -486,6 +496,10 @@ export default {
         flex-direction: column;
         align-items: stretch;
         gap: 14px;
+    }
+
+    .lans__actions .v-btn {
+        flex: 1 1 0;
     }
 
     .lans__title {

@@ -4,7 +4,7 @@ import { ForbiddenError, BadRequestError } from 'routing-controllers'
 // Les vraies entités TypeORM ne se chargent pas sous Vitest (pas de métadonnées de décorateurs)
 vi.mock('../../src/entities', () => ({
   LanslevillardStay: class LanslevillardStay {},
-  LanslevillardItem: class LanslevillardItem {},
+  LanslevillardMemo: class LanslevillardMemo {},
   LanslevillardInventoryItem: class LanslevillardInventoryItem {},
   LanslevillardExpense: class LanslevillardExpense {},
   LanslevillardContribution: class LanslevillardContribution {},
@@ -26,7 +26,7 @@ vi.mock('../../src/middleware/logger', () => ({
 }))
 
 import { lanslevillardService } from '../../src/services/LanslevillardService'
-import { LanslevillardContribution, LanslevillardExpense, LanslevillardItem, LanslevillardStay, User } from '../../src/entities'
+import { LanslevillardContribution, LanslevillardExpense, LanslevillardMemo, LanslevillardStay, User } from '../../src/entities'
 
 const makeUser = (id: number, roles: string[] = []): User =>
   Object.assign(new User(), { id, username: `user${id}`, roles, token: 'secret' })
@@ -36,13 +36,13 @@ const other = makeUser(3)
 
 describe('LanslevillardService', () => {
   let stays: any
-  let items: any
+  let memos: any
   let contributions: any
   const data = (extra = {}) => ({ title: 'Paul', kind: 'guyomard', startDate: '2027-02-20', endDate: '2027-02-27', ...extra })
 
   beforeEach(() => {
     const existing = { id: 10, title: 'Fanny', kind: 'guibert', startDate: '2027-02-13', endDate: '2027-02-20', author }
-    const item = { id: 5, kind: 'bring', label: 'Ampoules', done: false, author, assignees: [] }
+    const memo = { id: 5, icon: 'pen', text: 'Ampoules', date: '2027-02-14', people: null, author }
     const fakeRepo = (row: any) => ({
       find: vi.fn(async () => [row]),
       findOne: vi.fn(async ({ where }) => (where.id === row.id ? row : null)),
@@ -50,9 +50,9 @@ describe('LanslevillardService', () => {
       remove: vi.fn(async e => e)
     })
     stays = fakeRepo(existing)
-    items = fakeRepo(item)
+    memos = fakeRepo(memo)
     repos.set(LanslevillardStay, stays)
-    repos.set(LanslevillardItem, items)
+    repos.set(LanslevillardMemo, memos)
     repos.set(User, {
       find: vi.fn(async () => [author, other]),
       findOne: vi.fn(async ({ where }) => [admin, author, other].find(u => u.id === where.id) ?? null)
@@ -107,17 +107,13 @@ describe('LanslevillardService', () => {
     expect(contributions.remove).toHaveBeenCalledTimes(2)
   })
 
-  it('refuse une personne qui n\'existe plus', async () => {
-    await expect(lanslevillardService.saveItem({ kind: 'work', label: 'Volet', assigneeIds: [2, 3, 99] }, other))
-      .rejects.toBeInstanceOf(BadRequestError)
-    expect(items.save).not.toHaveBeenCalled()
-  })
-
-  it('laisse tout le monde cocher une chose à prévoir, mais pas la supprimer', async () => {
-    const saved = await lanslevillardService.saveItem({ id: 5, kind: 'bring', label: 'Ampoules', done: true, assigneeIds: [2, 3] }, other)
-    expect(saved).toMatchObject({ done: true, author: { id: 2 } })
-    // Rien d'autre du compte ne sort (jeton, rôles…)
-    expect(saved.assignees).toEqual([{ id: 2, username: 'user2' }, { id: 3, username: 'user3' }])
-    await expect(lanslevillardService.deleteItem(5, other)).rejects.toBeInstanceOf(ForbiddenError)
+  it('laisse tout le monde modifier un mémo, mais pas le supprimer', async () => {
+    const saved = await lanslevillardService.saveMemo({ id: 5, text: 'Ampoules E27', date: '2027-02-15', people: 'Paul' }, other)
+    // L'auteur ne change pas, et rien d'autre de son compte ne sort (jeton, rôles…)
+    expect(saved).toMatchObject({ text: 'Ampoules E27', people: 'Paul' })
+    expect(saved.author).toEqual({ id: 2, username: 'user2' })
+    await expect(lanslevillardService.deleteMemo(5, other)).rejects.toBeInstanceOf(ForbiddenError)
+    await lanslevillardService.deleteMemo(5, author)
+    expect(memos.remove).toHaveBeenCalledTimes(1)
   })
 })

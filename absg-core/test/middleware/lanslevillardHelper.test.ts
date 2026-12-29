@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { BadRequestError, ForbiddenError } from 'routing-controllers'
-import { checkPreviewAccess, formatPeriod, isIsoDay, parseContribution, parseExpense, parseInventoryItem, parseItem, parseStay, periodsOverlap } from '../../src/middleware/lanslevillardHelper'
+import { checkPreviewAccess, formatPeriod, isIsoDay, parseContribution, parseExpense, parseInventoryItem, parseMemo, parseStay, periodsOverlap } from '../../src/middleware/lanslevillardHelper'
 
 const p = (startDate: string, endDate: string) => ({ startDate, endDate })
 const stay = (extra = {}) => ({ title: ' Fanny ', kind: 'guibert', startDate: '2027-02-13', endDate: '2027-02-20', ...extra })
@@ -38,20 +38,18 @@ describe('lanslevillardHelper', () => {
     }
   })
 
-  it('nettoie une chose à prévoir', () => {
-    expect(parseItem({ label: ' Ampoules ', kind: 'bring' })).toEqual({
-      values: { label: 'Ampoules', kind: 'bring', done: false, dueDate: null }, assigneeIds: []
+  it('nettoie un mémo, avec le crayon par défaut', () => {
+    expect(parseMemo({ text: ' Ampoules ', date: '2027-04-26', people: ' ' })).toEqual({
+      text: 'Ampoules', date: '2027-04-26', icon: 'pen', people: null
     })
-    expect(parseItem({ label: 'Volet', kind: 'work', dueDate: '2027-04-26', assigneeIds: [2, 3, 2] })).toMatchObject({
-      values: { dueDate: '2027-04-26' }, assigneeIds: [2, 3]
-    })
+    expect(parseMemo({ text: 'Volet', date: '2027-04-26', icon: 'wrench', people: ' Paul et les voisins ' }))
+      .toMatchObject({ icon: 'wrench', people: 'Paul et les voisins' })
   })
 
-  it('refuse une chose à prévoir invalide', () => {
-    expect(() => parseItem({ label: 'Volet', kind: 'work', dueDate: '2027-02-30' })).toThrow(BadRequestError)
-    expect(() => parseItem({ label: 'Volet', kind: 'work', assigneeIds: ['2'] })).toThrow(BadRequestError)
-    expect(() => parseItem({ label: '', kind: 'bring' })).toThrow(BadRequestError)
-    expect(() => parseItem({ label: 'Ampoules', kind: 'x' })).toThrow(BadRequestError)
+  it('refuse un mémo sans texte, sans date valide ou avec une icône inconnue', () => {
+    for (const bad of [{ text: ' ' }, { date: null }, { date: '2027-02-30' }, { icon: 'x' }, { people: 'a'.repeat(201) }]) {
+      expect(() => parseMemo({ text: 'Volet', date: '2027-04-26', ...bad })).toThrow(BadRequestError)
+    }
   })
 
   it('demande une famille pour un vêtement, et l\'ignore pour le matériel commun', () => {

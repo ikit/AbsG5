@@ -14,7 +14,9 @@ export function checkPreviewAccess(user: { id: number }, allowed: number[] | nul
 }
 
 export const STAY_KINDS = ["gueudelot", "guibert", "guyomard", "all", "friends", "works"];
-export const ITEM_KINDS = ["bring", "work", "other"];
+export const MEMO_ICONS = [
+    "pen", "bulb", "star", "warning", "wrench", "parcel", "clothing", "key", "cleaning", "shopping"
+];
 export const FAMILIES = ["gueudelot", "guibert", "guyomard"];
 export const INVENTORY_CATEGORIES = ["linen", "kitchen", "appliance", "clothing", "other"];
 export const INVENTORY_STATES = ["good", "worn", "replace"];
@@ -108,30 +110,24 @@ export function parseStay(data: any) {
     };
 }
 
-/** Contrôle et nettoie les données d'une chose à prévoir envoyées par le client */
-export function parseItem(data: any) {
-    const label = cleanText(data?.label, 200, "Action");
-    if (!label) {
-        throw new BadRequestError("Il faut indiquer l'action à faire.");
+/** Contrôle et nettoie les données d'un mémo envoyées par le client */
+export function parseMemo(data: any) {
+    const text = cleanText(data?.text, 2000, "Mémo");
+    if (!text) {
+        throw new BadRequestError("Il faut écrire quelque chose dans le mémo.");
     }
-    if (!ITEM_KINDS.includes(data.kind)) {
-        throw new BadRequestError("Type inconnu.");
+    if (!isIsoDay(data.date)) {
+        throw new BadRequestError("La date du mémo est obligatoire.");
     }
-    if (data.dueDate && !isIsoDay(data.dueDate)) {
-        throw new BadRequestError("Date invalide.");
-    }
-    const ids = data.assigneeIds ?? [];
-    if (!Array.isArray(ids) || ids.length > 50 || ids.some(id => !Number.isInteger(id))) {
-        throw new BadRequestError("Personnes invalides.");
+    const icon = data.icon || MEMO_ICONS[0];
+    if (!MEMO_ICONS.includes(icon)) {
+        throw new BadRequestError("Icône inconnue.");
     }
     return {
-        values: {
-            label,
-            kind: data.kind as string,
-            done: data.done === true,
-            dueDate: (data.dueDate || null) as string | null
-        },
-        assigneeIds: [...new Set<number>(ids)]
+        text,
+        date: data.date as string,
+        icon: icon as string,
+        people: cleanText(data.people, 200, "Personnes")
     };
 }
 

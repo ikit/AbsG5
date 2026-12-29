@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  expensesWithProgress, findConflicts, formatDay, formatEuros, formatRange, fromDay, itemsOfStay, layoutBand, monthBands, monthStart, parseEuros, potBalance,
+  expensesWithProgress, findConflicts, formatDay, formatEuros, formatRange, fromDay, layoutBand, memoMarks, memosOfStay, monthBands, monthStart, parseEuros, potBalance,
   sortItems, staysOfMonth, toDay, todayIso, weekday, yearBands
 } from '@/middleware/lanslevillard'
 
@@ -28,12 +28,22 @@ describe('lanslevillard', () => {
     expect(findConflicts(stays, stay(3, '2027-02-19', ''))).toEqual([])
   })
 
-  it('rattache à un séjour ce qui est daté pendant celui-ci, et trie par date', () => {
-    const items = [
-      { id: 1, dueDate: null }, { id: 2, dueDate: '2027-02-20' }, { id: 3, dueDate: '2027-02-13' }, { id: 4, dueDate: '2027-02-21' }
+  it('rattache à un séjour les mémos datés pendant celui-ci', () => {
+    const memos = [{ id: 2, date: '2027-02-20' }, { id: 3, date: '2027-02-13' }, { id: 4, date: '2027-02-21' }]
+    expect(memosOfStay(memos, stay(1, '2027-02-13', '2027-02-20')).map(m => m.id)).toEqual([2, 3])
+  })
+
+  it('regroupe les mémos par jour, sans déborder du mois', () => {
+    const memos = [
+      { id: 1, date: '2027-02-28' }, { id: 2, date: '2027-02-01' }, { id: 3, date: '2027-02-28' },
+      { id: 4, date: '2027-01-31' }, { id: 5, date: '2027-03-01' }
     ]
-    expect(itemsOfStay(items, stay(1, '2027-02-13', '2027-02-20')).map(i => i.id)).toEqual([2, 3])
-    expect(sortItems(items).map(i => i.id)).toEqual([3, 2, 4, 1])
+    expect(memoMarks(memos, monthStart(2027, 2), 28).map(m => [m.index, m.memos.map(e => e.id)])).toEqual([[0, [2]], [27, [1, 3]]])
+  })
+
+  it('trie par date, ce qui n\'est pas daté à la fin', () => {
+    const entries = [{ id: 1, dueDate: null }, { id: 2, dueDate: '2027-02-20' }, { id: 3, dueDate: '2027-02-13' }]
+    expect(sortItems(entries).map(e => e.id)).toEqual([3, 2, 1])
   })
 
   it('lit et écrit les montants', () => {

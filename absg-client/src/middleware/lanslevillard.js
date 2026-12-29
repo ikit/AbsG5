@@ -15,10 +15,18 @@ export const STAY_KINDS = [
     { value: "works", label: "Travaux", icon: "fas fa-hammer", color: "#b9bcc2" }
 ];
 
-export const ITEM_KINDS = [
-    { value: "bring", label: "À ramener", icon: "fas fa-box-open" },
-    { value: "work", label: "Travaux", icon: "fas fa-hammer" },
-    { value: "other", label: "Divers", icon: "fas fa-thumbtack" }
+// La première est l'icône par défaut
+export const MEMO_ICONS = [
+    { value: "pen", label: "Crayon", icon: "fas fa-pen" },
+    { value: "bulb", label: "Ampoule", icon: "fas fa-lightbulb" },
+    { value: "star", label: "Étoile", icon: "fas fa-star" },
+    { value: "warning", label: "Attention", icon: "fas fa-triangle-exclamation" },
+    { value: "wrench", label: "Clé à molette", icon: "fas fa-wrench" },
+    { value: "parcel", label: "Colis", icon: "fas fa-box" },
+    { value: "clothing", label: "Vêtement", icon: "fas fa-shirt" },
+    { value: "key", label: "Clés", icon: "fas fa-key" },
+    { value: "cleaning", label: "Ménage", icon: "fas fa-broom" },
+    { value: "shopping", label: "Courses", icon: "fas fa-cart-shopping" }
 ];
 
 export const INVENTORY_CATEGORIES = [
@@ -56,8 +64,8 @@ export function stayKind(value) {
     return STAY_KINDS.find(k => k.value === value) ?? STAY_KINDS[3];
 }
 
-export function itemKind(value) {
-    return ITEM_KINDS.find(k => k.value === value) ?? ITEM_KINDS[2];
+export function memoIcon(value) {
+    return MEMO_ICONS.find(i => i.value === value) ?? MEMO_ICONS[0];
 }
 
 export function labelOf(list, value) {
@@ -148,11 +156,26 @@ export function findConflicts(stays, period) {
     return stays.filter(s => s.id !== period.id && toDay(s.startDate) < end && start < releaseDay(s));
 }
 
-// --- Choses à prévoir --------------------------------------------------------------
+// --- Mémos ---------------------------------------------------------------------
 
-/** Ce qui est daté pendant un séjour (jours d'arrivée et de départ compris) */
-export function itemsOfStay(items, stay) {
-    return items.filter(i => i.dueDate && i.dueDate >= stay.startDate && i.dueDate <= stay.endDate);
+/** Mémos datés pendant un séjour (jours d'arrivée et de départ compris) */
+export function memosOfStay(memos, stay) {
+    return memos.filter(m => m.date >= stay.startDate && m.date <= stay.endDate);
+}
+
+/**
+ * Regroupe par jour les mémos d'une bande de jours
+ * @returns {{index: number, memos: object[]}[]} index = numéro du jour dans la bande, à partir de 0
+ */
+export function memoMarks(memos, firstDay, length) {
+    const marks = new Map();
+    for (const memo of memos) {
+        const index = toDay(memo.date) - firstDay;
+        if (index >= 0 && index < length) {
+            marks.set(index, [...(marks.get(index) ?? []), memo]);
+        }
+    }
+    return [...marks].map(([index, list]) => ({ index, memos: list })).sort((a, b) => a.index - b.index);
 }
 
 /** Tri par date, ce qui n'est pas daté à la fin */

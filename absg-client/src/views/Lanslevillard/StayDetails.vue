@@ -61,20 +61,19 @@
         >
           {{ stay.notes }}
         </p>
-        <template v-if="stayItems.length">
+        <template v-if="stayMemos.length">
           <h3 class="details__subtitle">
-            À prévoir pendant ce séjour
+            Mémos pendant ce séjour
           </h3>
-          <ul class="details__items">
+          <ul class="details__memos">
             <li
-              v-for="item in stayItems"
-              :key="item.id"
-              :class="{ 'is-done': item.done }"
+              v-for="memo in stayMemos"
+              :key="memo.id"
             >
               <v-icon size="14">
-                {{ item.done ? 'fas fa-check' : itemKind(item.kind).icon }}
+                {{ memoIcon(memo.icon).icon }}
               </v-icon>
-              {{ item.label }}<template v-if="item.assignees.length"> ({{ item.assignees.map(u => u.username).join(', ') }})</template>
+              <span>{{ memo.text }}<template v-if="memo.people"> ({{ memo.people }})</template></span>
             </li>
           </ul>
         </template>
@@ -130,14 +129,14 @@
 </template>
 
 <script>
-import { formatDay, formatNights, itemKind, itemsOfStay, nights, stayKind } from "../../middleware/lanslevillard";
+import { formatDay, formatNights, memoIcon, memosOfStay, nights, stayKind } from "../../middleware/lanslevillard";
 
 export default {
     name: "StayDetails",
     props: {
         modelValue: { type: Boolean, default: false },
         stay: { type: Object, default: null },
-        items: { type: Array, required: true },
+        memos: { type: Array, required: true },
         canEdit: { type: Boolean, default: false },
         busy: { type: Boolean, default: false }
     },
@@ -147,8 +146,8 @@ export default {
         kind() {
             return stayKind(this.stay.kind);
         },
-        stayItems() {
-            return itemsOfStay(this.items, this.stay);
+        stayMemos() {
+            return memosOfStay(this.memos, this.stay);
         }
     },
     watch: {
@@ -156,7 +155,7 @@ export default {
             this.confirming = false;
         }
     },
-    methods: { formatDay, formatNights, itemKind, nights }
+    methods: { formatDay, formatNights, memoIcon, nights }
 };
 </script>
 
@@ -232,21 +231,29 @@ export default {
     font-size: 19px;
 }
 
-.details__items {
+.details__memos {
     list-style: none;
     padding: 0;
     margin: 0;
-    line-height: 1.8;
+    line-height: 1.4;
+
+    li {
+        display: flex;
+        align-items: baseline;
+        padding: 3px 0;
+    }
+
+    span {
+        min-width: 0;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
 
     .v-icon {
+        flex: 0 0 auto;
         width: 22px;
         margin-right: 4px;
         color: $gala-gold;
-    }
-
-    .is-done {
-        color: $gala-muted;
-        text-decoration: line-through;
     }
 }
 

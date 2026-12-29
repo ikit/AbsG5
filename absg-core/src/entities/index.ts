@@ -13,7 +13,7 @@ export * from "./Immt";
 export * from "./LanslevillardContribution";
 export * from "./LanslevillardExpense";
 export * from "./LanslevillardInventoryItem";
-export * from "./LanslevillardItem";
+export * from "./LanslevillardMemo";
 export * from "./LanslevillardStay";
 export * from "./LogPassag";
 export * from "./LogSystem";

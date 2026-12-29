@@ -17,6 +17,7 @@
       v-for="band in bands"
       :key="band.month"
       class="year__row"
+      :class="{ 'has-memos': band.marks.length }"
       :style="{ '--lanes': Math.max(band.lanes, 1) }"
     >
       <router-link
@@ -53,6 +54,14 @@
             :length="band.length"
             @open="$emit('open', $event)"
           />
+          <MemoMark
+            v-for="mark in band.marks"
+            :key="`memo-${mark.index}`"
+            class="year__memo"
+            :mark="mark"
+            :style="{ left: `${(mark.index + 0.5) / band.length * 100}%` }"
+            @open="$emit('open-memo', $event)"
+          />
         </div>
       </div>
     </div>
@@ -60,22 +69,25 @@
 </template>
 
 <script>
-import { toDay, weekday, yearBands } from "../../middleware/lanslevillard";
+import { memoMarks, toDay, weekday, yearBands } from "../../middleware/lanslevillard";
+import MemoMark from "./MemoMark.vue";
 import StayBar from "./StayBar.vue";
 
 // L'année d'un coup d'œil : une ligne par mois, une colonne par jour. Un clic sur un mois l'ouvre en détail.
 export default {
     name: "YearPlanner",
-    components: { StayBar },
+    components: { MemoMark, StayBar },
     props: {
         stays: { type: Array, required: true },
+        memos: { type: Array, required: true },
         year: { type: Number, required: true },
         today: { type: String, required: true }
     },
-    emits: ["open"],
+    emits: ["open", "open-memo"],
     computed: {
         bands() {
-            return yearBands(this.stays, this.year);
+            return yearBands(this.stays, this.year)
+                .map(band => ({ ...band, marks: memoMarks(this.memos, band.first, band.length) }));
         },
         todayDay() {
             return toDay(this.today);
@@ -93,6 +105,9 @@ export default {
     --bar-h: 24px;
     --bar-gap: 3px;
     --month-w: 116px;
+    --mark-size: 22px;
+    // Hauteur de la ligne des mémos, sous les séjours
+    --memo-h: 0px;
     @include gala-card(false);
     padding: 10px 16px 14px;
 }
@@ -104,6 +119,10 @@ export default {
     & + & {
         border-top: 1px solid rgba(226, 192, 107, .16);
     }
+}
+
+.year__row.has-memos {
+    --memo-h: calc(var(--mark-size) + 4px);
 }
 
 .year__days {
@@ -137,12 +156,17 @@ export default {
 .year__band {
     position: relative;
     display: flex;
-    height: calc(var(--bar-top) * 2 + var(--lanes) * (var(--bar-h) + var(--bar-gap)) - var(--bar-gap));
+    height: calc(var(--bar-top) * 2 + var(--lanes) * (var(--bar-h) + var(--bar-gap)) - var(--bar-gap) + var(--memo-h));
     cursor: pointer;
 
     &:hover {
         background: rgba(226, 192, 107, .06);
     }
+}
+
+.year__memo {
+    bottom: var(--bar-top);
+    transform: translateX(-50%);
 }
 
 .year__cell {
@@ -170,6 +194,7 @@ export default {
         --bar-top: 8px;
         --bar-h: 26px;
         --month-w: 42px;
+        --mark-size: 18px;
         padding: 8px 8px 10px;
     }
 
