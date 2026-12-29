@@ -15,6 +15,10 @@ export function checkPreviewAccess(user: { id: number }, allowed: number[] | nul
 
 export const STAY_KINDS = ["gueudelot", "guibert", "guyomard", "all", "friends", "works"];
 export const ITEM_KINDS = ["bring", "work", "other"];
+export const FAMILIES = ["gueudelot", "guibert", "guyomard"];
+export const INVENTORY_CATEGORIES = ["linen", "kitchen", "appliance", "clothing", "other"];
+export const INVENTORY_STATES = ["good", "worn", "replace"];
+export const EXPENSE_KINDS = ["tax", "repair", "upkeep", "other"];
 
 export interface Period {
     startDate: string;
@@ -129,6 +133,88 @@ export function parseItem(data: any) {
         },
         assigneeIds: [...new Set<number>(ids)]
     };
+}
+
+/** Contrôle et nettoie les données d'un élément de l'inventaire envoyées par le client */
+export function parseInventoryItem(data: any) {
+    const label = cleanText(data?.label, 200, "Description");
+    if (!label) {
+        throw new BadRequestError("Il faut indiquer ce que c'est.");
+    }
+    if (!INVENTORY_CATEGORIES.includes(data.category)) {
+        throw new BadRequestError("Catégorie inconnue.");
+    }
+    if (!INVENTORY_STATES.includes(data.state)) {
+        throw new BadRequestError("État inconnu.");
+    }
+    const quantity = Number(data.quantity ?? 1);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
+        throw new BadRequestError("Quantité invalide.");
+    }
+    // Un vêtement appartient toujours à une famille ; le reste est le matériel commun
+    const isClothing = data.category === "clothing";
+    if (isClothing && !FAMILIES.includes(data.family)) {
+        throw new BadRequestError("Il faut indiquer à quelle famille appartient ce vêtement.");
+    }
+    return {
+        label,
+        category: data.category as string,
+        state: data.state as string,
+        quantity,
+        location: cleanText(data.location, 120, "Rangement"),
+        family: isClothing ? (data.family as string) : null,
+        notes: cleanText(data.notes, 1000, "Précisions")
+    };
+}
+
+function parseAmount(value: any): number {
+    // Un million d'euros au maximum : au-delà, c'est une faute de frappe
+    if (!Number.isInteger(value) || value < 1 || value > 100_000_000) {
+        throw new BadRequestError("Montant invalide.");
+    }
+    return value;
+}
+
+/** Contrôle et nettoie les données d'une dépense envoyées par le client */
+export function parseExpense(data: any) {
+    const label = cleanText(data?.label, 200, "Dépense");
+    if (!label) {
+        throw new BadRequestError("Il faut indiquer de quelle dépense il s'agit.");
+    }
+    if (!EXPENSE_KINDS.includes(data.kind)) {
+        throw new BadRequestError("Type de dépense inconnu.");
+    }
+    if (data.dueDate && !isIsoDay(data.dueDate)) {
+        throw new BadRequestError("Date invalide.");
+    }
+    return {
+        label,
+        kind: data.kind as string,
+        amountCents: parseAmount(data.amountCents),
+        dueDate: (data.dueDate || null) as string | null,
+        paid: data.paid === true
+    };
+}
+
+/** Contrôle et nettoie les données d'une participation au pot envoyées par le client */
+export function parseContribution(data: any) {
+    const amountCents = parseAmount(data?.amountCents);
+    if (!isIsoDay(data.date)) {
+        throw new BadRequestError("La date du versement est obligatoire.");
+    }
+    if (!Number.isInteger(data.userId)) {
+        throw new BadRequestError("Il faut indiquer qui participe.");
+    }
+    return {
+        values: { amountCents, date: data.date as string },
+        userId: data.userId as number,
+        expenseId: Number.isInteger(data.expenseId) ? (data.expenseId as number) : null
+    };
+}
+
+/** « 1 234,50 € » */
+export function formatCents(cents: number): string {
+    return (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 }
 
 /** « du 14 février au 21 février 2027 », pour les notifications */

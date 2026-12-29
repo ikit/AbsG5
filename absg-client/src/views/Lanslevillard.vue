@@ -162,6 +162,27 @@
           :save="saveItem"
           :remove="removeItem"
         />
+
+        <!-- Inventaire et finances : uniquement sur la page principale, le mois reste centré sur les séjours -->
+        <template v-if="!month">
+          <FinancePanel
+            class="lans__panel"
+            :expenses="expenses"
+            :contributions="contributions"
+            :users="users"
+            :user="user"
+            :today="today"
+            :save="saveEntry"
+            :remove="removeEntry"
+          />
+          <InventoryPanel
+            class="lans__panel"
+            :inventory="inventory"
+            :user="user"
+            :save="saveEntry"
+            :remove="removeEntry"
+          />
+        </template>
       </div>
     </template>
 
@@ -195,6 +216,8 @@ import {
 import YearPlanner from "./Lanslevillard/YearPlanner.vue";
 import MonthPlanner from "./Lanslevillard/MonthPlanner.vue";
 import ItemsPanel from "./Lanslevillard/ItemsPanel.vue";
+import FinancePanel from "./Lanslevillard/FinancePanel.vue";
+import InventoryPanel from "./Lanslevillard/InventoryPanel.vue";
 import StayDetails from "./Lanslevillard/StayDetails.vue";
 import StayEditor from "./Lanslevillard/StayEditor.vue";
 
@@ -202,11 +225,14 @@ const API = "/api/lanslevillard";
 
 export default {
     name: "Lanslevillard",
-    components: { YearPlanner, MonthPlanner, ItemsPanel, StayDetails, StayEditor },
+    components: { YearPlanner, MonthPlanner, ItemsPanel, FinancePanel, InventoryPanel, StayDetails, StayEditor },
     data: () => ({
         stays: [],
         items: [],
         users: [],
+        inventory: [],
+        expenses: [],
+        contributions: [],
         loading: false,
         loaded: false,
         failed: false,
@@ -279,6 +305,9 @@ export default {
                 this.stays = data.stays;
                 this.items = data.items;
                 this.users = data.users;
+                this.inventory = data.inventory;
+                this.expenses = data.expenses;
+                this.contributions = data.contributions;
                 this.loaded = true;
             }
         },
@@ -354,6 +383,23 @@ export default {
                 return true;
             }
             return false;
+        },
+
+        // --- Inventaire et finances : type = inventory, expense ou contribution ---
+        // On recharge tout : ces données dépendent les unes des autres (le solde, les participations d'une dépense…)
+        async saveEntry(type, entry) {
+            const saved = await this.request(() => axios.post(`${API}/${type}`, entry));
+            if (saved) {
+                await this.load();
+            }
+            return !!saved;
+        },
+        async removeEntry(type, id) {
+            const removed = await this.request(() => axios.delete(`${API}/${type}/${id}`));
+            if (removed) {
+                await this.load();
+            }
+            return !!removed;
         }
     }
 };

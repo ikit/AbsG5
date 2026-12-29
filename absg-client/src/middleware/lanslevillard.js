@@ -21,6 +21,30 @@ export const ITEM_KINDS = [
     { value: "other", label: "Divers", icon: "fas fa-thumbtack" }
 ];
 
+export const INVENTORY_CATEGORIES = [
+    { value: "linen", label: "Linge de maison", icon: "fas fa-bed" },
+    { value: "kitchen", label: "Cuisine", icon: "fas fa-utensils" },
+    { value: "appliance", label: "Électroménager", icon: "fas fa-plug" },
+    { value: "clothing", label: "Vêtements", icon: "fas fa-mitten" },
+    { value: "other", label: "Divers", icon: "fas fa-box" }
+];
+
+export const INVENTORY_STATES = [
+    { value: "good", label: "Bon état" },
+    { value: "worn", label: "Usé" },
+    { value: "replace", label: "À remplacer" }
+];
+
+export const EXPENSE_KINDS = [
+    { value: "tax", label: "Impôt" },
+    { value: "repair", label: "Réparation" },
+    { value: "upkeep", label: "Entretien" },
+    { value: "other", label: "Autre" }
+];
+
+// Les familles à qui un vêtement peut appartenir (mêmes noms et couleurs que les séjours)
+export const FAMILIES = STAY_KINDS.slice(0, 3);
+
 export const MONTHS = [
     "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
     "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"
@@ -34,6 +58,10 @@ export function stayKind(value) {
 
 export function itemKind(value) {
     return ITEM_KINDS.find(k => k.value === value) ?? ITEM_KINDS[2];
+}
+
+export function labelOf(list, value) {
+    return list.find(e => e.value === value)?.label ?? "";
 }
 
 // --- Dates -------------------------------------------------------------------
@@ -151,6 +179,43 @@ export function itemsOfStay(items, stay) {
 /** Tri par date, ce qui n'est pas daté à la fin */
 export function sortItems(items) {
     return [...items].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.id - b.id);
+}
+
+// --- Finances (montants en centimes) -------------------------------------------------
+
+/** « 1 234,50 € », sans les centimes quand ils sont nuls */
+export function formatEuros(cents) {
+    return (cents / 100).toLocaleString("fr-FR", {
+        style: "currency", currency: "EUR", minimumFractionDigits: cents % 100 ? 2 : 0
+    });
+}
+
+/** Lit un montant saisi à la main (« 1 234,50 », « 80€ ») ; null s'il n'est pas valide */
+export function parseEuros(text) {
+    const clean = String(text ?? "").replace(/[\s€]/g, "").replace(",", ".");
+    if (!/^\d+(\.\d{1,2})?$/.test(clean)) {
+        return null;
+    }
+    const cents = Math.round(Number(clean) * 100);
+    return cents > 0 && cents <= 100000000 ? cents : null;
+}
+
+function sumCents(entries) {
+    return entries.reduce((total, e) => total + e.amountCents, 0);
+}
+
+/** Ce qu'il y a dans le pot : tout ce qui a été versé, moins les dépenses payées */
+export function potBalance(expenses, contributions) {
+    return sumCents(contributions) - sumCents(expenses.filter(e => e.paid));
+}
+
+/** Les dépenses avec leurs participations, le total réuni et ce qui manque ; les plus urgentes d'abord */
+export function expensesWithProgress(expenses, contributions) {
+    return sortItems(expenses).map(expense => {
+        const entries = contributions.filter(c => c.expenseId === expense.id);
+        const collected = sumCents(entries);
+        return { ...expense, contributions: entries, collected, missing: Math.max(expense.amountCents - collected, 0) };
+    });
 }
 
 // --- Mise en place sur les calendriers -------------------------------------------

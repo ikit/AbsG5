@@ -6,7 +6,7 @@ import { lanslevillardService } from "../services";
 @JsonController("/lanslevillard")
 export class LanslevillardController {
     /**
-     * Récupère les séjours, les choses à prévoir et les personnes qui peuvent s'en charger
+     * Récupère les séjours, les choses à prévoir, l'inventaire et les finances
      */
     @Get("")
     getPlanning(@CurrentUser() user: any) {
@@ -49,5 +49,59 @@ export class LanslevillardController {
     deleteItem(@Param("id") id: number, @CurrentUser() user: any) {
         checkPreviewAccess(user);
         return lanslevillardService.deleteItem(id, user);
+    }
+
+    /**
+     * Crée ou modifie (si l'id est renseigné) un élément de l'inventaire
+     */
+    @Post("/inventory")
+    saveInventoryItem(@Body() body: any, @CurrentUser() user: any) {
+        checkPreviewAccess(user);
+        return lanslevillardService.saveInventoryItem(body, user);
+    }
+
+    /**
+     * Supprime un élément de l'inventaire
+     */
+    @Delete("/inventory/:id([0-9]+)")
+    deleteInventoryItem(@Param("id") id: number, @CurrentUser() user: any) {
+        checkPreviewAccess(user);
+        return lanslevillardService.deleteInventoryItem(id, user);
+    }
+
+    /**
+     * Crée ou modifie (si l'id est renseigné) une dépense à couvrir
+     */
+    @Post("/expense")
+    saveExpense(@Body() body: any, @CurrentUser() user: any) {
+        checkPreviewAccess(user);
+        return lanslevillardService.saveExpense(body, user);
+    }
+
+    /**
+     * Supprime une dépense à couvrir
+     */
+    @Delete("/expense/:id([0-9]+)")
+    deleteExpense(@Param("id") id: number, @CurrentUser() user: any) {
+        checkPreviewAccess(user);
+        return lanslevillardService.deleteExpense(id, user);
+    }
+
+    /**
+     * Crée ou modifie (si l'id est renseigné) une participation au pot commun
+     */
+    @Post("/contribution")
+    saveContribution(@Body() body: any, @CurrentUser() user: any) {
+        checkPreviewAccess(user);
+        return lanslevillardService.saveContribution(body, user);
+    }
+
+    /**
+     * Supprime une participation au pot commun
+     */
+    @Delete("/contribution/:id([0-9]+)")
+    deleteContribution(@Param("id") id: number, @CurrentUser() user: any) {
+        checkPreviewAccess(user);
+        return lanslevillardService.deleteContribution(id, user);
     }
 }

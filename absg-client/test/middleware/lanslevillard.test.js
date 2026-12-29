@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  findConflicts, formatDay, formatRange, freePeriods, fromDay, itemsOfStay, layoutBand, monthBands, monthStart,
+  expensesWithProgress, findConflicts, formatDay, formatEuros, formatRange, freePeriods, fromDay, itemsOfStay, layoutBand, monthBands, monthStart, parseEuros, potBalance,
   sortItems, staysOfMonth, toDay, todayIso, weekday, yearBands
 } from '@/middleware/lanslevillard'
 
@@ -47,6 +47,29 @@ describe('lanslevillard', () => {
     ]
     expect(itemsOfStay(items, stay(1, '2027-02-13', '2027-02-20')).map(i => i.id)).toEqual([2, 3])
     expect(sortItems(items).map(i => i.id)).toEqual([3, 2, 4, 1])
+  })
+
+  it('lit et écrit les montants', () => {
+    expect(parseEuros('1 234,5')).toBe(123450)
+    expect(parseEuros('80€')).toBe(8000)
+    expect(parseEuros('19.99')).toBe(1999)
+    for (const bad of ['', 'abc', '0', '-5', '1,234', null]) expect(parseEuros(bad)).toBe(null)
+    expect(formatEuros(8000).replace(/\s/g, ' ')).toBe('80 €')
+    expect(formatEuros(123450).replace(/\s/g, ' ')).toBe('1 234,50 €')
+  })
+
+  it('tient les comptes du pot', () => {
+    const expenses = [
+      { id: 1, amountCents: 100000, paid: true, dueDate: '2026-10-15' }, { id: 2, amountCents: 50000, paid: false, dueDate: null },
+      { id: 3, amountCents: 20000, paid: false, dueDate: '2027-01-10' }
+    ]
+    const contributions = [
+      { expenseId: 1, amountCents: 110000 }, { expenseId: 2, amountCents: 20000 }, { expenseId: 3, amountCents: 25000 },
+      { expenseId: null, amountCents: 5000 }
+    ]
+    expect(potBalance(expenses, contributions)).toBe(60000)
+    expect(expensesWithProgress(expenses, contributions).map(e => [e.id, e.collected, e.missing]))
+      .toEqual([[1, 110000, 0], [3, 25000, 0], [2, 20000, 30000]])
   })
 
   it('partage la case d\'un jour de relève et empile les séjours simultanés', () => {

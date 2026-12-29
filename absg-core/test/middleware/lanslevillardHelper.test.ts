@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { BadRequestError, ForbiddenError } from 'routing-controllers'
-import { checkPreviewAccess, formatPeriod, isIsoDay, parseItem, parseStay, periodsOverlap } from '../../src/middleware/lanslevillardHelper'
+import { checkPreviewAccess, formatPeriod, isIsoDay, parseContribution, parseExpense, parseInventoryItem, parseItem, parseStay, periodsOverlap } from '../../src/middleware/lanslevillardHelper'
 
 const p = (startDate: string, endDate: string) => ({ startDate, endDate })
 const stay = (extra = {}) => ({ title: ' Fanny ', kind: 'guibert', startDate: '2027-02-13', endDate: '2027-02-20', ...extra })
@@ -52,6 +52,27 @@ describe('lanslevillardHelper', () => {
     expect(() => parseItem({ label: 'Volet', kind: 'work', assigneeIds: ['2'] })).toThrow(BadRequestError)
     expect(() => parseItem({ label: '', kind: 'bring' })).toThrow(BadRequestError)
     expect(() => parseItem({ label: 'Ampoules', kind: 'x' })).toThrow(BadRequestError)
+  })
+
+  it('demande une famille pour un vêtement, et l\'ignore pour le matériel commun', () => {
+    const base = { label: 'Combinaison', category: 'clothing', state: 'good' }
+    expect(parseInventoryItem({ ...base, family: 'guibert', location: ' Cave ' }))
+      .toMatchObject({ family: 'guibert', location: 'Cave', quantity: 1 })
+    expect(() => parseInventoryItem(base)).toThrow(BadRequestError)
+    expect(parseInventoryItem({ ...base, category: 'linen', family: 'guibert' }).family).toBe(null)
+    expect(() => parseInventoryItem({ ...base, category: 'linen', state: 'x' })).toThrow(BadRequestError)
+    expect(() => parseInventoryItem({ ...base, category: 'linen', quantity: 0 })).toThrow(BadRequestError)
+  })
+
+  it('refuse un montant qui n\'est pas un nombre entier de centimes positif', () => {
+    const expense = { label: 'Impôt foncier', kind: 'tax', amountCents: 120050 }
+    expect(parseExpense(expense)).toEqual({ ...expense, dueDate: null, paid: false })
+    for (const amountCents of [0, -5, 12.5, '1200', null, 1e12]) {
+      expect(() => parseExpense({ ...expense, amountCents })).toThrow(BadRequestError)
+      expect(() => parseContribution({ amountCents, date: '2027-01-01', userId: 2 })).toThrow(BadRequestError)
+    }
+    expect(parseContribution({ amountCents: 500, date: '2027-01-01', userId: 2 }).expenseId).toBe(null)
+    expect(() => parseContribution({ amountCents: 500, date: '2027-01-01' })).toThrow(BadRequestError)
   })
 
   it('limite l\'accès pendant la validation, puis ouvre à tous', () => {
