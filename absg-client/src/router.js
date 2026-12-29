@@ -9,6 +9,7 @@ import axios from "axios"
 import store from "./store"
 import { checkAutentication, logoutUser } from "./middleware/AuthHelper"
 import { isResetRequiredError, storeResetToken } from "./middleware/passwordReset"
+import { isRateLimitError } from "./middleware/rateLimit"
 import { MAIN_NAV, userHasRole } from "./middleware/navigation"
 
 export const router = createRouter({
@@ -342,6 +343,11 @@ axios.interceptors.response.use(
         // Accès refusé, on redirige vers l"accueil
         if (status === 403) {
             return router.push("/");
+        }
+        // Trop de requêtes : on prévient l'utilisateur, même si la page ignore l'erreur
+        if (isRateLimitError(error)) {
+            store.commit("onError", error);
+            return Promise.reject(error);
         }
         // Erreur du serveur
         if (status === 400 || status === 500) {

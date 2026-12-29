@@ -438,6 +438,8 @@ export default {
                     this.refreshVotes(parseAxiosResponse(response));
                     this.refreshCategory();
                 }).catch( err => {
+                    // On débloque la page, pour pouvoir voter à nouveau sans la recharger
+                    this.waitingScreen = false;
                     store.commit("onError", err);
                 });
             }

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import axios from 'axios'
 import { format } from 'date-fns'
 import { parseAxiosResponse } from '../middleware/CommonHelper'
+import { isRateLimitError, rateLimitMessage } from '../middleware/rateLimit'
 import { useUserStore } from './user'
 import { usePhotoGalleryStore } from './photoGallery'
 import { useAgpaStore } from './agpa'
@@ -206,6 +207,12 @@ export const useMainStore = defineStore('main', {
 
     onError(axiosError) {
       console.error(axiosError)
+
+      // Trop de requêtes : un message clair plutôt que la fenêtre d'erreur technique
+      if (isRateLimitError(axiosError)) {
+        this.onWarning(rateLimitMessage(axiosError))
+        return
+      }
 
       this.error.query = axiosError?.config
         ? `${axiosError.config.method.toUpperCase()} ${axiosError.config.url}`
