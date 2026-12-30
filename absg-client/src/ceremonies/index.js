@@ -3,7 +3,7 @@
  * Pour une nouvelle édition : créer `<année>.js` sur le modèle de `2026.js`, puis la déclarer ici.
  *
  * Chaque édition exporte `{ intro, outro }`, deux listes de diapos facultatives :
- * - intro : après la diapo de titre, avant le graphique de participation ;
+ * - intro : tout au début, avant la diapo de titre qui ouvre la cérémonie officielle ;
  * - outro : après le podium du meilleur photographe, avant le générique de fin.
  *
  * Modèles de diapos (`heading`, facultatif, est le titre affiché en haut) :

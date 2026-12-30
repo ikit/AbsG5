@@ -24,7 +24,7 @@ describe('buildCeremonySlides', () => {
   it('construit catégories, photos, délibération et récompenses', () => {
     const { slides, credits, music } = buildCeremonySlides(data, null)
     expect(slides.map(s => s.type)).toEqual([
-      'stats', 'category', 'photo', 'photo', 'photo', 'awardWaiting', 'photoAward', 'photoAward',
+      'title', 'stats', 'category', 'photo', 'photo', 'photo', 'awardWaiting', 'photoAward', 'photoAward',
       'category', 'bestAuthorWaiting', 'bestAuthorAward'
     ])
     expect(credits).toHaveLength(3)
@@ -40,7 +40,7 @@ describe('diapos propres à une édition', () => {
   const photoSlide = { template: 'photo', steps: true, question: 'Qui ?', photo: '2024/a.jpg', caption: 'A', userId: 7, cup: -3 }
   const types = extras => buildCeremonySlides(data, null, { 2025: extras }).slides.map(s => s.type)
 
-  it('se placent avant la participation et après le palmarès', () => {
+  it('se placent avant la diapo de titre et après le palmarès', () => {
     const usual = types({})
     expect(types({ intro: [title] })).toEqual(['custom', ...usual])
     expect(types({ outro: [title] })).toEqual([...usual, 'custom'])
@@ -126,8 +126,8 @@ describe('applyLocalAssets', () => {
     const built = buildCeremonySlides(data, null)
     const hashes = built.slides.map(s => s.hash)
     applyLocalAssets(built, new Map([['/files/avatars/001.png', 'blob:a1'], ['/img/agpa/cupesMaxi/c1.png', 'blob:c1']]))
-    expect(built.slides[1].cupUrl).toBe('blob:c1')
-    expect(built.slides[8].cupUrl).toBe('/img/agpa/cupesMaxi/c-1.png')
+    expect(built.slides[2].cupUrl).toBe('blob:c1')
+    expect(built.slides[9].cupUrl).toBe('/img/agpa/cupesMaxi/c-1.png')
     expect(built.credits.find(c => c.userId === 1).avatar).toBe('blob:a1')
     expect(built.slides.find(s => s.type === 'bestAuthorAward').avatar).toBe('blob:a1')
     // La signature des slides (synchronisation entre participants) ne dépend pas des url locales

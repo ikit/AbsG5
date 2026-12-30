@@ -10,17 +10,16 @@
       >
         <div class="reveal">
           <div class="slides">
-            <section>
-              <h1>Absolument G Photos Awards</h1>
-              <h2>{{ year }}</h2>
-            </section>
-
             <section
               v-for="(slide, cidx) in slides"
               :key="cidx"
-              :class="{ 'ceremony-slide-full': slide.type !== 'stats' }"
+              :class="{ 'ceremony-slide-full': !['title', 'stats'].includes(slide.type) }"
               :data-transition="slide.transition"
             >
+              <template v-if="slide.type === 'title'">
+                <h1>Absolument G Photos Awards</h1>
+                <h2>{{ slide.year }}</h2>
+              </template>
               <template v-if="slide.type === 'stats'">
                 <h3>Participation</h3>
                 <highcharts
@@ -410,9 +409,6 @@ import CeremonyNetworkNotice from '../../components/agpa/CeremonyNetworkNotice.v
 import CeremonyWaiting from '../../components/agpa/CeremonyWaiting.vue';
 import BadgeMedallion from '../../components/badges/BadgeMedallion.vue';
 
-// Diapos fixes avant celles de l'édition (le titre)
-const FIXED_SLIDES = 1;
-
 // Retour automatique dans la visio après une coupure du réseau : délai avant chaque essai
 const REJOIN_DELAYS = [3000, 8000, 15000];
 // Une visio qui a tenu ce temps-là donne droit à de nouveaux essais
@@ -603,7 +599,7 @@ export default {
 
                 // On s'abonne aux événements
                 this.deck.on( 'slidechanged', event => {
-                    const slide = this.slides[event.indexh - FIXED_SLIDES];
+                    const slide = this.slides[event.indexh];
                     // Reflow du graphique Highcharts quand on arrive sur le slide des stats
                     if (slide?.type === "stats") {
                         // Attendre que le DOM soit mis à jour et que le slide soit visible
@@ -925,13 +921,13 @@ export default {
         },
 
         currentSlide() {
-            return this.slides[this.deck.getIndices().h - FIXED_SLIDES];
+            return this.slides[this.deck.getIndices().h];
         },
 
         followSlide({ slide, hash }) {
             // La signature sert de secours si les diapos ne sont pas dans le même ordre sur cet appareil
-            const idx = this.slides[slide - FIXED_SLIDES]?.hash === hash ? -1 : this.slides.findIndex(s => s.hash === hash);
-            const target = idx > -1 ? idx + FIXED_SLIDES : slide;
+            const idx = this.slides[slide]?.hash === hash ? -1 : this.slides.findIndex(s => s.hash === hash);
+            const target = idx > -1 ? idx : slide;
             if (this.deck.getIndices().h !== target) {
                 this.deck.slide(target, 0, 0);
             }
@@ -962,7 +958,7 @@ export default {
 
         isCreditsSlide() {
             // Slide "Merci !" (juste après les slides générés)
-            return this.deck.getIndices().h === this.slides.length + FIXED_SLIDES;
+            return this.deck.getIndices().h === this.slides.length;
         },
 
         // Repère musical du slide affiché, ou null s'il ne fait pas partie de la séquence musicale
@@ -1004,7 +1000,7 @@ export default {
                 audioUrl,
                 endTime,
                 cues: slides.map(s => s.cue),
-                onCue: idx => this.deck.slide(this.musicStart + idx + FIXED_SLIDES),
+                onCue: idx => this.deck.slide(this.musicStart + idx),
                 onBlocked: () => {
                     this.releaseNavigation();
                     this.checkMusic();

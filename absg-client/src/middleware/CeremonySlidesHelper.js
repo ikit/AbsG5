@@ -30,8 +30,8 @@ export function stableShuffle(items, key) {
  * @return { slides, credits, music, musicStart, statsSeries }
  */
 export function buildCeremonySlides(data, cues, extras) {
-    // Diapos propres à l'édition, puis graphique de participation
-    let slides = [...buildCustomSlides(data.year, "intro", extras), { type: "stats" }];
+    // Diapos propres à l'édition, puis la cérémonie officielle : titre, graphique de participation, catégories…
+    let slides = [...buildCustomSlides(data.year, "intro", extras), { type: "title", year: data.year }, { type: "stats" }];
     let music = null;
     let musicStart = null;
 

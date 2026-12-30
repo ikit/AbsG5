@@ -35,41 +35,25 @@
         {{ ceremonyDate }}
       </div>
 
-      <ul
-        v-if="stats.length"
-        class="p4-stats"
+      <!-- S'ouvre dans son propre onglet ; la page indique elle-même quand la salle est ouverte -->
+      <a
+        v-if="agpaMeta"
+        :href="`/agpa/ceremony/${agpaMeta.year}`"
+        target="_blank"
+        rel="noopener"
+        class="p4-countdown__join"
       >
-        <li
-          v-for="s in stats"
-          :key="s.label"
-          class="p4-stats__item"
-        >
-          <span class="p4-stats__value">{{ s.value }}</span>
-          <span class="p4-stats__label">{{ s.label }}</span>
-        </li>
-      </ul>
+        <v-icon size="18">
+          fas fa-tv
+        </v-icon>
+        Rejoindre la salle d'attente pour la cérémonie
+      </a>
     </section>
 
     <nav
       class="p4-links"
-      aria-label="Suivre la cérémonie"
+      aria-label="Autour de la cérémonie"
     >
-      <LinkCard
-        v-if="canJoin"
-        :href="`/agpa/ceremony/${agpaMeta.year}`"
-        icon="fas fa-tv"
-        title="Rejoindre la cérémonie"
-        desc="La salle d'attente est ouverte : retrouvez la famille avant le début."
-        featured
-      />
-      <LinkCard
-        v-else
-        to="/agpa/ceremony"
-        icon="fas fa-tv"
-        title="Suivre la cérémonie en direct"
-        :desc="visioEnabled ? 'Les diapos et la visio avec la famille, sur la même page.' : 'Vivez la remise des prix depuis le site, comme si vous y étiez.'"
-        featured
-      />
       <!-- La visio intégrée à la cérémonie remplace ce lien, une fois configurée sur le serveur -->
       <LinkCard
         v-if="!visioEnabled"
@@ -95,7 +79,6 @@ import { mapState } from '../../stores/helpers';
 import { format } from 'date-fns';
 import { fr } from "date-fns/locale";
 import store from '../../stores/helpers';
-import { ceremonyAccess, fetchCeremonyLive } from '../../middleware/CeremonyLive';
 
 import LinkCard from './components/LinkCard.vue';
 import PhaseHeader from './components/PhaseHeader.vue';
@@ -111,7 +94,6 @@ export default {
     data: () => ({
         now: Date.now(),
         timer: null,
-        live: null, // où en est la cérémonie (cf. CeremonyLive)
         visioEnabled: false
     }),
     computed: {
@@ -123,9 +105,6 @@ export default {
             const b = this.agpaMeta && Array.isArray(this.agpaMeta.boudaries) ? this.agpaMeta.boudaries[3] : null;
             return b ? new Date(b.endDate) : null;
         },
-        canJoin() {
-            return ['open', 'started'].includes(ceremonyAccess(this.live, this.now));
-        },
         ceremonyDate() {
             return this.ceremony ? format(this.ceremony, "EEEE d MMMM 'à' HH'h'mm", { locale: fr }) : "";
         },
@@ -136,22 +115,6 @@ export default {
                 minutes: pad(Math.floor((left % 3600) / 60)),
                 seconds: pad(left % 60)
             };
-        },
-        // Statistiques disponibles dans agpaMeta : photos et catégories
-        stats() {
-            if (!this.agpaMeta || !this.agpaMeta.categories) {
-                return [];
-            }
-            const ids = Array.isArray(this.agpaMeta.categoriesOrders) ? this.agpaMeta.categoriesOrders : [];
-            const photos = ids.reduce((sum, id) => sum + (Number(this.agpaMeta.categories[id]?.totalPhotos) || 0), 0);
-            const res = [];
-            if (photos > 0) {
-                res.push({ value: photos, label: "photos" });
-            }
-            if (ids.length > 0) {
-                res.push({ value: ids.length, label: "catégories" });
-            }
-            return res;
         }
     },
     watch: {
@@ -159,7 +122,6 @@ export default {
             immediate: true,
             async handler(year) {
                 if (year) {
-                    fetchCeremonyLive(year).then(live => { this.live = live; });
                     const response = await axios.get(`/api/agpa/ceremony/${year}/visio`).catch(() => null);
                     this.visioEnabled = !!response?.data?.enabled;
                 }
@@ -249,34 +211,21 @@ export default {
     padding: 0 .2em;
 }
 
-.p4-stats {
-    list-style: none;
-    display: flex;
+.p4-countdown__join {
+    @include gala-btn-primary;
+    display: inline-flex;
+    align-items: center;
     justify-content: center;
-    gap: 40px;
-    margin: 22px auto 0;
-    padding: 18px 0 0;
-    max-width: 520px;
-    border-top: 1px solid $gala-border-soft;
-}
-
-.p4-stats__item {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-}
-
-.p4-stats__value {
-    font-family: $gala-font-serif;
-    font-weight: 600;
-    font-size: 30px;
-    color: $gala-ivory;
-    font-variant-numeric: lining-nums;
-}
-
-.p4-stats__label {
-    @include gala-smallcaps(13px, .2em);
-    color: $gala-silver-2;
+    gap: 12px;
+    max-width: 100%;
+    min-height: 52px;
+    height: auto;
+    margin-top: 24px;
+    padding: 10px 26px;
+    font-size: 18px;
+    line-height: 1.25;
+    text-decoration: none;
+    white-space: normal;
 }
 
 // ---------------------------------------------------------------------------
@@ -286,7 +235,8 @@ export default {
     max-width: 1136px;
     margin: 28px auto 0;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(280px, 365px));
+    justify-content: center;
     gap: 20px;
 }
 
@@ -327,14 +277,6 @@ export default {
 
     .p4-countdown__date {
         font-size: 34px;
-    }
-
-    .p4-stats {
-        gap: 24px;
-    }
-
-    .p4-stats__value {
-        font-size: 24px;
     }
 
     .p4-links {
