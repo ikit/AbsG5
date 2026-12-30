@@ -158,36 +158,10 @@
           Ouvrir la salle d'attente (admins)
         </v-btn>
       </div>
-      <div class="ceremony-menu__preload">
-        <template v-if="!assetsReady">
-          <v-progress-linear
-            :model-value="preloadProgress"
-            :indeterminate="preloadTotal === 0"
-            color="primary"
-            height="6"
-            rounded
-          />
-          <p>
-            Préparation de la cérémonie : {{ preloadProgress }}%
-            <span v-if="preloadTotal > 0">({{ preloadDone }}/{{ preloadTotal }})</span>
-          </p>
-        </template>
-        <template v-else-if="preloadFailed > 0">
-          <p class="ceremony-menu__preload-warning">
-            {{ preloadFailed }} fichier(s) n'ont pas pu être préchargés : ils seront chargés pendant la cérémonie.
-          </p>
-          <v-btn
-            size="small"
-            variant="text"
-            @click="preloadCeremony()"
-          >
-            Réessayer
-          </v-btn>
-        </template>
-        <p v-else>
-          Tout est prêt sur votre appareil pour la cérémonie
-        </p>
-      </div>
+      <CeremonyPreload
+        v-if="agpaMeta"
+        :year="agpaMeta.year"
+      />
     </v-card>
 
     <!-- Panneau annonce prochaine édition (Période Interlude: février à septembre) -->
@@ -272,16 +246,15 @@ import axios from 'axios';
 import store from '../../stores/helpers';
 import { mapState } from '../../stores/helpers';
 import { parseAxiosResponse } from '../../middleware/CommonHelper';
+import CeremonyPreload from '../../components/agpa/CeremonyPreload.vue';
 import Timer from '../../components/Timer.vue';
-import { loadMusicCues } from '../../middleware/CeremonyMusicHelper';
-import { buildCeremonySlides, collectCeremonyAssets } from '../../middleware/CeremonySlidesHelper';
 import { ceremonyAccess, fetchCeremonyLive } from '../../middleware/CeremonyLive';
-import { preloadCeremonyAssets } from '../../middleware/CeremonyAssetCache';
 
 export default {
     name: 'CeremonyMenu',
     store,
     components: {
+        CeremonyPreload,
         Timer,
     },
     data: () => ({
@@ -290,12 +263,7 @@ export default {
         now: Date.now(),
         clock: null,
         live: null, // où en est la cérémonie (cf. CeremonyLive)
-        // Préchargement des médias de la cérémonie
-        assetsReady: false,
-        preloadDone: 0,
-        preloadTotal: 0,
-        preloadFailed: 0,
-        preloadYear: null,
+        liveYear: null,
 
         formerEditions: [],
         current: {
@@ -347,10 +315,6 @@ export default {
             }
 
             return false;
-        },
-
-        preloadProgress() {
-            return this.preloadTotal > 0 ? Math.floor(this.preloadDone * 100 / this.preloadTotal) : 0;
         }
     },
     watch: {
@@ -424,38 +388,9 @@ export default {
             }
 
             // Une seule fois par édition (resetTimer est rappelé à chaque mise à jour des settings)
-            if (this.preloadYear !== this.agpaMeta.year) {
+            if (this.liveYear !== this.agpaMeta.year) {
+                this.liveYear = this.agpaMeta.year;
                 this.refreshLive();
-                this.preloadCeremony();
-            }
-        },
-
-        // Met en cache les médias de la cérémonie (photos, avatars, coupes, musiques). La salle d'attente
-        // prend le relais si ce n'est pas terminé, et charge la vidéo d'introduction
-        async preloadCeremony() {
-            const year = this.agpaMeta.year;
-            this.preloadYear = year;
-            this.assetsReady = false;
-            this.preloadDone = 0;
-            this.preloadTotal = 0;
-            this.preloadFailed = 0;
-            try {
-                const [response, cues] = await Promise.all([axios.get(`/api/agpa/ceremony/${year}`), loadMusicCues()]);
-                const data = parseAxiosResponse(response);
-                const urls = data ? collectCeremonyAssets(buildCeremonySlides(data, cues)) : [];
-                const result = await preloadCeremonyAssets(year, urls, ({ done, total, failed }) => {
-                    this.preloadDone = done;
-                    this.preloadTotal = total;
-                    this.preloadFailed = failed;
-                });
-                this.preloadFailed = result.failed.length;
-            } catch (err) {
-                // Données indisponibles : on ne bloque pas la cérémonie, les médias seront chargés à la volée
-                console.warn("Préchargement de la cérémonie impossible", err);
-                this.preloadFailed = Math.max(1, this.preloadTotal - this.preloadDone);
-            }
-            if (this.preloadYear === year) {
-                this.assetsReady = true;
             }
         },
 
@@ -559,22 +494,6 @@ export default {
 .ceremony-menu__join {
     margin-top: 20px;
     text-align: center;
-}
-
-.ceremony-menu__preload {
-    max-width: 360px;
-    margin: 16px auto 0;
-    text-align: center;
-    font-size: 0.9em;
-    opacity: 0.7;
-
-    p {
-        margin: 6px 0 0;
-    }
-}
-
-.ceremony-menu__preload-warning {
-    color: rgb(var(--v-theme-warning));
 }
 
 .preloadInfo {

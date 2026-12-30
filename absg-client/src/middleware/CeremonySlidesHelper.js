@@ -7,6 +7,7 @@ const avatarUrl = userId => `/files/avatars/${padNumber(userId, 3)}.png`;
 const photoUrl = photo => `/files/agpa/${photo.year}/mini/${photo.filename}`;
 
 export const CREDITS_MUSIC_URL = "/files/agpa/credit.mp3";
+export const INTRO_VIDEO_URL = "/files/agpa/intro.mp4";
 export const CEREMONY_BACKGROUND_URL = "/img/agpa/ceremony-background.jpg";
 
 /**

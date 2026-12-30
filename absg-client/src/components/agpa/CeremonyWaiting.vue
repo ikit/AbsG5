@@ -21,6 +21,25 @@
     <p class="waiting__hint">
       {{ hint }}
     </p>
+    <div
+      v-if="visio"
+      class="waiting__visio"
+    >
+      <button
+        type="button"
+        class="waiting__join"
+        @click="$emit('join', true)"
+      >
+        <i class="fas fa-video" /> Rejoindre la visio
+      </button>
+      <button
+        type="button"
+        class="waiting__watch"
+        @click="$emit('join', false)"
+      >
+        Sans caméra
+      </button>
+    </div>
     <p
       v-if="open && progress.total > 0 && progress.done < progress.total"
       class="waiting__hint"
@@ -41,8 +60,11 @@ export default {
     /** Faux tant que la salle n'est pas ouverte à la famille */
     open: { type: Boolean, default: true },
     /** Avancement du préchargement : { done, total } */
-    progress: { type: Object, required: true }
+    progress: { type: Object, required: true },
+    /** Vrai pour proposer de rejoindre la visio, en attendant avec les autres */
+    visio: { type: Boolean, default: false }
   },
+  emits: ['join'],
   computed: {
     left() {
       return Math.max(0, Math.ceil(this.remaining / 1000));
@@ -105,5 +127,32 @@ export default {
   .waiting__hint {
     font: 17px/1.4 Roboto, sans-serif;
   }
+}
+
+.waiting__visio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  font: 18px/1.3 Roboto, sans-serif;
+}
+
+.waiting__join {
+  min-height: 56px;
+  padding: 0 26px;
+  border-radius: 10px;
+  background: linear-gradient(#f6dc8e, #d4a73c);
+  color: #1a1408;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.waiting__watch {
+  min-height: 48px;
+  padding: 0 12px;
+  color: #f4ecd8;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 </style>

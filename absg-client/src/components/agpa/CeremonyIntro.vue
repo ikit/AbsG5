@@ -54,7 +54,7 @@ export default {
     stage: { type: String, required: true },
     /** Début de l'étape (cf. performance.now) */
     stageAt: { type: Number, required: true },
-    url: { type: String, default: '/files/agpa/intro.mp4' }
+    url: { type: String, required: true }
   },
   emits: ['ended', 'failed'],
   data: () => ({

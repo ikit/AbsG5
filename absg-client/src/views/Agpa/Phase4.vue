@@ -48,6 +48,10 @@
         </v-icon>
         Rejoindre la salle d'attente pour la cérémonie
       </a>
+      <CeremonyPreload
+        v-if="agpaMeta"
+        :year="agpaMeta.year"
+      />
     </section>
 
     <nav
@@ -80,6 +84,7 @@ import { format } from 'date-fns';
 import { fr } from "date-fns/locale";
 import store from '../../stores/helpers';
 
+import CeremonyPreload from '../../components/agpa/CeremonyPreload.vue';
 import LinkCard from './components/LinkCard.vue';
 import PhaseHeader from './components/PhaseHeader.vue';
 
@@ -87,6 +92,7 @@ const pad = n => String(n).padStart(2, "0");
 
 export default {
     components: {
+        CeremonyPreload,
         LinkCard,
         PhaseHeader
     },

@@ -314,16 +314,19 @@
 
         <!-- En direct : salle d'attente, puis décompte et vidéo, par-dessus les diapos -->
         <CeremonyWaiting
-          v-if="live && (state.stage === 'waiting' || !canEnter)"
+          v-if="inWaitingRoom"
           :remaining="live.start - now"
           :open="canEnter"
           :progress="preload"
+          :visio="canJoinVisio"
+          @join="joinVisio($event)"
         />
         <CeremonyIntro
-          v-if="live && canEnter && ['waiting', 'countdown', 'video'].includes(state.stage)"
+          v-if="live && introUrl && canEnter && ['waiting', 'countdown', 'video'].includes(state.stage)"
           ref="intro"
           :stage="state.stage"
           :stage-at="state.stageAt"
+          :url="introUrl"
           @ended="onIntroEnded()"
           @failed="onIntroFailed()"
         />
@@ -356,12 +359,12 @@
         :music-blocked="musicBlocked"
         :music-playing="musicPlaying"
         :call="inVisio ? call : null"
-        :can-join-call="visio.open && !inVisio && !doorOpen"
+        :can-join-call="canJoinVisio && !inWaitingRoom"
         :big="big"
         @mic="visioCall.setMic($event)"
         @cam="visioCall.setCam($event)"
         @audio-only="visioCall.setAudioOnly($event)"
-        @join-call="doorOpen = true"
+        @join-call="joinVisio(true)"
         @toggle-big="toggleBig()"
         @prev="navigate(-1)"
         @next="navigate(1)"
@@ -372,15 +375,6 @@
         @resume-music="playSlideMusic()"
         @stop-music="stopMusic()"
         @close="close()"
-      />
-
-      <CeremonyDoor
-        v-if="doorOpen"
-        :name="user?.username ?? ''"
-        :started="!!live && state.stage !== 'waiting'"
-        :visio="visio.open"
-        @join="enter(true, $event)"
-        @skip="enter(false)"
       />
     </div>
   </div>
@@ -396,11 +390,10 @@ import Reveal from 'reveal.js';
 import store from '../../stores/helpers';
 import { loadMusicCues, MusicMixer, MusicSequence } from '../../middleware/CeremonyMusicHelper';
 import { askUntilAnswered, fetchCeremonyLive, fetchCeremonyVisio } from '../../middleware/CeremonyLive';
-import { buildCeremonySlides, collectCeremonyAssets, applyLocalAssets, CREDITS_MUSIC_URL } from '../../middleware/CeremonySlidesHelper';
+import { buildCeremonySlides, collectCeremonyAssets, applyLocalAssets, CREDITS_MUSIC_URL, INTRO_VIDEO_URL } from '../../middleware/CeremonySlidesHelper';
 import { GENTLE_CONCURRENCY, localizeCeremonyAssets, preloadCeremonyAssets, revokeLocalAssets } from '../../middleware/CeremonyAssetCache';
 import { CeremonySession } from '../../middleware/CeremonySession';
 import { CeremonyCall, NETWORK_LOSSES } from '../../middleware/CeremonyCall';
-import CeremonyDoor from '../../components/agpa/CeremonyDoor.vue';
 import CeremonyFaces from '../../components/agpa/CeremonyFaces.vue';
 import CeremonyBar from '../../components/agpa/CeremonyBar.vue';
 import CeremonyCustomSlide from '../../components/agpa/CeremonyCustomSlide.vue';
@@ -422,7 +415,6 @@ export default {
         BadgeMedallion,
         CeremonyBar,
         CeremonyCustomSlide,
-        CeremonyDoor,
         CeremonyFaces,
         CeremonyIntro,
         CeremonyNetworkNotice,
@@ -443,11 +435,11 @@ export default {
         preload: { done: 0, total: 0 },
         musicBlocked: false,
         musicPlaying: false,
-        // Visio (cf. CeremonyCall) : proposée par le serveur, état, et écran d'accueil
+        // Visio (cf. CeremonyCall) : proposée par le serveur, et état
         visio: { open: false, backupUrl: null },
         call: null,
         reconnecting: false,
-        doorOpen: false,
+        introUrl: null,
         big: false,
         musicPaused: false,
         credits: [],
@@ -499,6 +491,12 @@ export default {
         inVisio() {
             return !!this.call && this.call.status !== "idle";
         },
+        canJoinVisio() {
+            return this.canEnter && this.visio.open && !this.inVisio;
+        },
+        inWaitingRoom() {
+            return !!this.live && (this.state.stage === "waiting" || !this.canEnter);
+        },
         // La salle d'attente est ouverte (à tout moment pour les admins, qui peuvent faire un essai)
         canEnter() {
             return !this.live || this.isAdmin || this.now >= this.live.openAt;
@@ -514,7 +512,7 @@ export default {
         },
         canEnter(can) {
             if (can && this.live && this.session) {
-                this.openDoor();
+                this.initVisio();
             }
         }
     },
@@ -523,6 +521,7 @@ export default {
         // La page ne défile pas pendant la cérémonie
         document.documentElement.classList.add("reveal-full-page");
         document.addEventListener("fullscreenchange", this.onFullscreenChange);
+        document.addEventListener("click", this.unlockIntro, true);
         this.initView();
     },
     beforeUnmount() {
@@ -537,6 +536,7 @@ export default {
         this.stageObserver?.disconnect();
         document.documentElement.classList.remove("reveal-full-page");
         document.removeEventListener("fullscreenchange", this.onFullscreenChange);
+        document.removeEventListener("click", this.unlockIntro, true);
         if (document.fullscreenElement) {
             document.exitFullscreen();
         }
@@ -561,13 +561,15 @@ export default {
                 const data = parseAxiosResponse(response);
                 let creditsMusicUrl = CREDITS_MUSIC_URL;
                 let assets = [];
+                let introUrl = INTRO_VIDEO_URL;
                 if (data) {
                     const built = buildCeremonySlides(data, cues);
-                    // Médias lus depuis le cache local quand la cérémonie a été préchargée (cf. CeremonyMenu)
+                    // Médias lus depuis le cache local quand la cérémonie a été préchargée (cf. CeremonyPreload)
                     assets = collectCeremonyAssets(built);
-                    const local = await localizeCeremonyAssets(this.year, assets);
+                    const local = await localizeCeremonyAssets(this.year, [...assets, INTRO_VIDEO_URL]);
                     this.localAssets = [local];
                     applyLocalAssets(built, local);
+                    introUrl = local.get(INTRO_VIDEO_URL) ?? INTRO_VIDEO_URL;
                     creditsMusicUrl = local.get(CREDITS_MUSIC_URL) ?? CREDITS_MUSIC_URL;
 
                     this.stats.diag1.series = built.statsSeries;
@@ -576,6 +578,8 @@ export default {
                     this.music = built.music;
                     this.musicStart = built.musicStart;
                 }
+                // Choisie une fois pour toutes : la changer ensuite ferait perdre l'autorisation du son
+                this.introUrl = introUrl;
                 await this.$nextTick();
                 if (this.closed) {
                     return;
@@ -661,11 +665,11 @@ export default {
                     onState: (state, former) => this.onLiveState(state, former)
                 });
                 this.session.start();
-                if (this.live) {
-                    this.openDoor();
-                    this.preloadAssets(assets);
-                } else {
+                if (this.canEnter) {
                     this.initVisio();
+                }
+                if (this.live) {
+                    this.preloadAssets(assets);
                 }
             });
         },
@@ -685,23 +689,13 @@ export default {
             this.clock = setInterval(tick, 500);
         },
 
-        // Écran d'accueil : le clic pour entrer autorise aussi le son de la vidéo
-        async openDoor() {
-            if (!this.canEnter) {
-                return;
-            }
-            await this.initVisio();
-            this.doorOpen = !this.closed;
-        },
-
-        enter(visio, camera) {
-            this.$refs.intro?.unlock();
-            this.doorOpen = false;
-            if (visio) {
-                this.joinVisio(camera);
+        // Le premier clic sur la page, où qu'il soit, autorise le son de la vidéo
+        unlockIntro() {
+            if (this.$refs.intro) {
+                document.removeEventListener("click", this.unlockIntro, true);
+                this.$refs.intro.unlock();
             }
         },
-
         // Profite de l'attente pour charger les médias, puis les lit depuis l'appareil
         async preloadAssets(urls) {
             await preloadCeremonyAssets(this.year, urls, progress => { this.preload = progress; }, GENTLE_CONCURRENCY);
@@ -767,7 +761,6 @@ export default {
          * @param auto vrai si c'est un retour automatique après une coupure
          */
         async joinVisio(camera, audioOnly = false, auto = false) {
-            this.doorOpen = false;
             clearTimeout(this.rejoinTimer);
             this.reconnecting = false;
             if (!auto) {
