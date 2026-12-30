@@ -101,10 +101,11 @@ export const useAgpaStore = defineStore('agpa', {
 
     /**
      * Initialize AGPA data from API
+     * @param {Boolean} force - Ignore le cache
      * @returns {Promise<Object>} AGPA metadata
      */
-    async initialize() {
-      if (this.isInitialized && this.meta) {
+    async initialize(force = false) {
+      if (!force && this.isInitialized && this.meta) {
         return this.meta
       }
 

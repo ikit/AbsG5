@@ -253,11 +253,11 @@ export const useMainStore = defineStore('main', {
     },
 
     // DEPRECATED: Use useAgpaStore().initialize() instead
-    async initAGPA() {
+    async initAGPA(force = false) {
       const agpaStore = useAgpaStore()
-      if (!agpaStore.isInitialized) {
+      if (force || !agpaStore.isInitialized) {
         try {
-          await agpaStore.initialize()
+          await agpaStore.initialize(force)
           // Keep in sync
           this.agpaMeta = agpaStore.meta
         } catch (error) {

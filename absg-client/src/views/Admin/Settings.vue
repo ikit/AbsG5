@@ -37,7 +37,7 @@
       </v-card-text>
     </v-card>
 
-    <!-- Section Phases AGPA -->
+    <!-- Section Calendrier AGPA -->
     <v-card
       :style="{ marginBottom: $vuetify.display.xs ? '15px' : '20px' }"
       elevation="2"
@@ -47,157 +47,66 @@
           class="far fa-calendar-alt"
           style="margin-right: 10px;"
         />
-        Durées des phases des AGPA
+        Calendrier des AGPA {{ schedule.year }}
       </v-card-title>
       <v-card-text>
         <p class="details">
-          Configurer les durées en jours des différentes phases. La phase n°1 commence obligatoirement le 1er octobre.
-        </p>
-        <v-text-field
-          v-model="settings.agpaPhase1Duration"
-          :label="`Durée de la phase 1 => Débute le ${agpaPhase1Start}`"
-          :rules="agpaPhaseRules"
-          density="comfortable"
-          @change="updateAgpaPhasesBoundaries()"
-        />
-        <v-text-field
-          v-model="settings.agpaPhase2Duration"
-          :label="`Durée de la phase 2 => Débute le ${agpaPhase2Start}`"
-          :rules="agpaPhaseRules"
-          density="comfortable"
-          @change="updateAgpaPhasesBoundaries()"
-        />
-        <v-text-field
-          v-model="settings.agpaPhase3Duration"
-          :label="`Durée de la phase 3 => Débute le ${agpaPhase3Start}`"
-          :rules="agpaPhaseRules"
-          density="comfortable"
-          @change="updateAgpaPhasesBoundaries()"
-        />
-        <v-text-field
-          v-model="settings.agpaPhase4Duration"
-          :label="`Durée de la phase 4 => Débute le ${agpaPhase4Start}`"
-          :rules="agpaPhaseRules"
-          density="comfortable"
-          @change="updateAgpaPhasesBoundaries()"
-        />
-      </v-card-text>
-    </v-card>
-
-    <!-- Section Début Cérémonie -->
-    <v-card
-      :style="{ marginBottom: $vuetify.display.xs ? '15px' : '20px' }"
-      elevation="2"
-    >
-      <v-card-title class="bg-grey-lighten-4">
-        <i
-          class="fas fa-desktop"
-          style="margin-right: 10px;"
-        />
-        Début de la cérémonie
-      </v-card-title>
-      <v-card-text>
-        <p class="details">
-          La cérémonie sera accessible et démarrera automatiquement à l'heure indiquée, une fois la phase 4 terminée.
+          Choisir le début de chaque phase, à l'heure de Paris. Modifier une phase décale d'autant toutes les suivantes.
         </p>
 
-        <div :style="{ margin: $vuetify.display.xs ? '15px 0' : '20px 0' }">
-          <div
-            :style="{
-              fontWeight: 'bold',
-              marginBottom: '10px',
-              textAlign: 'center',
-              fontSize: $vuetify.display.xs ? '1em' : '1.2em',
-              color: '#1976d2'
-            }"
-          >
-            Heure de début : {{ ceremonyHourDisplay }}
-          </div>
-          <div
-            :style="{
-              fontSize: $vuetify.display.xs ? '0.8em' : '0.9em',
-              color: '#666',
-              textAlign: 'center',
-              marginBottom: '15px'
-            }"
-          >
-            La cérémonie débutera le {{ agpaPhase5Start }}
-          </div>
+        <div class="step">
+          <h3 class="step__title">
+            Phase 1 : enregistrement des photos
+          </h3>
+          <p class="step__summary">
+            Débute toujours le {{ formatDateTime(editionStart(schedule.year)) }}, dure {{ formatDuration(editionStart(schedule.year), schedule.phase2) }}
+          </p>
         </div>
 
-        <v-row>
-          <v-col
-            cols="12"
-            md="6"
+        <div
+          v-for="(step, idx) in steps"
+          :key="step.key"
+          class="step"
+        >
+          <h3 class="step__title">
+            {{ step.label }}
+          </h3>
+          <div class="step__fields">
+            <v-text-field
+              :model-value="schedule[step.key].substring(0, 10)"
+              type="date"
+              label="Date"
+              :min="editionStart(schedule.year).substring(0, 10)"
+              :max="editionEnd(schedule.year).substring(0, 10)"
+              density="comfortable"
+              hide-details
+              @update:model-value="setStart(step.key, $event, schedule[step.key].substring(11))"
+            />
+            <v-text-field
+              :model-value="schedule[step.key].substring(11)"
+              type="time"
+              label="Heure"
+              density="comfortable"
+              hide-details
+              @update:model-value="setStart(step.key, schedule[step.key].substring(0, 10), $event)"
+            />
+          </div>
+          <p
+            v-if="errors[step.key]"
+            class="step__error"
+            role="alert"
           >
-            <div :style="{ padding: $vuetify.display.xs ? '0 5px' : '0 15px' }">
-              <label
-                :style="{
-                  display: 'block',
-                  marginBottom: '8px',
-                  fontWeight: '500',
-                  fontSize: $vuetify.display.xs ? '0.9em' : '1em'
-                }"
-              >
-                <i
-                  class="far fa-clock"
-                  style="margin-right: 5px;"
-                />
-                Heure : {{ ceremonyHour }}h
-              </label>
-              <v-slider
-                v-model="ceremonyHour"
-                :min="10"
-                :max="23"
-                :step="1"
-                thumb-label
-                color="primary"
-                track-color="grey-lighten-2"
-                @update:model-value="updateCeremonyTime()"
-              >
-                <template #thumb-label="{ modelValue }">
-                  {{ modelValue }}h
-                </template>
-              </v-slider>
-            </div>
-          </v-col>
-
-          <v-col
-            cols="12"
-            md="6"
+            {{ errors[step.key] }}
+          </p>
+          <p
+            v-else
+            class="step__summary"
           >
-            <div :style="{ padding: $vuetify.display.xs ? '0 5px' : '0 15px' }">
-              <label
-                :style="{
-                  display: 'block',
-                  marginBottom: '8px',
-                  fontWeight: '500',
-                  fontSize: $vuetify.display.xs ? '0.9em' : '1em'
-                }"
-              >
-                <i
-                  class="far fa-clock"
-                  style="margin-right: 5px;"
-                />
-                Minutes : {{ ceremonyMinute }}min
-              </label>
-              <v-slider
-                v-model="ceremonyMinute"
-                :min="0"
-                :max="55"
-                :step="5"
-                thumb-label
-                color="primary"
-                track-color="grey-lighten-2"
-                @update:model-value="updateCeremonyTime()"
-              >
-                <template #thumb-label="{ modelValue }">
-                  {{ modelValue }}min
-                </template>
-              </v-slider>
-            </div>
-          </v-col>
-        </v-row>
+            Débute le {{ formatDateTime(schedule[step.key]) }}<template v-if="steps[idx + 1] && !errors[steps[idx + 1].key]">
+              , dure {{ formatDuration(schedule[step.key], schedule[steps[idx + 1].key]) }}
+            </template>
+          </p>
+        </div>
       </v-card-text>
     </v-card>
 
@@ -209,6 +118,8 @@
       color="primary"
       :size="$vuetify.display.xs ? 'default' : 'large'"
       elevation="2"
+      :disabled="hasErrors"
+      :loading="saving"
       @click="save()"
     >
       <i
@@ -225,100 +136,56 @@
 import axios from 'axios';
 import store from '../../stores/helpers';
 import { parseAxiosResponse } from '../../middleware/CommonHelper';
-import { addDays, addSeconds, format } from 'date-fns';
-import { fr } from "date-fns/locale";
+import {
+    SCHEDULE_STEPS, editionEnd, editionStart, formatDateTime, formatDuration, scheduleErrors, shiftSchedule
+} from '../../middleware/agpaSchedule';
 
 export default {
     data: () => ({
-    // Settings
         settings: null,
-
-    // Computed
-        agpaPhase1Start: "1/10",
-        agpaPhase2Start: "15/12",
-        agpaPhase3Start: "17/12",
-        agpaPhase4Start: "1/10",
-        agpaPhase5Start: "1/10",
-
-    // Ceremony time sliders
-        ceremonyHour: 20,
-        ceremonyMinute: 0,
-
-    // IHM models
-        agpaPhaseRules: [
-            value => !!value || 'Ce champs est obligatoire',
-            value => {
-                const pattern = /^[0-9]+$/
-                return pattern.test(value) || 'Durée invalide'
-            },
-            value => (+value > 0 && +value < 201) || 'Doit être compris entre 1 et 200',
-        ],
+        saving: false,
+        steps: SCHEDULE_STEPS
     }),
     computed: {
-        ceremonyHourDisplay() {
-            const h = String(this.ceremonyHour).padStart(2, '0');
-            const m = String(this.ceremonyMinute).padStart(2, '0');
-            return `${h}h${m}`;
+        schedule() {
+            return this.settings.agpaPhasesSchedule;
+        },
+        errors() {
+            return this.settings ? scheduleErrors(this.schedule) : {};
+        },
+        hasErrors() {
+            return Object.keys(this.errors).length > 0;
         }
     },
     mounted() {
         axios.get(`/api/settings`).then(response => {
             this.settings = parseAxiosResponse(response);
-            this.initCeremonySliders();
-            this.updateAgpaPhasesBoundaries();
         }).catch( err => {
             store.commit('onError', err);
         });
-
     },
     methods: {
-        initCeremonySliders() {
-            // Convertir les secondes en heures et minutes
-            const totalSeconds = +this.settings.agpaCeremonyStartTime;
-            this.ceremonyHour = Math.floor(totalSeconds / 3600);
-            this.ceremonyMinute = Math.floor((totalSeconds % 3600) / 60);
-        },
+        editionStart,
+        editionEnd,
+        formatDateTime,
+        formatDuration,
 
-        updateCeremonyTime() {
-            // Convertir heures et minutes en secondes
-            const totalSeconds = (this.ceremonyHour * 3600) + (this.ceremonyMinute * 60);
-            this.settings.agpaCeremonyStartTime = totalSeconds;
-            this.updateAgpaPhasesBoundaries();
-        },
-
-        updateAgpaPhasesBoundaries() {
-            // Phase 1 démarre le 1er octobre à minuit
-            const p1 = new Date(new Date().getFullYear(), 9, 1, 0, 0, 0);
-
-            // Phase 2 démarre après X1 jours à 1h du matin (fin phase 1)
-            let p2 = addDays(p1, +this.settings.agpaPhase1Duration);
-            p2 = addSeconds(p2, 3600); // +1 heure
-
-            // Phase 3 démarre après X2 jours à 1h du matin (fin phase 2)
-            const p3 = addDays(p2, +this.settings.agpaPhase2Duration);
-
-            // Phase 4 démarre après X3 jours à 1h du matin (fin phase 3)
-            const p4 = addDays(p3, +this.settings.agpaPhase3Duration);
-
-            // Phase 5 (cérémonie) démarre après X4 jours à l'heure personnalisée
-            let p5 = addDays(p4, +this.settings.agpaPhase4Duration);
-            // Retirer 1h (revenir à minuit) puis ajouter l'heure de la cérémonie
-            p5 = addSeconds(p5, -3600 + (+this.settings.agpaCeremonyStartTime));
-
-            this.agpaPhase1Start = format(p1, "dd MMM 'à' H'h'mm", {locale: fr});
-            this.agpaPhase2Start = format(p2, "dd MMM 'à' H'h'mm", {locale: fr});
-            this.agpaPhase3Start = format(p3, "dd MMM 'à' H'h'mm", {locale: fr});
-            this.agpaPhase4Start = format(p4, "dd MMM 'à' H'h'mm", {locale: fr});
-            this.agpaPhase5Start = format(p5, "dd MMM 'à' H'h'mm", {locale: fr});
+        setStart(key, date, time) {
+            this.settings.agpaPhasesSchedule = shiftSchedule(this.schedule, key, `${date}T${time}`);
         },
 
         save() {
-            axios.post(`/api/settings`, this.settings).then(response => {
+            this.saving = true;
+            // Uniquement ce qui est modifiable sur cette page
+            const { agpaSpecialEdition, agpaPhasesSchedule } = this.settings;
+            axios.post(`/api/settings`, { agpaSpecialEdition, agpaPhasesSchedule }).then(response => {
                 this.settings = parseAxiosResponse(response);
-                this.initCeremonySliders();
-                this.updateAgpaPhasesBoundaries();
+                // Les pages AGPA affichent aussitôt les nouvelles dates
+                store.dispatch('initAGPA', true);
             }).catch( err => {
                 store.commit('onError', err);
+            }).finally(() => {
+                this.saving = false;
             });
         }
     }
@@ -345,5 +212,37 @@ h2 {
 }
 
 
+.step {
+    padding: 14px 0;
+    border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    text-align: left;
+}
+
+.step__title {
+    margin: 0 0 8px;
+    font-size: 1em;
+    font-weight: 500;
+}
+
+.step__fields {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.step__summary,
+.step__error {
+    margin: 0;
+    font-size: 0.9em;
+}
+
+.step__summary {
+    opacity: 0.75;
+}
+
+.step__error {
+    color: rgb(var(--v-theme-error));
+}
 
 </style>

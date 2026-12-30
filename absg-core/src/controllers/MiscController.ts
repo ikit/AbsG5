@@ -1,8 +1,9 @@
-import { JsonController, Post, Body, Get, Authorized, CurrentUser, Param, QueryParam } from "routing-controllers";
+import { JsonController, Post, Body, Get, Authorized, BadRequestError, CurrentUser, Param, QueryParam } from "routing-controllers";
 import { citationService, dailyGamesService, homepageService, immtService, userService, eventService } from "../services";
 import { subDays, addHours } from "date-fns";
 import { Parameter, User } from "../entities";
-import { getCurrentEdition } from "../middleware/agpaCommonHelpers";
+import { getCurrentEdition, getPhasesSchedule } from "../middleware/agpaCommonHelpers";
+import { SCHEDULE_KEY, validateSchedule } from "../middleware/agpaPhasesSchedule";
 import { AppDataSource } from "../data-source";
 
 @JsonController("")
@@ -74,6 +75,8 @@ export class UserController {
         for (const e of data) {
             settings[e.key] = e.value;
         }
+        // Le calendrier des AGPA est toujours celui de l'édition en cours, même s'il n'a jamais été réglé
+        settings[SCHEDULE_KEY] = await getPhasesSchedule();
         // On récupère les infos sur la catégorie spéciale de l'édition en cours
         data = await this.repo.query(`SELECT * FROM agpa_category_variation WHERE year = ${getCurrentEdition()}`);
         if (data.length > 0) {
@@ -96,18 +99,35 @@ export class UserController {
     @Post("/settings")
     async saveSettings(@Body() settings: any, @CurrentUser() user: User) {
         if (user && user.is("admin")) {
-            let sql = "";
-            for (const key in settings) {
-                if (key == "agpaSpecialEdition") {
-                    sql += `INSERT INTO agpa_category_variation (id, year, title, description)
-                            VALUES (8,  ${settings.agpaSpecialEdition.year}, '${settings.agpaSpecialEdition.title}', '${settings.agpaSpecialEdition.description}') 
-                            ON CONFLICT (id, year) DO UPDATE
-                            SET title='${settings.agpaSpecialEdition.title}', description='${settings.agpaSpecialEdition.description}';`;
-                } else {
-                    sql += `UPDATE parameter SET value='${JSON.stringify(settings[key])}' WHERE key = '${key}';`;
+            const schedule = settings[SCHEDULE_KEY];
+            if (schedule !== undefined) {
+                const error = validateSchedule(schedule);
+                if (error) {
+                    throw new BadRequestError(error);
                 }
             }
-            await this.repo.query(sql);
+            await this.repo.manager.transaction(async manager => {
+                for (const key in settings) {
+                    if (key == "agpaSpecialEdition") {
+                        const { year, title, description } = settings.agpaSpecialEdition;
+                        await manager.query(
+                            `INSERT INTO agpa_category_variation (id, year, title, description)
+                            VALUES (8, $1, $2, $3)
+                            ON CONFLICT (id, year) DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description`,
+                            [year, title, description]
+                        );
+                    } else if (key == SCHEDULE_KEY) {
+                        const { year, phase2, phase3, phase4, ceremony } = schedule;
+                        await manager.query(
+                            `INSERT INTO parameter (key, value) VALUES ($1, $2)
+                            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+                            [key, JSON.stringify({ year, phase2, phase3, phase4, ceremony })]
+                        );
+                    } else {
+                        await manager.query("UPDATE parameter SET value = $1 WHERE key = $2", [JSON.stringify(settings[key]), key]);
+                    }
+                }
+            });
             return await this.getSettings();
         }
         return new Error("Vous n'avez pas les droits suffisant pour modifier les paramètres du site");

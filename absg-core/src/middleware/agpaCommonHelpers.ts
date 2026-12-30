@@ -1,8 +1,8 @@
-import { addDays, addSeconds } from "date-fns";
 import { AgpaPhoto, Parameter } from "../entities";
 import { AgpaContext } from "./model/AgpaContext";
 import { getRepository } from "./database";
 import { AgpaPhase } from "./model/AgpaPhase";
+import { AgpaPhasesSchedule, buildPhases, resolveSchedule } from "./agpaPhasesSchedule";
 
 export const agpaCtx = new AgpaContext();
 
@@ -74,67 +74,24 @@ export function checkValidYear(year, defaultYear: number = null): number {
 }
 
 /**
+ * Récupère le calendrier de l'édition courante (à l'heure de Paris), réglé par les admins
+ */
+export async function getPhasesSchedule(): Promise<AgpaPhasesSchedule> {
+    const parameters = await getRepository(Parameter).query(`SELECT * FROM parameter WHERE key LIKE 'agpa%';`);
+    return resolveSchedule(parameters, getCurrentEdition());
+}
+
+/**
  * Calcule les phases pour l'édition courante
+ *   1 : enregistrement des oeuvres
+ *   2 : vérification des photos
+ *   3 : votes
+ *   4 : calculs et préparation de la cérémonie
+ *   5 : post cérémonie
  * @return la liste des phases
  */
 export async function getPhasesBoundaries(): Promise<AgpaPhase[]> {
-    // Les durées des phases par défaut sont :
-    //   1 : enregistrement des oeuvre        [ du 1er octobre au 15 décembre ] => 76 jours
-    //   2 : vérification des photos          [ du 15 au 17 décembre ] => 2 jours
-    //   3 : votes                            [ du 17 au 21 décembre ] => 4 jours
-    //   4 : calculs et préparation cérémonie [ du 21 au 24 décembre ] => 3 jours
-    //   5 : post cérémonie                   [ du 24 jusqu'au démarrage de la prochaine édition ]
-    // Mais pour l'année en cours, on récupère les durées via la DB car on peut les modifier
-    // pour s'adapter au contraintes des agendas des participants
-    const repo = getRepository(Parameter);
-    const phases = [];
-    let startDate = new Date(getCurrentEdition(), 9, 1, 0, 0, 0);
-    const phasesDayDurations = [76, 2, 4, 3, null];
-    let agpaCeremonyStartTime = 72000; // Par défaut la cérémonie débute à 20h (72000 seconds)
-
-    // Récupération des phases configurées par les admins
-    const sql = `SELECT * FROM parameter WHERE key LIKE 'agpa%';`;
-    const raw = await repo.query(sql);
-    if (Array.isArray(raw) && raw.length === 5) {
-        phasesDayDurations[0] = +raw.find(e => e.key === "agpaPhase1Duration").value;
-        phasesDayDurations[1] = +raw.find(e => e.key === "agpaPhase2Duration").value;
-        phasesDayDurations[2] = +raw.find(e => e.key === "agpaPhase3Duration").value;
-        phasesDayDurations[3] = +raw.find(e => e.key === "agpaPhase4Duration").value;
-        agpaCeremonyStartTime = +raw.find(e => e.key === "agpaCeremonyStartTime").value;
-    }
-
-    // Calcul des échéances
-    // Toutes les phases 1-3 se terminent à 1h du matin pour éviter toute ambiguïté
-    // Phase 4 se termine à l'heure de début de la cérémonie (personnalisable)
-    for (let idx = 0; idx < phasesDayDurations.length; idx++) {
-        const p = new AgpaPhase();
-        p.id = idx + 1;
-        p.startDate = new Date(startDate);
-
-        if (idx <= 2) {
-            // Phases 1-3: toutes se terminent à 1h du matin
-            startDate = addDays(startDate, phasesDayDurations[idx]);
-            if (idx === 0) {
-                // Phase 1 démarre à minuit, on ajoute 1h pour terminer à 1h
-                startDate = addSeconds(startDate, 3600);
-            }
-            // Phases 2-3 démarrent déjà à 1h, addDays préserve l'heure
-            p.endDate = new Date(startDate);
-        } else if (idx === 3) {
-            // Phase 4: se termine à l'heure de début de la cérémonie
-            // On repart de 1h du matin, on ajoute X jours (reste à 1h), puis l'offset de l'heure
-            startDate = addDays(startDate, phasesDayDurations[idx]);
-            // On retire 1h (pour revenir à minuit) puis on ajoute l'heure de la cérémonie
-            startDate = addSeconds(startDate, -3600 + agpaCeremonyStartTime);
-            p.endDate = new Date(startDate);
-        } else {
-            // Phase 5: post-cérémonie jusqu'à fin janvier de l'année suivante
-            // Permet aux gens de revoir la cérémonie
-            p.endDate = new Date(startDate.getFullYear() + 1, 0, 31, 23, 59, 59);
-        }
-        phases.push(p);
-    }
-    return phases;
+    return buildPhases(await getPhasesSchedule());
 }
 
 /**
