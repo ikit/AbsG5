@@ -331,6 +331,8 @@ export default {
     isPilot: { type: Boolean, default: false },
     /** Vrai pour la cérémonie en direct : seul le pilote change de diapo */
     live: { type: Boolean, default: false },
+    /** Vrai tant que les diapos ne sont pas prêtes sur cet appareil */
+    loading: { type: Boolean, default: false },
     /** Vrai avant l'heure prévue */
     early: { type: Boolean, default: false },
     /** Vrai si la musique du slide affiché ne joue pas */
@@ -367,7 +369,7 @@ export default {
       return this.others.filter(p => this.callUsers.has(p.userId)).length;
     },
     canNavigate() {
-      if (this.musicPlaying) return false;
+      if (this.musicPlaying || this.loading) return false;
       return this.live
         ? this.isPilot && ['slides', 'finished'].includes(this.state.stage)
         : this.isPilot || !this.state.pilot;

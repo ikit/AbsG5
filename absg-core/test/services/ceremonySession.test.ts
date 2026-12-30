@@ -176,6 +176,22 @@ describe('CeremonySessionService', () => {
     await until(() => jeanne.state.slide === 8)
   })
 
+  it('rend la main au pilote déjà revenu quand son ancienne connexion est enfin déclarée perdue', async () => {
+    const marc = await open('marc')
+    const jeanne = await open('jeanne')
+    await until(() => marc.state && jeanne.state)
+    marc.send('ceremonyTake')
+    marc.slide(7)
+    await until(() => jeanne.state?.slide === 7)
+    // La nouvelle page arrive avant la fermeture de l'ancienne
+    const back = await open('marc', { clientId: 'marc-page-2' })
+    await until(() => back.state)
+    expect(back.state.pilot.clientId).toBe(marc.clientId)
+    marc.ws.terminate()
+    await until(() => back.state.pilot.clientId === 'marc-page-2')
+    expect(jeanne.state).toMatchObject({ lost: false, slide: 7 })
+  })
+
   it('garde le pilotage si le pilote était seul et recharge sa page', async () => {
     const marc = await open('marc')
     await until(() => marc.state)
@@ -323,7 +339,7 @@ describe('CeremonySessionService', () => {
       expect(jeanne.state.quiet).toBe(false)
     })
 
-    it('reste à sa diapo si le pilote part, ou si tout le monde part', async () => {
+    it('reste à sa diapo si le pilote part, puis repart de zéro une fois tout le monde parti', async () => {
       const { marc, lucie, jeanne } = await launched('slides')
       marc.slide(12)
       await until(() => jeanne.state.slide === 12)
@@ -335,14 +351,41 @@ describe('CeremonySessionService', () => {
       await pause(20)
       const back = await open('marc', { clientId: 'marc-page-2' })
       await until(() => back.state)
-      expect(back.state).toMatchObject({ stage: 'slides', slide: 12 })
+      expect(back.state).toMatchObject({ stage: 'waiting', slide: null, pilot: null })
     })
 
-    it('oublie un essai abandonné', async () => {
+    it('repart de zéro quand le pilote, seul, quitte la cérémonie', async () => {
+      const marc = await open('marc')
+      await until(() => marc.state)
+      marc.send('ceremonyLaunch', { skipVideo: true })
+      await until(() => marc.state.stage === 'slides')
+      marc.slide(12)
+      await until(() => marc.state.slide === 12)
+      marc.send('ceremonyLeave')
+      await pause(20)
+      const back = await open('marc', { clientId: 'marc-page-2' })
+      await until(() => back.state)
+      expect(back.state).toMatchObject({ stage: 'waiting', slide: null, pilot: null })
+    })
+
+    it('ne perd rien si tout le monde est coupé en même temps', async () => {
+      const { marc, lucie, jeanne } = await launched('slides')
+      marc.slide(12)
+      await until(() => jeanne.state.slide === 12)
+      for (const c of [marc, lucie, jeanne]) c.ws.terminate()
+      await pause(100)
+      const back = await open('marc', { clientId: 'marc-page-2' })
+      await until(() => back.state?.pilot)
+      expect(back.state).toMatchObject({ stage: 'slides', slide: 12, pilot: { clientId: 'marc-page-2' } })
+    })
+
+    it('oublie une cérémonie sans animateur quand le dernier spectateur ferme sa page', async () => {
       service.stop(); server.close()
       start({ emptyDelay: 20 })
       const { marc, lucie, jeanne } = await launched('slides')
-      for (const c of [marc, lucie, jeanne]) c.send('ceremonyLeave')
+      for (const c of [marc, lucie]) c.send('ceremonyLeave')
+      await until(() => jeanne.state.pilot === null)
+      jeanne.ws.terminate()
       await pause(80)
       const back = await open('jeanne', { clientId: 'jeanne-page-2' })
       await until(() => back.state)

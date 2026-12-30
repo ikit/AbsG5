@@ -3,6 +3,9 @@ import axios from "axios";
 // Au-delà, on considère que la demande a échoué, et on recommence
 const TIMEOUT = 10000;
 
+// Attente avant chaque nouvel essai ; la dernière se répète
+const RETRY_DELAYS = [2000, 5000, 15000];
+
 // null : pas de réponse, à redemander. Une session expirée est signalée : inutile d'insister
 const load = url => axios.get(url, { timeout: TIMEOUT }).then(r => r?.data ?? null, err => {
     if (err?.response?.status === 401) {
@@ -13,7 +16,7 @@ const load = url => axios.get(url, { timeout: TIMEOUT }).then(r => r?.data ?? nu
 
 /**
  * Redemande une information jusqu'à l'obtenir : une coupure passagère ne doit priver personne de la cérémonie.
- * Nouvel essai après 5 s puis toutes les 15 s, et dès que la liaison avec le site revient.
+ * Nouvel essai après 2 s, 5 s, puis toutes les 15 s, et dès que la liaison avec le site revient.
  * @param request fonction qui renvoie (une promesse de) l'information, ou null si elle n'est pas disponible
  * @param onResult callback(information), appelé une seule fois
  * @return { first, stop } : first est tenue après le premier essai, réussi ou non
@@ -38,7 +41,7 @@ export function askUntilAnswered(request, onResult) {
                 stop();
                 onResult(result);
             } else {
-                timer = setTimeout(attempt, attempts++ ? 15000 : 5000);
+                timer = setTimeout(attempt, RETRY_DELAYS[Math.min(attempts++, RETRY_DELAYS.length - 1)]);
             }
         } catch {
             stop();

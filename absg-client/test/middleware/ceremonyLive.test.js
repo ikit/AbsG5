@@ -20,9 +20,9 @@ describe('askUntilAnswered', () => {
     get.mockRejectedValueOnce({ response: { status: 429 } }).mockRejectedValueOnce(new Error('réseau')).mockResolvedValue({ data: { open: true } })
     await ask().first
     expect(results).toEqual([])
-    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(2000)
     expect(get).toHaveBeenCalledTimes(2)
-    await vi.advanceTimersByTimeAsync(15000)
+    await vi.advanceTimersByTimeAsync(5000)
     expect(results).toEqual([{ open: true }])
     await vi.advanceTimersByTimeAsync(60000)
     window.dispatchEvent(new CustomEvent('ws-open'))
@@ -32,7 +32,7 @@ describe('askUntilAnswered', () => {
   it('redemande aussi après une erreur du serveur, que le site transforme en réponse vide', async () => {
     get.mockResolvedValueOnce(undefined).mockResolvedValue({ data: { open: false } })
     await ask().first
-    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(2000)
     expect(results).toEqual([{ open: false }])
   })
 

@@ -313,6 +313,14 @@
           </div>
         </div>
 
+        <p
+          v-if="loading && !inWaitingRoom"
+          class="ceremony__loading"
+          role="status"
+        >
+          {{ loadingLabel }}
+        </p>
+
         <!-- En direct : salle d'attente, puis décompte et vidéo, par-dessus les diapos -->
         <CeremonyWaiting
           v-if="inWaitingRoom"
@@ -355,6 +363,7 @@
         ref="bar"
         :state="state"
         :live="!!live"
+        :loading="!!loading"
         :early="!!live && now < live.start"
         :is-admin="isAdmin"
         :is-pilot="isPilot"
@@ -386,11 +395,11 @@
 <script>
 import axios from 'axios';
 import { mapState } from '../../stores/helpers';
-import { parseAxiosResponse } from '../../middleware/CommonHelper';
 import {Chart} from 'highcharts-vue';
 import Reveal from 'reveal.js';
 import store from '../../stores/helpers';
 import { loadMusicCues, MusicMixer, MusicSequence } from '../../middleware/CeremonyMusicHelper';
+import { loadCeremonyData } from '../../middleware/CeremonyData';
 import { askUntilAnswered, fetchCeremonyLive, fetchCeremonyVisio } from '../../middleware/CeremonyLive';
 import { buildCeremonySlides, collectCeremonyAssets, applyLocalAssets, CEREMONY_BACKGROUND_URL, CREDITS_MUSIC_URL, INTRO_VIDEO_URL } from '../../middleware/CeremonySlidesHelper';
 import { preloadMedia } from '../../middleware/CeremonyPreload';
@@ -424,7 +433,8 @@ export default {
         CeremonyWaiting
     },
     data: () => ({
-        isLoading: false,
+        // Tant que les diapos ne sont pas prêtes : "first", "retry" (le site ne répond pas), "failed", puis null
+        loading: "first",
         year: 2018,
         slides: [],
         isAdmin: false,
@@ -502,6 +512,13 @@ export default {
         inWaitingRoom() {
             return !!this.live && (this.state.stage === "waiting" || !this.canEnter);
         },
+        loadingLabel() {
+            return {
+                first: "Chargement de la cérémonie…",
+                retry: "Le site met du temps à répondre. Nouvel essai en cours…",
+                failed: "La cérémonie n'a pas pu s'afficher. Rechargez la page."
+            }[this.loading];
+        },
         // La salle d'attente est ouverte (à tout moment pour les admins, qui peuvent faire un essai)
         canEnter() {
             return !this.live || this.isAdmin || this.now >= this.live.openAt;
@@ -516,7 +533,7 @@ export default {
             this.updateVisio();
         },
         canEnter(can) {
-            if (can && this.live && this.session) {
+            if (can && this.live && !this.loading) {
                 this.initVisio();
             }
         }
@@ -533,6 +550,7 @@ export default {
         this.closed = true;
         this.visioRequest?.stop();
         this.liveRequest?.stop();
+        this.dataRequest?.stop();
         clearTimeout(this.rejoinTimer);
         clearInterval(this.clock);
         this.session?.stop();
@@ -559,18 +577,32 @@ export default {
             // Reset photos list
             this.photosGalery = [];
             this.photosGalleryIndex = 0;
+            // Dès maintenant : l'animateur qui recharge sa page garde la main sans attendre le chargement des diapos
+            this.session = new CeremonySession({
+                year: this.year,
+                // Le jeton utilisé pour les appels à l'API (absent de user après la vérification de session)
+                token: `${axios.defaults.headers.common.Authorization ?? ""}`.replace(/^Bearer /, ""),
+                onState: (state, former) => this.onSessionState(state, former)
+            });
+            this.session.start();
+            // La vidéo est lourde : on la prépare à part, sans retarder les diapos
+            this.introLookup = this.useLocalAssets([INTRO_VIDEO_URL]).then(() => {
+                this.introChecked = true;
+                this.ensureIntro();
+            });
             Promise.all([
-                axios.get(`/api/agpa/ceremony/${this.year}`),
+                new Promise(resolve => {
+                    this.dataRequest = loadCeremonyData(this.year, resolve, () => { this.loading = "retry"; });
+                }),
                 loadMusicCues(),
                 this.initLive()
-            ]).then(async ([response, cues]) => {
-                const data = parseAxiosResponse(response);
+            ]).then(async ([data, cues]) => {
                 let assets = [];
                 if (data) {
                     const built = buildCeremonySlides(data, cues);
                     // Médias lus depuis le cache local quand la cérémonie a été préchargée (cf. CeremonyPreload)
                     assets = collectCeremonyAssets(built);
-                    const local = await this.useLocalAssets([...assets, INTRO_VIDEO_URL]);
+                    const local = await this.useLocalAssets(assets);
                     applyLocalAssets(built, local);
 
                     this.stats.diag1.series = built.statsSeries;
@@ -584,7 +616,6 @@ export default {
                     return;
                 }
 
-                this.isLoading = false;
                 // Une instance par ouverture : l'instance globale de reveal.js resterait liée à l'ancienne page
                 this.deck = new Reveal(this.$el.querySelector(".reveal"), {
                     transition: "fade",
@@ -657,19 +688,20 @@ export default {
                 // Le cadre change de taille quand on rejoint la visio ou qu'on passe en plein écran
                 this.stageObserver = new ResizeObserver(() => this.deck.layout());
                 this.stageObserver.observe(this.$refs.stage);
-                this.session = new CeremonySession({
-                    year: this.year,
-                    // Le jeton utilisé pour les appels à l'API (absent de user après la vérification de session)
-                    token: `${axios.defaults.headers.common.Authorization ?? ""}`.replace(/^Bearer /, ""),
-                    onState: (state, former) => this.onLiveState(state, former)
-                });
-                this.session.start();
+                this.loading = null;
+                // Les diapos sont prêtes : on y applique ce que le serveur a déjà annoncé
+                const { state } = this.session;
+                this.isPilot = false;
+                this.onLiveState(state, { ...state, stage: "waiting", online: false });
                 if (this.canEnter) {
                     this.initVisio();
                 }
                 if (this.live) {
                     this.preloadAssets(assets);
                 }
+            }).catch(err => {
+                console.error("Cérémonie impossible à afficher", err);
+                this.loading = "failed";
             });
         },
 
@@ -686,6 +718,15 @@ export default {
             tick();
             this.live = live;
             this.clock = setInterval(tick, 500);
+            this.ensureIntro();
+        },
+
+        // Lancée avant que la vidéo soit chargée : on la lit depuis le site, sans la télécharger deux fois
+        ensureIntro() {
+            if (this.live && this.introChecked && !this.introUrl && ["countdown", "video"].includes(this.state.stage)) {
+                this.introLoading?.abort();
+                this.introUrl = INTRO_VIDEO_URL;
+            }
         },
 
         // Le premier clic sur la page, où qu'il soit, autorise le son de la vidéo
@@ -716,6 +757,10 @@ export default {
 
         // Charge ce qui manque encore, puis lit tout depuis l'appareil, même si la cérémonie a commencé entre-temps
         async preloadAssets(urls) {
+            await this.introLookup;
+            if (this.closed) {
+                return;
+            }
             this.introLoading = new AbortController();
             // Sinon chargée au premier texte en gras, en pleine cérémonie
             document.fonts?.load("700 1em Roboto").catch(() => {});
@@ -871,16 +916,23 @@ export default {
             return { 70: () => this.toggleBig() };
         },
 
+        // Avant l'arrivée des diapos, on retient seulement où en est la cérémonie et qui l'anime
+        onSessionState(state, former) {
+            if (!this.loading) {
+                this.onLiveState(state, former);
+                return;
+            }
+            this.state = state;
+            this.isPilot = this.session.isPilot;
+            this.ensureIntro();
+        },
+
         // Nouvel état reçu du serveur : changement de pilote ou de diapo, suivi des participants
         onLiveState(state, former) {
             const wasPilot = this.isPilot;
             this.state = state;
             this.isPilot = this.session.isPilot;
-            // Lancée avant que la vidéo soit chargée : on la lit depuis le site, sans la télécharger deux fois
-            if (this.live && ["countdown", "video"].includes(state.stage) && !this.introUrl) {
-                this.introLoading?.abort();
-                this.introUrl = INTRO_VIDEO_URL;
-            }
+            this.ensureIntro();
             if (!state.online) {
                 return;
             }
@@ -979,7 +1031,7 @@ export default {
 
         navigate(step) {
             // Pendant la musique, c'est elle qui fait avancer les diapos
-            if (this.music?.sequence?.playing || this.locked()) {
+            if (this.loading || this.music?.sequence?.playing || this.locked()) {
                 return;
             }
             if (step > 0) {
@@ -1084,7 +1136,7 @@ export default {
 
         close() {
             // Le pilote qui quitte pendant le générique a terminé la cérémonie
-            if (this.live && this.isPilot && this.state.stage === "slides" && this.isCreditsSlide()) {
+            if (this.live && this.isPilot && this.state.stage === "slides" && !this.loading && this.isCreditsSlide()) {
                 this.session.sendStage("finished");
             }
             // Les anciennes cérémonies s'ouvrent dans leur propre onglet ; sinon, retour au menu
@@ -1119,6 +1171,17 @@ export default {
         inset: 0;
         background: none;
         color: inherit;
+    }
+
+    .ceremony__loading {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        margin: 0;
+        padding: 24px;
+        font-size: 1.3rem;
+        text-align: center;
     }
 
     // Avec la visio : les diapos, les visages à côté, les commandes en dessous

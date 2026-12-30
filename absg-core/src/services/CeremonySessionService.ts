@@ -73,7 +73,7 @@ export interface CeremonySessionOptions {
     releaseDelay?: number; // sans remplaçant pendant ce délai, la cérémonie redevient libre
     broadcastDelay?: number; // regroupement des confirmations des appareils
     countdownDelay?: number; // durée du décompte avant la vidéo d'introduction
-    emptyDelay?: number; // une cérémonie lancée reste en mémoire pendant ce délai quand tout le monde est parti
+    emptyDelay?: number; // sans animateur, une cérémonie dont le dernier appareil est coupé est oubliée après ce délai
 }
 
 /** Retrouve l'utilisateur à partir de son jeton de session (mêmes règles que jwtAuthorizationChecker) */
@@ -111,7 +111,7 @@ export class CeremonySessionService {
             releaseDelay: 15 * 60 * 1000,
             broadcastDelay: 200,
             countdownDelay: 5000,
-            emptyDelay: 30 * 60 * 1000,
+            emptyDelay: 30 * 1000,
             ...options
         };
     }
@@ -266,11 +266,11 @@ export class CeremonySessionService {
         }
     }
 
-    /** Départ volontaire : le pilote qui quitte la page rend la main */
+    /** Départ volontaire : le pilote qui quitte la page rend la main. Si plus personne n'est là, tout repart de zéro */
     private leave(socket: WebSocket) {
-        const session = this.remove(socket);
+        const session = this.remove(socket, true);
         if (session && session.pilot && !session.participants.has(session.pilot.clientId) && !session.lost && !session.lostTimer) {
-            this.release(session);
+            this.release(session, true);
         }
     }
 
@@ -279,6 +279,12 @@ export class CeremonySessionService {
         const session = this.remove(socket);
         if (session?.pilot && !session.participants.has(session.pilot.clientId) && !session.lost && !session.lostTimer) {
             session.lostTimer = setTimeout(() => {
+                // Page rechargée alors que l'ancienne connexion semblait encore active : le pilote est déjà revenu
+                const back = [...session.participants.values()].reverse().find(p => p.admin && p.userId === session.pilot.userId);
+                if (back) {
+                    this.setPilot(session, back);
+                    return;
+                }
                 session.lost = true;
                 // Sa musique s'est arrêtée avec lui : la famille peut se reparler
                 session.quiet = false;
@@ -289,7 +295,7 @@ export class CeremonySessionService {
         }
     }
 
-    private remove(socket: WebSocket): CeremonySession | null {
+    private remove(socket: WebSocket, voluntary = false): CeremonySession | null {
         const link = this.joined.get(socket);
         if (!link) {
             return null;
@@ -299,20 +305,20 @@ export class CeremonySessionService {
         session.participants.delete(link.clientId);
         // Une cérémonie sans personne est oubliée, sauf si le pilote est peut-être en train de revenir
         if (session.participants.size === 0 && session.pilot?.clientId !== link.clientId && !session.lostTimer) {
-            this.forget(session);
+            this.forget(session, voluntary);
             return null;
         }
         this.broadcast(session, true);
         return session;
     }
 
-    /** Plus personne : la cérémonie est oubliée, après un délai si elle a été lancée */
-    private forget(session: CeremonySession) {
+    /** Ni animateur ni spectateur : la cérémonie est oubliée, après un délai si le dernier appareil a pu perdre le réseau */
+    private forget(session: CeremonySession, voluntary: boolean) {
         const drop = () => {
             this.clearTimers(session);
             this.sessions.delete(session.year);
         };
-        if (session.stage === "waiting") {
+        if (voluntary || session.stage === "waiting") {
             drop();
         } else {
             clearTimeout(session.emptyTimer);
@@ -365,7 +371,7 @@ export class CeremonySessionService {
     }
 
     /** Plus de pilote. Une cérémonie lancée reste où elle en est, en attendant qu'un autre admin prenne la main */
-    private release(session: CeremonySession) {
+    private release(session: CeremonySession, voluntary = false) {
         clearTimeout(session.lostTimer);
         session.lostTimer = null;
         session.lost = false;
@@ -376,7 +382,7 @@ export class CeremonySessionService {
             session.hash = "-";
         }
         if (session.participants.size === 0) {
-            this.forget(session);
+            this.forget(session, voluntary);
             return;
         }
         this.broadcast(session);
