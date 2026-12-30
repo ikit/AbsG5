@@ -17,143 +17,142 @@
       class="ceremony-live__bar"
       @keydown.space.stop
     >
-      <span
-        v-if="state.pilot && state.online && !state.lost"
-        class="ceremony-live__pilot"
-      >{{ isPilot ? 'Vous animez' : `${state.pilot.username} anime` }}</span>
+      <!-- En plein écran, seul le bouton pour en sortir reste : le pilote avance au clavier, ou en balayant l'écran -->
+      <template v-if="!big">
+        <!-- Admins : suivi des appareils et pilotage -->
+        <template v-if="isAdmin && state.online">
+          <button
+            v-if="canNavigate"
+            type="button"
+            aria-label="Diapo précédente"
+            @click="$emit('prev')"
+          >
+            <i class="fas fa-chevron-left" />
+          </button>
+          <button
+            v-if="state.pilot"
+            type="button"
+            class="ceremony-live__count"
+            :class="{ 'is-lost': state.lost }"
+            title="Voir le détail par participant"
+            @click="detailsOpen = true"
+          >
+            <template v-if="state.lost">
+              {{ state.pilot.username }} ne répond plus
+            </template>
+            <template v-else>
+              <strong>{{ syncedCount }} / {{ others.length }}</strong> à jour
+              <span
+                v-if="callUsers"
+                class="ceremony-live__calls"
+              ><strong>{{ inCallCount }}</strong> en visio</span>
+            </template>
+          </button>
+          <button
+            v-if="canNavigate"
+            type="button"
+            aria-label="Diapo suivante"
+            @click="$emit('next')"
+          >
+            <i class="fas fa-chevron-right" />
+          </button>
+          <button
+            v-if="musicPlaying"
+            type="button"
+            @click="$emit('stop-music')"
+          >
+            <i class="fas fa-stop" /> Arrêter la musique
+          </button>
+          <button
+            v-if="isPilot && musicBlocked"
+            type="button"
+            class="is-main"
+            @click="$emit('resume-music')"
+          >
+            <i class="fas fa-music" /> Lancer la musique
+          </button>
+          <button
+            v-if="canLaunch"
+            type="button"
+            class="is-main"
+            @click="launchOpen = true"
+          >
+            <i class="fas fa-play" /> Lancer la cérémonie
+          </button>
+          <button
+            v-if="live && isPilot && state.stage === 'video'"
+            type="button"
+            @click="$emit('stage', 'slides')"
+          >
+            <i class="fas fa-forward" /> Passer la vidéo
+          </button>
+          <button
+            v-if="!isPilot && !canLaunch"
+            type="button"
+            class="is-main"
+            @click="askTake"
+          >
+            {{ takeLabel }}
+          </button>
+        </template>
 
-      <!-- Admins : suivi des appareils et pilotage -->
-      <template v-if="isAdmin && state.online">
+        <!-- Visio -->
         <button
-          v-if="canNavigate"
+          v-if="canJoinCall"
           type="button"
-          aria-label="Diapo précédente"
-          @click="$emit('prev')"
+          @click="$emit('join-call')"
         >
-          <i class="fas fa-chevron-left" />
+          <i class="fas fa-video" /> Rejoindre la visio
         </button>
-        <button
-          v-if="state.pilot"
-          type="button"
-          class="ceremony-live__count"
-          :class="{ 'is-lost': state.lost }"
-          title="Voir le détail par participant"
-          @click="detailsOpen = true"
-        >
-          <template v-if="state.lost">
-            {{ state.pilot.username }} ne répond plus
-          </template>
-          <template v-else>
-            <strong>{{ syncedCount }} / {{ others.length }}</strong> à jour
-            <span
-              v-if="callUsers"
-              class="ceremony-live__calls"
-            ><strong>{{ inCallCount }}</strong> en visio</span>
-          </template>
-        </button>
-        <button
-          v-if="canNavigate"
-          type="button"
-          aria-label="Diapo suivante"
-          @click="$emit('next')"
-        >
-          <i class="fas fa-chevron-right" />
-        </button>
-        <button
-          v-if="musicPlaying"
-          type="button"
-          @click="$emit('stop-music')"
-        >
-          <i class="fas fa-stop" /> Arrêter la musique
-        </button>
-        <button
-          v-if="isPilot && musicBlocked"
-          type="button"
-          class="is-main"
-          @click="$emit('resume-music')"
-        >
-          <i class="fas fa-music" /> Lancer la musique
-        </button>
-        <button
-          v-if="canLaunch"
-          type="button"
-          class="is-main"
-          @click="launchOpen = true"
-        >
-          <i class="fas fa-play" /> Lancer la cérémonie
-        </button>
-        <button
-          v-if="live && isPilot && state.stage === 'video'"
-          type="button"
-          @click="$emit('stage', 'slides')"
-        >
-          <i class="fas fa-forward" /> Passer la vidéo
-        </button>
-        <button
-          v-if="!isPilot && !canLaunch"
-          type="button"
-          class="is-main"
-          @click="askTake"
-        >
-          {{ takeLabel }}
-        </button>
-      </template>
-
-      <!-- Visio -->
-      <button
-        v-if="canJoinCall"
-        type="button"
-        @click="$emit('join-call')"
-      >
-        <i class="fas fa-video" /> Rejoindre la visio
-      </button>
-      <template v-if="call?.status === 'joined'">
-        <button
-          type="button"
-          class="ceremony-live__device"
-          :class="{ 'is-cut': !call.mic }"
-          :aria-label="call.mic ? 'Couper le micro' : 'Allumer le micro'"
-          :title="call.mic ? 'Couper le micro' : 'Allumer le micro'"
-          @click="toggleMic"
-        >
-          <i :class="call.mic ? 'fas fa-microphone' : 'fas fa-microphone-slash'" />
-          <span v-if="docked">{{ call.mic ? 'On vous entend' : 'Micro coupé' }}</span>
-        </button>
-        <button
-          v-if="call.audioOnly"
-          type="button"
-          class="ceremony-live__device"
-          aria-label="Remettre la vidéo"
-          title="Remettre la vidéo"
-          @click="$emit('audio-only', false)"
-        >
-          <i class="fas fa-video" />
-          <span v-if="docked">Remettre la vidéo</span>
-        </button>
-        <button
-          v-else
-          type="button"
-          class="ceremony-live__device"
-          :class="{ 'is-cut': !call.cam }"
-          :aria-label="call.cam ? 'Couper la caméra' : 'Allumer la caméra'"
-          :title="call.cam ? 'Couper la caméra' : 'Allumer la caméra'"
-          @click="$emit('cam', !call.cam)"
-        >
-          <i :class="call.cam ? 'fas fa-video' : 'fas fa-video-slash'" />
-          <span v-if="docked">{{ call.cam ? 'On vous voit' : 'Caméra coupée' }}</span>
-        </button>
+        <template v-if="call?.status === 'joined'">
+          <button
+            type="button"
+            class="ceremony-live__device"
+            :class="{ 'is-cut': !call.mic }"
+            :aria-label="call.mic ? 'Couper le micro' : 'Allumer le micro'"
+            :title="call.mic ? 'Couper le micro' : 'Allumer le micro'"
+            @click="toggleMic"
+          >
+            <i :class="call.mic ? 'fas fa-microphone' : 'fas fa-microphone-slash'" />
+            <span v-if="docked">{{ call.mic ? 'On vous entend' : 'Micro coupé' }}</span>
+          </button>
+          <button
+            v-if="call.audioOnly"
+            type="button"
+            class="ceremony-live__device"
+            aria-label="Remettre la vidéo"
+            title="Remettre la vidéo"
+            @click="$emit('audio-only', false)"
+          >
+            <i class="fas fa-video" />
+            <span v-if="docked">Remettre la vidéo</span>
+          </button>
+          <button
+            v-else
+            type="button"
+            class="ceremony-live__device"
+            :class="{ 'is-cut': !call.cam }"
+            :aria-label="call.cam ? 'Couper la caméra' : 'Allumer la caméra'"
+            :title="call.cam ? 'Couper la caméra' : 'Allumer la caméra'"
+            @click="$emit('cam', !call.cam)"
+          >
+            <i :class="call.cam ? 'fas fa-video' : 'fas fa-video-slash'" />
+            <span v-if="docked">{{ call.cam ? 'On vous voit' : 'Caméra coupée' }}</span>
+          </button>
+        </template>
       </template>
 
       <button
-        v-if="fullscreenEnabled || call"
+        v-if="big || fullscreenEnabled || call"
         type="button"
         :aria-label="big ? 'Quitter le plein écran' : 'Plein écran'"
         :title="big ? 'Quitter le plein écran' : 'Plein écran'"
-        @click="$emit('toggle-big')"
+        @click="toggleBig"
       >
         <i :class="big ? 'fas fa-compress' : 'fas fa-expand'" />
       </button>
       <button
+        v-if="!big"
         type="button"
         aria-label="Quitter la cérémonie"
         title="Quitter la cérémonie"
@@ -342,7 +341,7 @@ export default {
     /** L'état de la visio (cf. CeremonyCall), ou null si l'utilisateur n'y est pas */
     call: { type: Object, default: null },
     canJoinCall: { type: Boolean, default: false },
-    /** Plein écran : les diapos seules, commandes réduites dans un coin */
+    /** Plein écran : les diapos seules, avec un seul bouton pour en sortir */
     big: { type: Boolean, default: false }
   },
   emits: ['mic', 'cam', 'audio-only', 'join-call', 'toggle-big', 'prev', 'next', 'take', 'give', 'launch', 'stage', 'resume-music', 'stop-music', 'close'],
@@ -427,6 +426,11 @@ export default {
     networkLabel(person) {
       if (!person) return '';
       return `Connexion ${NETWORK_LABELS[person.net]?.toLowerCase() ?? 'inconnue'}${person.audioOnly ? ', son seul' : ''}`;
+    },
+    toggleBig(event) {
+      // Sans quoi Espace, pour avancer, activerait encore ce bouton
+      event.currentTarget.blur();
+      this.$emit('toggle-big');
     },
     toggleMic() {
       if (this.call.muted) {
@@ -529,13 +533,6 @@ export default {
 
   button:hover {
     background: #45464d;
-  }
-
-  .ceremony-live__pilot {
-    align-self: center;
-    padding: 0 8px;
-    color: #f4ecd8;
-    font-size: 15px;
   }
 
   .is-main,

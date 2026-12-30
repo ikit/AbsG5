@@ -49,4 +49,15 @@ describe('visio de la cérémonie', () => {
     expect(bar.emitted('audio-only')).toEqual([[false]])
     expect(bar.text()).toContain('Connexion faible, son seul')
   })
+
+  it('ne garde en plein écran que le bouton pour en sortir', async () => {
+    const state = { pilot: { clientId: 'c1', userId: 1, username: 'Marc' }, lost: false, online: true, stage: 'slides', participants: [] }
+    const bar = render(CeremonyBar, { state, isAdmin: true, isPilot: true, live: true, call: call(), big: true })
+    const buttons = bar.findAll('.ceremony-live__bar button')
+    expect(buttons.map(b => b.attributes('title'))).toEqual(['Quitter le plein écran'])
+    await buttons[0].trigger('click')
+    expect(bar.emitted('toggle-big')).toHaveLength(1)
+    await bar.setProps({ big: false })
+    expect(bar.findAll('.ceremony-live__bar button').length).toBeGreaterThan(3)
+  })
 })
