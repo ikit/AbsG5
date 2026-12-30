@@ -4,13 +4,14 @@ import { createVuetify } from 'vuetify'
 import axios from 'axios'
 import CeremonyPreload from '../../src/components/agpa/CeremonyPreload.vue'
 import CeremonyWaiting from '../../src/components/agpa/CeremonyWaiting.vue'
+import { preloadMedia } from '../../src/middleware/CeremonyPreload'
 import { fetchCeremonyLive } from '../../src/middleware/CeremonyLive'
 import { preloadCeremonyAssets } from '../../src/middleware/CeremonyAssetCache'
 import { CREDITS_MUSIC_URL, INTRO_VIDEO_URL } from '../../src/middleware/CeremonySlidesHelper'
 
 vi.mock('axios')
 vi.mock('../../src/middleware/CeremonyLive', () => ({ fetchCeremonyLive: vi.fn() }))
-vi.mock('../../src/middleware/CeremonyAssetCache', () => ({ preloadCeremonyAssets: vi.fn() }))
+vi.mock('../../src/middleware/CeremonyAssetCache', () => ({ CONCURRENCY: 6, preloadCeremonyAssets: vi.fn() }))
 vi.mock('../../src/middleware/CeremonyMusicHelper', () => ({ loadMusicCues: async () => null, buildMusicSlides: vi.fn() }))
 
 const data = { year: 2025, stats: { totalPhotos: [], totalAuthors: [] }, categoriesOrders: [], categories: {}, authors: [{ userId: 1 }] }
@@ -30,16 +31,29 @@ describe('préchargement de la cérémonie', () => {
 
   it('charge images, musique et vidéo d\'introduction', async () => {
     const wrapper = await render()
-    const [year, urls] = preloadCeremonyAssets.mock.calls[0]
-    expect(year).toBe(2025)
-    expect(urls).toEqual(expect.arrayContaining(['/files/avatars/001.png', CREDITS_MUSIC_URL, INTRO_VIDEO_URL]))
+    const [slides, video] = preloadCeremonyAssets.mock.calls
+    expect(slides[0]).toBe(2025)
+    expect(slides[1]).toEqual(expect.arrayContaining(['/files/avatars/001.png', CREDITS_MUSIC_URL]))
+    // La vidéo passe après, pour ne pas retarder les photos
+    expect(video[1]).toEqual([INTRO_VIDEO_URL])
     expect(wrapper.text()).toContain('Tout est prêt')
   })
 
   it('ne charge pas la vidéo d\'une cérémonie terminée', async () => {
     fetchCeremonyLive.mockResolvedValue({ live: false })
     await render()
+    expect(preloadCeremonyAssets).toHaveBeenCalledTimes(1)
     expect(preloadCeremonyAssets.mock.calls[0][1]).not.toContain(INTRO_VIDEO_URL)
+  })
+
+  it('renonce à la vidéo si la cérémonie est lancée pendant le chargement des photos', async () => {
+    let waiting = true
+    const onSlidesReady = vi.fn(() => { waiting = false })
+    const onProgress = vi.fn()
+    await preloadMedia(2025, ['/a.jpg'], { video: () => waiting, onSlidesReady, onProgress })
+    expect(onSlidesReady).toHaveBeenCalledTimes(1)
+    expect(preloadCeremonyAssets).toHaveBeenCalledTimes(1)
+    expect(onProgress).toHaveBeenLastCalledWith({ done: 1, total: 1, failed: 0, video: false })
   })
 
   it('propose de réessayer après un échec', async () => {

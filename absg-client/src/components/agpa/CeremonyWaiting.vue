@@ -44,7 +44,10 @@
       v-if="open && progress.total > 0 && progress.done < progress.total"
       class="waiting__hint"
     >
-      Préparation des photos : {{ Math.floor(progress.done * 100 / progress.total) }} %
+      Préparation de la cérémonie : {{ Math.floor(progress.done * 100 / progress.total) }} %
+      <template v-if="progress.video">
+        (reste la vidéo, plus longue à charger)
+      </template>
     </p>
   </div>
 </template>
@@ -59,7 +62,7 @@ export default {
     remaining: { type: Number, required: true },
     /** Faux tant que la salle n'est pas ouverte à la famille */
     open: { type: Boolean, default: true },
-    /** Avancement du préchargement : { done, total } */
+    /** Avancement du préchargement : { done, total, video } */
     progress: { type: Object, required: true },
     /** Vrai pour proposer de rejoindre la visio, en attendant avec les autres */
     visio: { type: Boolean, default: false }
@@ -95,7 +98,7 @@ export default {
   gap: 12px;
   padding: 16px 16px 64px;
   overflow: hidden;
-  background: #050506 url('/img/agpa/ceremony-background.jpg') center / cover;
+  background: #050506 var(--ceremony-background, url('/img/agpa/ceremony-background.jpg')) center / cover;
   color: #f4ecd8;
   text-align: center;
   z-index: 1;

@@ -375,6 +375,13 @@ export class MusicSequence {
         this.audio.addEventListener("ended", () => this.finish());
     }
 
+    /** Change la source du morceau (copie locale), sauf s'il est en train de jouer */
+    setUrl(audioUrl) {
+        if (this.audio.paused && audioUrl && this.audio.getAttribute("src") !== audioUrl) {
+            this.audio.src = audioUrl;
+        }
+    }
+
     /** @param from position de départ, en secondes (reprise en cours de séquence par un autre admin) */
     start(from = 0) {
         this.audio.currentTime = from;

@@ -10,7 +10,8 @@
       />
       <p>
         Préparation de la cérémonie : {{ percent }}%
-        <span v-if="total > 0">({{ done }}/{{ total }})</span>
+        <span v-if="video">(reste la vidéo, plus longue à charger)</span>
+        <span v-else-if="total > 0">({{ done }}/{{ total }})</span>
       </p>
     </template>
     <template v-else-if="failed > 0">
@@ -43,7 +44,8 @@ export default {
     ready: false,
     done: 0,
     total: 0,
-    failed: 0
+    failed: 0,
+    video: false
   }),
   computed: {
     percent() {
@@ -56,7 +58,7 @@ export default {
   methods: {
     async start() {
       const { year } = this;
-      Object.assign(this, { ready: false, done: 0, total: 0, failed: 0 });
+      Object.assign(this, { ready: false, done: 0, total: 0, failed: 0, video: false });
       let failed = 0;
       try {
         const result = await preloadCeremony(year, progress => {

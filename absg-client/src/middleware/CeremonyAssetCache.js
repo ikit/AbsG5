@@ -2,7 +2,7 @@
 // du navigateur, pour qu'aucun chargement réseau n'ait lieu pendant la cérémonie.
 
 const CACHE_PREFIX = "agpa-ceremony-";
-const CONCURRENCY = 6;
+export const CONCURRENCY = 6;
 // Pendant la visio, à qui il faut laisser du débit
 export const GENTLE_CONCURRENCY = 2;
 const RETRIES = 2;
@@ -12,11 +12,11 @@ export const cacheName = year => `${CACHE_PREFIX}${year}`;
 const hasCacheStorage = () => typeof window !== "undefined" && "caches" in window;
 
 // Télécharge une url ; renvoie la réponse (ok ou erreur HTTP), ou lève une erreur réseau après plusieurs tentatives
-async function fetchWithRetry(url) {
+async function fetchWithRetry(url, signal) {
     let lastError;
     for (let attempt = 0; attempt <= RETRIES; attempt++) {
         try {
-            const response = await fetch(url);
+            const response = await fetch(url, { signal });
             if (response.status < 500) {
                 return response;
             }
@@ -24,6 +24,10 @@ async function fetchWithRetry(url) {
             lastError = new Error(`HTTP ${response.status}`);
         } catch (err) {
             lastError = err;
+        }
+        // Abandon demandé : inutile d'insister
+        if (signal?.aborted) {
+            break;
         }
         await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
     }
@@ -37,9 +41,10 @@ async function fetchWithRetry(url) {
  * @param urls les médias à mettre en cache
  * @param onProgress callback({ done, total, failed }) appelé à chaque fichier traité
  * @param concurrency nombre de téléchargements simultanés
+ * @param signal AbortSignal pour abandonner les téléchargements en cours
  * @return { total, failed: [url] } : failed liste les fichiers qui n'ont pas pu être téléchargés
  */
-export async function preloadCeremonyAssets(year, urls, onProgress = () => {}, concurrency = CONCURRENCY) {
+export async function preloadCeremonyAssets(year, urls, onProgress = () => {}, concurrency = CONCURRENCY, signal = undefined) {
     const total = urls.length;
     const failed = [];
     let done = 0;
@@ -66,7 +71,7 @@ export async function preloadCeremonyAssets(year, urls, onProgress = () => {}, c
             if (cache && await cache.match(url)) {
                 return;
             }
-            const response = await fetchWithRetry(url);
+            const response = await fetchWithRetry(url, signal);
             if (!response.ok) {
                 // Fichier absent du serveur : il ne s'affichera pas non plus pendant la cérémonie, inutile d'attendre
                 console.warn(`Média de la cérémonie introuvable (HTTP ${response.status}) : ${url}`);

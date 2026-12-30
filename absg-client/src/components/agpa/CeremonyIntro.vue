@@ -21,7 +21,10 @@
       playsinline
       disablepictureinpicture
       @loadedmetadata="sync"
-      @playing="sync"
+      @canplay="resume"
+      @playing="onPlaying"
+      @waiting="loading = true"
+      @timeupdate="onTime"
       @ended="finish"
       @error="fail"
     />
@@ -39,10 +42,26 @@
     >
       La vidéo ne s'affiche pas sur votre appareil. La suite arrive dans un instant.
     </p>
+    <p
+      v-else-if="stage === 'video' && loading"
+      class="intro__failed"
+      role="status"
+    >
+      La vidéo se charge…
+    </p>
+    <!-- La vidéo commence dans le noir : l'animateur voit ainsi qu'elle est bien lancée -->
+    <p
+      v-else-if="stage === 'video' && pilot && time"
+      class="intro__time"
+    >
+      Vidéo en cours : {{ time }}
+    </p>
   </div>
 </template>
 
 <script>
+const clock = s => `${Math.floor(s / 60)}:${`${Math.floor(s % 60)}`.padStart(2, '0')}`;
+
 // Écart toléré entre les appareils, et délai minimum entre deux recalages
 const MAX_DRIFT = 1.5;
 const SYNC_DELAY = 10000;
@@ -54,7 +73,10 @@ export default {
     stage: { type: String, required: true },
     /** Début de l'étape (cf. performance.now) */
     stageAt: { type: Number, required: true },
-    url: { type: String, required: true }
+    /** La vidéo, ou null tant que sa copie locale n'est pas prête */
+    url: { type: String, default: null },
+    /** Vrai pour l'animateur */
+    pilot: { type: Boolean, default: false }
   },
   emits: ['ended', 'failed'],
   data: () => ({
@@ -62,11 +84,21 @@ export default {
     timer: null,
     silent: false,
     failed: false,
+    loading: false,
+    time: null,
     done: false,
     syncedAt: -Infinity
   }),
   watch: {
-    stage: 'start'
+    // Après la mise à jour de la page : la source de la vidéo a pu changer en même temps que l'étape
+    stage: { handler: 'start', flush: 'post' },
+    url: {
+      flush: 'post',
+      handler() {
+        this.failed = false;
+        if (this.stage === 'video') this.start();
+      }
+    }
   },
   mounted() {
     this.start();
@@ -88,6 +120,8 @@ export default {
       }
       if (this.stage === 'video') {
         this.done = false;
+        this.time = null;
+        this.loading = this.$refs.video.readyState < 3;
         this.syncedAt = -Infinity;
         if (this.failed) {
           this.$emit('failed');
@@ -109,6 +143,19 @@ export default {
           this.play();
         }
       });
+    },
+    // Une lecture demandée trop tôt a pu être annulée par le chargement
+    resume() {
+      this.loading = false;
+      if (this.stage === 'video' && !this.done && this.$refs.video.paused) this.play();
+    },
+    onPlaying() {
+      this.loading = false;
+      this.sync();
+    },
+    onTime() {
+      const { video } = this.$refs;
+      this.time = this.stage === 'video' && video?.duration ? `${clock(video.currentTime)} / ${clock(video.duration)}` : null;
     },
     // Recale la vidéo sur le départ commun (retardataire, chargement trop lent)
     sync() {
@@ -145,6 +192,7 @@ export default {
     },
     fail() {
       this.failed = true;
+      this.loading = false;
       if (this.stage === 'video') this.$emit('failed');
     }
   }
@@ -194,6 +242,16 @@ export default {
   padding: 16px;
   font: 19px/1.4 Roboto, sans-serif;
   text-align: center;
+}
+
+.intro__time {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  margin: 0;
+  font: 15px Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+  opacity: .6;
 }
 
 @keyframes intro-count {

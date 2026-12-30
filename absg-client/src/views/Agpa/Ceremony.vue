@@ -3,6 +3,7 @@
     <div
       class="ceremony"
       :class="{ 'music-paused': musicPaused, 'ceremony--visio': inVisio && !big }"
+      :style="background && { '--ceremony-background': `url(${background})` }"
     >
       <div
         ref="stage"
@@ -322,11 +323,12 @@
           @join="joinVisio($event)"
         />
         <CeremonyIntro
-          v-if="live && introUrl && canEnter && ['waiting', 'countdown', 'video'].includes(state.stage)"
+          v-if="live && canEnter && ['waiting', 'countdown', 'video'].includes(state.stage)"
           ref="intro"
           :stage="state.stage"
           :stage-at="state.stageAt"
           :url="introUrl"
+          :pilot="isPilot"
           @ended="onIntroEnded()"
           @failed="onIntroFailed()"
         />
@@ -390,8 +392,9 @@ import Reveal from 'reveal.js';
 import store from '../../stores/helpers';
 import { loadMusicCues, MusicMixer, MusicSequence } from '../../middleware/CeremonyMusicHelper';
 import { askUntilAnswered, fetchCeremonyLive, fetchCeremonyVisio } from '../../middleware/CeremonyLive';
-import { buildCeremonySlides, collectCeremonyAssets, applyLocalAssets, CREDITS_MUSIC_URL, INTRO_VIDEO_URL } from '../../middleware/CeremonySlidesHelper';
-import { GENTLE_CONCURRENCY, localizeCeremonyAssets, preloadCeremonyAssets, revokeLocalAssets } from '../../middleware/CeremonyAssetCache';
+import { buildCeremonySlides, collectCeremonyAssets, applyLocalAssets, CEREMONY_BACKGROUND_URL, CREDITS_MUSIC_URL, INTRO_VIDEO_URL } from '../../middleware/CeremonySlidesHelper';
+import { preloadMedia } from '../../middleware/CeremonyPreload';
+import { GENTLE_CONCURRENCY, localizeCeremonyAssets, revokeLocalAssets } from '../../middleware/CeremonyAssetCache';
 import { CeremonySession } from '../../middleware/CeremonySession';
 import { CeremonyCall, NETWORK_LOSSES } from '../../middleware/CeremonyCall';
 import CeremonyFaces from '../../components/agpa/CeremonyFaces.vue';
@@ -439,6 +442,8 @@ export default {
         visio: { open: false, backupUrl: null },
         call: null,
         reconnecting: false,
+        // Copies locales du fond et de la vidéo (cf. useLocalAssets)
+        background: null,
         introUrl: null,
         big: false,
         musicPaused: false,
@@ -543,7 +548,8 @@ export default {
         this.music?.sequence?.stop(0);
         this.creditsMusic?.stop(0);
         window.removeEventListener("keydown", this.onMusicKeydown, true);
-        this.localAssets?.forEach(revokeLocalAssets);
+        this.introLoading?.abort();
+        revokeLocalAssets(this.localAssets);
         this.deck?.destroy();
     },
     methods: {
@@ -559,18 +565,13 @@ export default {
                 this.initLive()
             ]).then(async ([response, cues]) => {
                 const data = parseAxiosResponse(response);
-                let creditsMusicUrl = CREDITS_MUSIC_URL;
                 let assets = [];
-                let introUrl = INTRO_VIDEO_URL;
                 if (data) {
                     const built = buildCeremonySlides(data, cues);
                     // Médias lus depuis le cache local quand la cérémonie a été préchargée (cf. CeremonyPreload)
                     assets = collectCeremonyAssets(built);
-                    const local = await localizeCeremonyAssets(this.year, [...assets, INTRO_VIDEO_URL]);
-                    this.localAssets = [local];
+                    const local = await this.useLocalAssets([...assets, INTRO_VIDEO_URL]);
                     applyLocalAssets(built, local);
-                    introUrl = local.get(INTRO_VIDEO_URL) ?? INTRO_VIDEO_URL;
-                    creditsMusicUrl = local.get(CREDITS_MUSIC_URL) ?? CREDITS_MUSIC_URL;
 
                     this.stats.diag1.series = built.statsSeries;
                     this.slides = built.slides;
@@ -578,8 +579,6 @@ export default {
                     this.music = built.music;
                     this.musicStart = built.musicStart;
                 }
-                // Choisie une fois pour toutes : la changer ensuite ferait perdre l'autorisation du son
-                this.introUrl = introUrl;
                 await this.$nextTick();
                 if (this.closed) {
                     return;
@@ -635,7 +634,7 @@ export default {
 
                 // Musique du générique : sa durée règle la vitesse de défilement
                 this.creditsMusic = new MusicSequence({
-                    audioUrl: creditsMusicUrl,
+                    audioUrl: this.localAssets?.get(CREDITS_MUSIC_URL) ?? CREDITS_MUSIC_URL,
                     cues: [],
                     endTime: Infinity,
                     onCue: () => {},
@@ -696,19 +695,50 @@ export default {
                 this.$refs.intro.unlock();
             }
         },
-        // Profite de l'attente pour charger les médias, puis les lit depuis l'appareil
-        async preloadAssets(urls) {
-            await preloadCeremonyAssets(this.year, urls, progress => { this.preload = progress; }, GENTLE_CONCURRENCY);
-            if (this.closed || this.state.stage !== "waiting") {
-                return;
-            }
-            const local = await localizeCeremonyAssets(this.year, urls);
+
+        /**
+         * Crée les copies locales des médias en cache qui n'en ont pas encore, et s'en sert pour le fond et la vidéo
+         * @return toutes les copies locales : Map url d'origine -> url locale
+         */
+        async useLocalAssets(urls) {
+            this.localAssets ??= new Map();
+            const local = await localizeCeremonyAssets(this.year, urls.filter(url => !this.localAssets.has(url)));
             if (this.closed) {
                 revokeLocalAssets(local);
-                return;
+                return this.localAssets;
             }
-            this.localAssets?.push(local);
-            applyLocalAssets({ slides: this.slides, credits: this.credits }, local);
+            local.forEach((value, url) => this.localAssets.set(url, value));
+            this.background = this.localAssets.get(CEREMONY_BACKGROUND_URL) ?? null;
+            // Une vidéo déjà lancée garde sa source
+            this.introUrl ??= this.localAssets.get(INTRO_VIDEO_URL) ?? null;
+            return this.localAssets;
+        },
+
+        // Charge ce qui manque encore, puis lit tout depuis l'appareil, même si la cérémonie a commencé entre-temps
+        async preloadAssets(urls) {
+            this.introLoading = new AbortController();
+            // Sinon chargée au premier texte en gras, en pleine cérémonie
+            document.fonts?.load("700 1em Roboto").catch(() => {});
+            await preloadMedia(this.year, urls, {
+                concurrency: GENTLE_CONCURRENCY,
+                signal: this.introLoading.signal,
+                video: () => !this.closed && !this.introUrl && this.state.stage === "waiting",
+                onProgress: progress => { this.preload = progress; },
+                onSlidesReady: async () => {
+                    const local = await this.useLocalAssets(urls);
+                    if (this.closed) {
+                        return;
+                    }
+                    // La diapo affichée ne change pas sous les yeux de la famille
+                    const shown = this.beforeSlides() ? null : this.currentSlide();
+                    applyLocalAssets({ slides: this.slides.filter(s => s !== shown), credits: this.credits, music: this.music }, local);
+                    this.music?.sequence?.setUrl(this.music.audioUrl);
+                    this.creditsMusic.setUrl(local.get(CREDITS_MUSIC_URL));
+                }
+            });
+            if (!this.closed) {
+                await this.useLocalAssets([INTRO_VIDEO_URL]);
+            }
         },
 
         setStatsChart(el) {
@@ -724,6 +754,11 @@ export default {
         },
 
         onIntroFailed() {
+            // Copie locale illisible : on tente celle du site
+            if (this.introUrl !== INTRO_VIDEO_URL) {
+                this.introUrl = INTRO_VIDEO_URL;
+                return;
+            }
             if (this.isPilot) {
                 this.$refs.bar?.notify("La vidéo ne se lit pas ici. « Passer la vidéo » ouvrira les diapos pour tout le monde.", 15000);
             }
@@ -841,6 +876,11 @@ export default {
             const wasPilot = this.isPilot;
             this.state = state;
             this.isPilot = this.session.isPilot;
+            // Lancée avant que la vidéo soit chargée : on la lit depuis le site, sans la télécharger deux fois
+            if (this.live && ["countdown", "video"].includes(state.stage) && !this.introUrl) {
+                this.introLoading?.abort();
+                this.introUrl = INTRO_VIDEO_URL;
+            }
             if (!state.online) {
                 return;
             }
@@ -1071,7 +1111,7 @@ export default {
     right: 0;
     bottom: 0;
     background-color: #000;
-    background-image: url('/img/agpa/ceremony-background.jpg');
+    background-image: var(--ceremony-background, url('/img/agpa/ceremony-background.jpg'));
     z-index: 10000;
 
     .ceremony__stage {
@@ -1095,7 +1135,7 @@ export default {
             inset: auto;
             border: 1px solid rgba(226, 192, 107, .35);
             border-radius: 8px;
-            background: #000 url('/img/agpa/ceremony-background.jpg') center / cover;
+            background: #000 var(--ceremony-background, url('/img/agpa/ceremony-background.jpg')) center / cover;
         }
 
         .ceremony__faces {
