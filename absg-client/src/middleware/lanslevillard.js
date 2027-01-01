@@ -44,15 +44,6 @@ export const INVENTORY_STATES = [
     { value: "replace", label: "À remplacer" }
 ];
 
-export const EXPENSE_KINDS = [
-    { value: "tax", label: "Impôt foncier" },
-    { value: "electricity", label: "Électricité" },
-    { value: "charges", label: "Charges" },
-    { value: "repair", label: "Travaux" },
-    { value: "upkeep", label: "Entretien" },
-    { value: "other", label: "Autre" }
-];
-
 export const MONTHS = [
     "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
     "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"
@@ -192,59 +183,6 @@ export function inventoryGroups(inventory) {
                 .sort((a, b) => a.label.localeCompare(b.label, "fr"))
         }))
         .filter(group => group.items.length);
-}
-
-/** Tri par date, ce qui n'est pas daté à la fin */
-export function sortItems(items) {
-    return [...items].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.id - b.id);
-}
-
-// --- Finances (montants en centimes) -------------------------------------------------
-
-/** « 1 234,50 € », sans les centimes quand ils sont nuls */
-export function formatEuros(cents) {
-    return (cents / 100).toLocaleString("fr-FR", {
-        style: "currency", currency: "EUR", minimumFractionDigits: cents % 100 ? 2 : 0
-    });
-}
-
-/** Lit un montant saisi à la main (« 1 234,50 », « 80€ ») ; null s'il n'est pas valide */
-export function parseEuros(text) {
-    const clean = String(text ?? "").replace(/[\s€]/g, "").replace(",", ".");
-    if (!/^\d+(\.\d{1,2})?$/.test(clean)) {
-        return null;
-    }
-    const cents = Math.round(Number(clean) * 100);
-    return cents > 0 && cents <= 100000000 ? cents : null;
-}
-
-function sumCents(entries) {
-    return entries.reduce((total, e) => total + e.amountCents, 0);
-}
-
-/**
- * Les comptes d'une année : ses dépenses (les plus urgentes d'abord) et le pot commun qui les paie.
- * Un versement compte pour l'année de sa date, une dépense pour l'année à laquelle elle est rattachée.
- * Ce qui restait dans le pot à la fin des années précédentes est reporté.
- * @returns {{expenses: object[], total: number, remaining: number, carried: number, balance: number, missing: number, movements: object[]}}
- *          remaining = dépenses pas encore payées ; balance = contenu du pot ; missing = ce qui manque au pot pour tout payer ;
- *          movements = entrées (montant positif) et sorties (négatif) du pot, les plus récentes d'abord
- */
-export function yearFinances(expenses, contributions, year) {
-    const yearOf = contribution => Number(contribution.date.substring(0, 4));
-    const ofYear = sortItems(expenses.filter(e => e.year === year));
-    const paid = ofYear.filter(e => e.paid);
-    const received = contributions.filter(c => yearOf(c) === year);
-    const carried = sumCents(contributions.filter(c => yearOf(c) < year))
-        - sumCents(expenses.filter(e => e.paid && e.year < year));
-    const total = sumCents(ofYear);
-    const remaining = total - sumCents(paid);
-    const balance = carried + sumCents(received) - sumCents(paid);
-    const movements = [
-        ...received.map(c => ({ key: `c${c.id}`, date: c.date, amountCents: c.amountCents, contribution: c })),
-        ...paid.map(e => ({ key: `e${e.id}`, date: e.paidDate ?? null, amountCents: -e.amountCents, expense: e }))
-    ].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
-    return { expenses: ofYear, total, remaining, carried, balance, missing: Math.max(remaining - balance, 0), movements };
 }
 
 // --- Mise en place sur les calendriers -------------------------------------------

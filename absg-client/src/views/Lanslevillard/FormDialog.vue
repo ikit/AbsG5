@@ -73,7 +73,7 @@
 </template>
 
 <script>
-// Fenêtre de saisie de l'inventaire et des finances : titre, champs (slot), suppression confirmée, enregistrement
+// Fenêtre de saisie de l'inventaire et des mémos : titre, champs (slot), suppression confirmée, enregistrement
 export default {
     name: "FormDialog",
     props: {

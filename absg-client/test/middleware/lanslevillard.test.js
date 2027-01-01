@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
-  findConflicts, formatDay, formatEuros, formatRange, fromDay, inventoryGroups, layoutBand, memoMarks, memosOfStay, monthBands, monthStart, parseEuros,
-  sortItems, stayKind, staysOfMonth, toDay, todayIso, weekday, yearBands, yearFinances
+  findConflicts, formatDay, formatRange, fromDay, inventoryGroups, layoutBand, memoMarks, memosOfStay, monthBands, monthStart,
+  stayKind, staysOfMonth, toDay, todayIso, weekday, yearBands
 } from '@/middleware/lanslevillard'
 
 const stay = (id, startDate, endDate) => ({ id, startDate, endDate })
@@ -44,38 +44,6 @@ describe('lanslevillard', () => {
       { id: 4, date: '2027-01-31' }, { id: 5, date: '2027-03-01' }
     ]
     expect(memoMarks(memos, monthStart(2027, 2), 28).map(m => [m.index, m.memos.map(e => e.id)])).toEqual([[0, [2]], [27, [1, 3]]])
-  })
-
-  it('trie par date, ce qui n\'est pas daté à la fin', () => {
-    const entries = [{ id: 1, dueDate: null }, { id: 2, dueDate: '2027-02-20' }, { id: 3, dueDate: '2027-02-13' }]
-    expect(sortItems(entries).map(e => e.id)).toEqual([3, 2, 1])
-  })
-
-  it('lit et écrit les montants', () => {
-    expect(parseEuros('1 234,5')).toBe(123450)
-    expect(parseEuros('80€')).toBe(8000)
-    expect(parseEuros('19.99')).toBe(1999)
-    for (const bad of ['', 'abc', '0', '-5', '1,234', null]) expect(parseEuros(bad)).toBe(null)
-    expect(formatEuros(8000).replace(/\s/g, ' ')).toBe('80 €')
-    expect(formatEuros(123450).replace(/\s/g, ' ')).toBe('1 234,50 €')
-  })
-
-  it('tient les comptes année par année et reporte ce qui reste dans le pot', () => {
-    const expenses = [
-      { id: 1, year: 2026, amountCents: 100000, paid: true, paidDate: '2027-01-05' },
-      { id: 2, year: 2027, amountCents: 50000, paid: false, dueDate: null },
-      { id: 3, year: 2027, amountCents: 20000, paid: true, paidDate: '2027-03-10', dueDate: '2027-03-15' },
-      { id: 4, year: 2028, amountCents: 99900, paid: true, paidDate: '2028-01-01' }
-    ]
-    const contributions = [
-      { id: 1, date: '2026-06-01', amountCents: 110000 }, { id: 2, date: '2027-02-01', amountCents: 25000 },
-      { id: 3, date: '2028-01-01', amountCents: 5000 }
-    ]
-    const accounts = yearFinances(expenses, contributions, 2027)
-    expect(accounts).toMatchObject({ total: 70000, remaining: 50000, carried: 10000, balance: 15000, missing: 35000 })
-    expect(accounts.expenses.map(e => e.id)).toEqual([3, 2])
-    expect(accounts.movements.map(m => [m.key, m.amountCents])).toEqual([['e3', -20000], ['c2', 25000]])
-    expect(yearFinances(expenses, contributions, 2026)).toMatchObject({ remaining: 0, carried: 0, balance: 10000, missing: 0 })
   })
 
   it('groupe l\'inventaire par catégorie, les anciennes étant à reclasser', () => {

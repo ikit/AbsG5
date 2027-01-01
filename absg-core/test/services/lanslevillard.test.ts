@@ -6,8 +6,6 @@ vi.mock('../../src/entities', () => ({
   LanslevillardStay: class LanslevillardStay {},
   LanslevillardMemo: class LanslevillardMemo {},
   LanslevillardInventoryItem: class LanslevillardInventoryItem {},
-  LanslevillardExpense: class LanslevillardExpense {},
-  LanslevillardContribution: class LanslevillardContribution {},
   LogModule: { lanslevillard: 'lanslevillard' },
   User: class User {
     roles: string[] = []
@@ -26,7 +24,7 @@ vi.mock('../../src/middleware/logger', () => ({
 }))
 
 import { lanslevillardService } from '../../src/services/LanslevillardService'
-import { LanslevillardContribution, LanslevillardExpense, LanslevillardMemo, LanslevillardStay, User } from '../../src/entities'
+import { LanslevillardMemo, LanslevillardStay, User } from '../../src/entities'
 
 const makeUser = (id: number, roles: string[] = []): User =>
   Object.assign(new User(), { id, username: `user${id}`, roles, token: 'secret' })
@@ -37,7 +35,6 @@ const other = makeUser(3)
 describe('LanslevillardService', () => {
   let stays: any
   let memos: any
-  let contributions: any
   const data = (extra = {}) => ({ title: 'Paul', kind: 'guyomard', startDate: '2027-02-20', endDate: '2027-02-27', ...extra })
 
   beforeEach(() => {
@@ -53,14 +50,6 @@ describe('LanslevillardService', () => {
     memos = fakeRepo(memo)
     repos.set(LanslevillardStay, stays)
     repos.set(LanslevillardMemo, memos)
-    repos.set(User, {
-      find: vi.fn(async () => [author, other]),
-      findOne: vi.fn(async ({ where }) => [admin, author, other].find(u => u.id === where.id) ?? null)
-    })
-    const expense = { id: 7, kind: 'tax', label: 'Impôt foncier', amountCents: 120000, paid: false, author }
-    contributions = fakeRepo({ id: 8, amountCents: 5000, date: '2027-01-01', author: admin, user: author, expense })
-    repos.set(LanslevillardExpense, fakeRepo(expense))
-    repos.set(LanslevillardContribution, contributions)
     lanslevillardService.initService()
   })
 
@@ -89,22 +78,6 @@ describe('LanslevillardService', () => {
     await lanslevillardService.deleteStay(10, author)
     await lanslevillardService.deleteStay(10, admin)
     expect(stays.remove).toHaveBeenCalledTimes(2)
-  })
-
-  it('enregistre une participation, sans exposer les comptes', async () => {
-    const saved = await lanslevillardService.saveContribution({ amountCents: 2500, date: '2027-01-02', userId: 3, expenseId: 7 }, other)
-    expect(saved).toMatchObject({ amountCents: 2500, expenseId: 7, user: { id: 3 } })
-    expect(saved.user).toEqual({ id: 3, username: 'user3' })
-    expect(saved).not.toHaveProperty('expense')
-    await expect(lanslevillardService.saveContribution({ amountCents: 2500, date: '2027-01-02', userId: 3, expenseId: 99 }, other))
-      .rejects.toBeInstanceOf(BadRequestError)
-  })
-
-  it('réserve une participation à la personne concernée, à qui l\'a saisie et aux admins', async () => {
-    await expect(lanslevillardService.deleteContribution(8, other)).rejects.toBeInstanceOf(ForbiddenError)
-    await lanslevillardService.deleteContribution(8, author)
-    await lanslevillardService.deleteContribution(8, admin)
-    expect(contributions.remove).toHaveBeenCalledTimes(2)
   })
 
   it('laisse tout le monde modifier un mémo, mais pas le supprimer', async () => {

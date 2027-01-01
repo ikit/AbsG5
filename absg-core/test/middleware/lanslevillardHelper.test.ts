@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { BadRequestError, ForbiddenError } from 'routing-controllers'
-import { checkPreviewAccess, expenseYear, formatPeriod, isIsoDay, parseContribution, parseExpense, parseInventoryItem, parseMemo, parseStay, periodsOverlap } from '../../src/middleware/lanslevillardHelper'
+import { checkPreviewAccess, formatPeriod, isIsoDay, parseInventoryItem, parseMemo, parseStay, periodsOverlap } from '../../src/middleware/lanslevillardHelper'
 
 const p = (startDate: string, endDate: string) => ({ startDate, endDate })
 const stay = (extra = {}) => ({ title: ' Fanny ', kind: 'guibert', startDate: '2027-02-13', endDate: '2027-02-20', ...extra })
@@ -65,32 +65,6 @@ describe('lanslevillardHelper', () => {
     for (const bad of [{ category: 'clothing' }, { location: 'Grenier' }, { state: 'x' }, { quantity: 0 }]) {
       expect(() => parseInventoryItem({ ...base, ...bad })).toThrow(BadRequestError)
     }
-  })
-
-  it('rattache une dépense à une année, et demande la date d\'un paiement', () => {
-    const expense = { label: 'Électricité', kind: 'electricity', year: 2027, amountCents: 5000 }
-    expect(() => parseExpense({ ...expense, year: null })).toThrow(BadRequestError)
-    expect(() => parseExpense({ ...expense, paid: true })).toThrow(BadRequestError)
-    expect(parseExpense({ ...expense, paid: true, paidDate: '2027-03-01' })).toMatchObject({ paid: true, paidDate: '2027-03-01' })
-    expect(parseExpense({ ...expense, paid: false, paidDate: '2027-03-01' }).paidDate).toBe(null)
-  })
-
-  it('déduit l\'année des dépenses saisies avant le suivi par année', () => {
-    const createdAt = new Date(2026, 5, 1)
-    expect(expenseYear({ year: 2028, dueDate: '2027-01-10', createdAt })).toBe(2028)
-    expect(expenseYear({ year: null, dueDate: '2027-01-10', createdAt })).toBe(2027)
-    expect(expenseYear({ year: null, dueDate: null, createdAt })).toBe(2026)
-  })
-
-  it('refuse un montant qui n\'est pas un nombre entier de centimes positif', () => {
-    const expense = { label: 'Impôt foncier', kind: 'tax', year: 2027, amountCents: 120050 }
-    expect(parseExpense(expense)).toEqual({ ...expense, dueDate: null, paid: false, paidDate: null })
-    for (const amountCents of [0, -5, 12.5, '1200', null, 1e12]) {
-      expect(() => parseExpense({ ...expense, amountCents })).toThrow(BadRequestError)
-      expect(() => parseContribution({ amountCents, date: '2027-01-01', userId: 2 })).toThrow(BadRequestError)
-    }
-    expect(parseContribution({ amountCents: 500, date: '2027-01-01', userId: 2 }).expenseId).toBe(null)
-    expect(() => parseContribution({ amountCents: 500, date: '2027-01-01' })).toThrow(BadRequestError)
   })
 
   it('limite l\'accès pendant la validation, puis ouvre à tous', () => {

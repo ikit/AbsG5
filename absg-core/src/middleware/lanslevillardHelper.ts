@@ -20,7 +20,6 @@ export const MEMO_ICONS = [
 export const INVENTORY_CATEGORIES = ["linen", "winter", "summer"];
 export const INVENTORY_LOCATIONS = ["Cuisine", "Chambre", "Salon", "WC", "SdB", "Cave", "Balcon"];
 export const INVENTORY_STATES = ["good", "worn", "replace"];
-export const EXPENSE_KINDS = ["tax", "electricity", "charges", "repair", "upkeep", "other"];
 
 export interface Period {
     startDate: string;
@@ -158,71 +157,6 @@ export function parseInventoryItem(data: any) {
         location: (data.location || null) as string | null,
         notes: cleanText(data.notes, 1000, "Notes")
     };
-}
-
-function parseAmount(value: any): number {
-    // Un million d'euros au maximum : au-delà, c'est une faute de frappe
-    if (!Number.isInteger(value) || value < 1 || value > 100_000_000) {
-        throw new BadRequestError("Montant invalide.");
-    }
-    return value;
-}
-
-/** Contrôle et nettoie les données d'une dépense envoyées par le client */
-export function parseExpense(data: any) {
-    const label = cleanText(data?.label, 200, "Dépense");
-    if (!label) {
-        throw new BadRequestError("Il faut indiquer de quelle dépense il s'agit.");
-    }
-    if (!EXPENSE_KINDS.includes(data.kind)) {
-        throw new BadRequestError("Type de dépense inconnu.");
-    }
-    if (!Number.isInteger(data.year) || data.year < 2000 || data.year > 2100) {
-        throw new BadRequestError("Année invalide.");
-    }
-    if (data.dueDate && !isIsoDay(data.dueDate)) {
-        throw new BadRequestError("Date invalide.");
-    }
-    const paid = data.paid === true;
-    if (paid && !isIsoDay(data.paidDate)) {
-        throw new BadRequestError("La date du paiement est obligatoire.");
-    }
-    return {
-        label,
-        kind: data.kind as string,
-        year: data.year as number,
-        amountCents: parseAmount(data.amountCents),
-        dueDate: (data.dueDate || null) as string | null,
-        paid,
-        paidDate: paid ? (data.paidDate as string) : null
-    };
-}
-
-/** Année d'une dépense ; celles saisies avant le suivi par année prennent l'année de leur échéance, sinon de leur saisie */
-export function expenseYear(expense: { year?: number; dueDate?: string; createdAt?: Date }): number {
-    return expense.year
-        ?? (expense.dueDate ? Number(expense.dueDate.substring(0, 4)) : new Date(expense.createdAt).getFullYear());
-}
-
-/** Contrôle et nettoie les données d'une participation au pot envoyées par le client */
-export function parseContribution(data: any) {
-    const amountCents = parseAmount(data?.amountCents);
-    if (!isIsoDay(data.date)) {
-        throw new BadRequestError("La date du versement est obligatoire.");
-    }
-    if (!Number.isInteger(data.userId)) {
-        throw new BadRequestError("Il faut indiquer qui participe.");
-    }
-    return {
-        values: { amountCents, date: data.date as string },
-        userId: data.userId as number,
-        expenseId: Number.isInteger(data.expenseId) ? (data.expenseId as number) : null
-    };
-}
-
-/** « 1 234,50 € » */
-export function formatCents(cents: number): string {
-    return (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 }
 
 /** « du 14 février au 21 février 2027 », pour les notifications */

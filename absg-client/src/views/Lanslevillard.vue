@@ -118,30 +118,15 @@
         </li>
       </ul>
 
-      <!-- Inventaire et finances : uniquement sur la page principale, le mois reste centré sur les séjours -->
-      <div
+      <!-- Inventaire : uniquement sur la page principale, le mois reste centré sur les séjours -->
+      <InventoryPanel
         v-if="!month"
-        class="lans__panels"
-      >
-        <FinancePanel
-          class="lans__panel"
-          :expenses="expenses"
-          :contributions="contributions"
-          :users="users"
-          :user="user"
-          :year="year"
-          :today="today"
-          :save="saveEntry"
-          :remove="removeEntry"
-        />
-        <InventoryPanel
-          class="lans__panel"
-          :inventory="inventory"
-          :user="user"
-          :save="saveEntry"
-          :remove="removeEntry"
-        />
-      </div>
+        class="lans__panel"
+        :inventory="inventory"
+        :user="user"
+        :save="saveEntry"
+        :remove="removeEntry"
+      />
     </template>
 
     <StayDetails
@@ -181,7 +166,6 @@ import {
 } from "../middleware/lanslevillard";
 import YearPlanner from "./Lanslevillard/YearPlanner.vue";
 import MonthPlanner from "./Lanslevillard/MonthPlanner.vue";
-import FinancePanel from "./Lanslevillard/FinancePanel.vue";
 import InventoryPanel from "./Lanslevillard/InventoryPanel.vue";
 import StayDetails from "./Lanslevillard/StayDetails.vue";
 import StayEditor from "./Lanslevillard/StayEditor.vue";
@@ -191,14 +175,11 @@ const API = "/api/lanslevillard";
 
 export default {
     name: "Lanslevillard",
-    components: { YearPlanner, MonthPlanner, FinancePanel, InventoryPanel, StayDetails, StayEditor, MemoEditor },
+    components: { YearPlanner, MonthPlanner, InventoryPanel, StayDetails, StayEditor, MemoEditor },
     data: () => ({
         stays: [],
         memos: [],
-        users: [],
         inventory: [],
-        expenses: [],
-        contributions: [],
         loading: false,
         loaded: false,
         failed: false,
@@ -260,10 +241,7 @@ export default {
             if (data) {
                 this.stays = data.stays;
                 this.memos = data.memos;
-                this.users = data.users;
                 this.inventory = data.inventory;
-                this.expenses = data.expenses;
-                this.contributions = data.contributions;
                 this.loaded = true;
             }
         },
@@ -337,8 +315,7 @@ export default {
             this.saving = false;
         },
 
-        // --- Inventaire et finances : type = memo, inventory, expense ou contribution ---
-        // On recharge tout : ces données dépendent les unes des autres (le solde, les participations d'une dépense…)
+        // --- Mémos et inventaire : type = memo ou inventory ---
         async saveEntry(type, entry) {
             const saved = await this.request(() => axios.post(`${API}/${type}`, entry));
             if (saved) {
@@ -457,23 +434,10 @@ export default {
     border-radius: 3px;
 }
 
-.lans__panels {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: start;
-    gap: 24px;
-    margin-top: 28px;
-}
-
 .lans__panel {
     @include gala-card(false);
+    margin-top: 28px;
     padding: 18px 20px;
-}
-
-@include gala-mobile {
-    .lans__panels {
-        grid-template-columns: minmax(0, 1fr);
-    }
 }
 
 @include gala-phone {
