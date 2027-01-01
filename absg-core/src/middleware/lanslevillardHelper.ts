@@ -65,16 +65,6 @@ function cleanText(value: any, max: number, label: string): string | null {
     return text || null;
 }
 
-function cleanTime(value: any, label: string): string | null {
-    if (value === null || value === undefined || value === "") {
-        return null;
-    }
-    if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
-        throw new BadRequestError(`${label} : heure invalide.`);
-    }
-    return value;
-}
-
 /** Contrôle et nettoie les données d'un séjour envoyées par le client */
 export function parseStay(data: any) {
     const title = cleanText(data?.title, 120, "Qui");
@@ -102,8 +92,6 @@ export function parseStay(data: any) {
         kind: data.kind as string,
         startDate: data.startDate as string,
         endDate: data.endDate as string,
-        arrivalTime: cleanTime(data.arrivalTime, "Arrivée"),
-        departureTime: cleanTime(data.departureTime, "Départ"),
         guests,
         notes: cleanText(data.notes, 2000, "Informations")
     };

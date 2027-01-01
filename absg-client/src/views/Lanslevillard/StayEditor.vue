@@ -63,24 +63,10 @@
             @update:model-value="onStartChanged"
           />
           <v-text-field
-            v-model="form.arrivalTime"
-            type="time"
-            label="Heure"
-            variant="outlined"
-            hide-details
-          />
-          <v-text-field
             v-model="form.endDate"
             type="date"
             label="Départ"
             :min="form.startDate"
-            variant="outlined"
-            hide-details
-          />
-          <v-text-field
-            v-model="form.departureTime"
-            type="time"
-            label="Heure"
             variant="outlined"
             hide-details
           />
@@ -168,7 +154,7 @@ const TITLE_LABELS = { friends: "Nom des amis", works: "Quels travaux" };
 
 const emptyForm = () => ({
     id: null, title: "", kind: "all", startDate: null, endDate: null,
-    arrivalTime: null, departureTime: null, guests: null, notes: ""
+    guests: null, notes: ""
 });
 
 export default {
@@ -257,7 +243,7 @@ export default {
     padding: 18px 22px;
     position: relative;
     z-index: 1;
-    // Calendrier et horloge du navigateur en version sombre
+    // Calendrier du navigateur en version sombre
     color-scheme: dark;
 
     > * {
@@ -299,7 +285,7 @@ export default {
 
 .editor__dates {
     display: grid;
-    grid-template-columns: 3fr 2fr;
+    grid-template-columns: 1fr 1fr;
     gap: 14px;
 }
 
@@ -342,11 +328,6 @@ export default {
 }
 
 @include gala-phone {
-    .editor__dates {
-        grid-template-columns: 1fr 1fr;
-        gap: 14px 10px;
-    }
-
     .editor__actions .v-btn {
         flex: 1 1 auto;
     }

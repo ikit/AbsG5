@@ -14,12 +14,6 @@ export class LanslevillardStay {
     @Column("date", { comment: "Jour de départ" })
     endDate: string;
 
-    @Column("varchar", { comment: "Heure d'arrivée au format HH:MM", length: 5, nullable: true })
-    arrivalTime: string;
-
-    @Column("varchar", { comment: "Heure de départ au format HH:MM", length: 5, nullable: true })
-    departureTime: string;
-
     @Column({ comment: "Qui occupe l'appartement" })
     title: string;
 

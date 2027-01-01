@@ -40,16 +40,10 @@
           <div>
             <dt>Arrivée</dt>
             <dd>{{ formatDay(stay.startDate, { weekday: true, year: true }) }}</dd>
-            <dd v-if="stay.arrivalTime">
-              vers {{ stay.arrivalTime }}
-            </dd>
           </div>
           <div>
             <dt>Départ</dt>
             <dd>{{ formatDay(stay.endDate, { weekday: true, year: true }) }}</dd>
-            <dd v-if="stay.departureTime">
-              vers {{ stay.departureTime }}
-            </dd>
           </div>
         </dl>
         <p class="details__meta">

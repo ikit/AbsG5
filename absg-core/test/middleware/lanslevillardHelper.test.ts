@@ -26,9 +26,9 @@ describe('lanslevillardHelper', () => {
   })
 
   it('nettoie un séjour', () => {
-    expect(parseStay(stay({ guests: '4', arrivalTime: '', notes: '  ' }))).toEqual({
+    expect(parseStay(stay({ guests: '4', notes: '  ' }))).toEqual({
       title: 'Fanny', kind: 'guibert', startDate: '2027-02-13', endDate: '2027-02-20',
-      arrivalTime: null, departureTime: null, guests: 4, notes: null
+      guests: 4, notes: null
     })
   })
 
@@ -37,7 +37,7 @@ describe('lanslevillardHelper', () => {
   })
 
   it('refuse un séjour invalide', () => {
-    for (const bad of [{ title: ' ' }, { kind: 'x' }, { startDate: null }, { endDate: '2027-02-12' }, { guests: 0 }, { arrivalTime: '25:00' }]) {
+    for (const bad of [{ title: ' ' }, { kind: 'x' }, { startDate: null }, { endDate: '2027-02-12' }, { guests: 0 }]) {
       expect(() => parseStay(stay(bad))).toThrow(BadRequestError)
     }
   })

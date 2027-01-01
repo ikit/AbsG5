@@ -66,11 +66,11 @@
           <span class="month__dates">
             <span>
               <small>Arrivée</small>
-              {{ formatDay(stay.startDate, { weekday: true }) }}<template v-if="stay.arrivalTime">, {{ stay.arrivalTime }}</template>
+              {{ formatDay(stay.startDate, { weekday: true }) }}
             </span>
             <span>
               <small>Départ</small>
-              {{ formatDay(stay.endDate, { weekday: true }) }}<template v-if="stay.departureTime">, {{ stay.departureTime }}</template>
+              {{ formatDay(stay.endDate, { weekday: true }) }}
             </span>
           </span>
           <span class="month__meta">
