@@ -437,7 +437,6 @@ export default {
         loading: "first",
         year: 2018,
         slides: [],
-        isAdmin: false,
         isPilot: false,
         state: {
             pilot: null, lost: false, online: false, slide: null, seq: 0, participants: [], stage: "waiting", stageAt: 0, quiet: false
@@ -503,6 +502,10 @@ export default {
     }),
     computed: {
         ...mapState(["user"]),
+        // Les admins peuvent piloter la cérémonie, un seul à la fois (cf. CeremonySession)
+        isAdmin() {
+            return !!this.user?.roles?.includes("admin");
+        },
         inVisio() {
             return !!this.call && this.call.status !== "idle";
         },
@@ -572,8 +575,6 @@ export default {
     },
     methods: {
         initView() {
-            // Les admins peuvent piloter la cérémonie, un seul à la fois (cf. CeremonySession)
-            this.isAdmin = !!this.user.roles?.includes("admin");
             // Reset photos list
             this.photosGalery = [];
             this.photosGalleryIndex = 0;

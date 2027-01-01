@@ -408,7 +408,7 @@ import store from "./store";
 import { mapState } from "./stores/helpers";
 import { useUserStore } from "./stores/user";
 import { MAIN_NAV, AGPA_TABS, ADMIN_LINK, isNavActive, userHasRole } from "./middleware/navigation";
-import { logoutUser } from "./middleware/AuthHelper";
+import { logoutUser, PUBLIC_PAGES } from "./middleware/AuthHelper";
 import PhotoMetadataEditor from "./components/PhotoMetadataEditor.vue";
 
 
@@ -510,7 +510,14 @@ export default {
     methods: {
         async init() {
             // On vérifie si l'utilisateur a une session active
-            await store.dispatch("checkSession");
+            const user = await store.dispatch("checkSession");
+            // Session expirée, ou ouverte depuis sur un autre appareil : on repasse par la connexion
+            if (!user && localStorage.getItem("user")) {
+                logoutUser(store);
+                if (!PUBLIC_PAGES.includes(this.$route.path)) {
+                    this.$router.push("/login");
+                }
+            }
             // On initialise le store (citations, settings)
             await store.dispatch("initStore");
         },

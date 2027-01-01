@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import axios from 'axios'
 import { parseAxiosResponse } from '../middleware/CommonHelper'
 
+const CONFIRM_DELAY = 1000
+
 export const useUserStore = defineStore('user', {
   state: () => ({
     user: null,
@@ -88,24 +90,31 @@ export const useUserStore = defineStore('user', {
     },
 
     /**
-     * Check if user session is still valid
-     * @returns {Promise<Object|null>} User object or null
+     * Vérifie auprès du serveur que la session est toujours valable.
+     * Sans réponse claire (coupure, serveur qui redémarre), on garde l'utilisateur connu.
+     * @returns {Promise<Object|null>} l'utilisateur, ou null si la session n'est plus reconnue
      */
     async checkSession() {
+      const token = axios.defaults.headers.common.Authorization
       try {
-        const response = await axios.get('/api/auth/check')
-        const user = parseAxiosResponse(response)
-        if (user) {
-          this.setCurrentUser(user)
-          return user
-        } else {
-          this.setCurrentUser(null)
-          return null
+        let response = await axios.get('/api/auth/check')
+        if (response?.status === 204 && token) {
+          // Juste après une connexion, le serveur peut ne pas encore connaître le jeton : on confirme avant de déconnecter
+          await new Promise(resolve => setTimeout(resolve, CONFIRM_DELAY))
+          response = await axios.get('/api/auth/check')
         }
-      } catch (error) {
-        this.setCurrentUser(null)
-        return null
+        // Connexion ou déconnexion entre-temps : cette réponse ne concerne plus la session en cours
+        if (axios.defaults.headers.common.Authorization !== token) {
+          return this.user
+        }
+        const user = parseAxiosResponse(response)
+        if (user || response?.status === 204) {
+          this.setCurrentUser(user)
+        }
+      } catch {
+        // Une session refusée (401) est déjà traitée par l'intercepteur de router.js
       }
+      return this.user
     },
 
     /**

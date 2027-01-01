@@ -7,7 +7,7 @@ const E404 = () => import("./views/E404.vue")
 const Login = () => import("./views/User/Login.vue")
 import axios from "axios"
 import store from "./store"
-import { checkAutentication, logoutUser } from "./middleware/AuthHelper"
+import { checkAutentication, logoutUser, PUBLIC_PAGES } from "./middleware/AuthHelper"
 import { isResetRequiredError, storeResetToken } from "./middleware/passwordReset"
 import { isRateLimitError } from "./middleware/rateLimit"
 import { MAIN_NAV, userHasRole } from "./middleware/navigation"
@@ -301,8 +301,7 @@ router.beforeEach((to) => {
     }
 
     // Si la page nécessite une authent ou non
-    const publicPages = ["/login", "/forgotten", "/resetpwd"]
-    if (publicPages.includes(to.path)) {
+    if (PUBLIC_PAGES.includes(to.path)) {
         return true
     }
 

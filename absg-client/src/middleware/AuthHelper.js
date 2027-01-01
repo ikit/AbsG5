@@ -1,5 +1,8 @@
 import axios from 'axios';
 
+// Pages accessibles sans être connecté
+export const PUBLIC_PAGES = ["/login", "/forgotten", "/resetpwd"];
+
 /**
  * Vérifie si l'utilisateur est connecté et quels sont ses rôles/autorisation
  *
@@ -11,10 +14,8 @@ export function checkAutentication(store ) {
         user = JSON.parse(user);
     }
 
-    // On s'assure que l'utilisateur est bien enregistré dans le store
-    logUser(store, user);
-
-    return user;
+    // On s'assure que l'utilisateur est bien enregistré dans le store (null si la session n'a pas de jeton)
+    return logUser(store, user);
 }
 
 /**

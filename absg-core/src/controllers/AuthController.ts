@@ -55,7 +55,8 @@ export class AuthController {
 
             // On génère puis stocke un token
             user.token = createToken(user);
-            this.userRepo.save({
+            // Enregistré avant de répondre : les requêtes suivantes utilisent aussitôt ce jeton
+            await this.userRepo.save({
                 id: user.id,
                 token: user.token
             });
