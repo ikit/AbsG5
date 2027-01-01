@@ -10,6 +10,7 @@ export const STAY_KINDS = [
     { value: "gueudelot", label: "Gueudelot", icon: "fas fa-users", color: "#29b6f6" },
     { value: "guibert", label: "Guibert", icon: "fas fa-users", color: "#66bb6a" },
     { value: "guyomard", label: "Guyomard", icon: "fas fa-users", color: "#ff8a65" },
+    { value: "letot", label: "Létot", icon: "fas fa-users", color: "#8c9eff" },
     { value: "all", label: "Plusieurs familles", icon: "fas fa-people-roof", color: "#f6dc8e" },
     { value: "friends", label: "Amis", icon: "fas fa-user-friends", color: "#E292FF" },
     { value: "works", label: "Travaux", icon: "fas fa-hammer", color: "#b9bcc2" }
@@ -60,7 +61,7 @@ const SHORT_MONTHS = ["Janv", "Févr", "Mars", "Avr", "Mai", "Juin", "Juil", "Ao
 export const WEEKDAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
 export function stayKind(value) {
-    return STAY_KINDS.find(k => k.value === value) ?? STAY_KINDS[3];
+    return STAY_KINDS.find(k => k.value === value) ?? STAY_KINDS.find(k => k.value === "all");
 }
 
 export function memoIcon(value) {

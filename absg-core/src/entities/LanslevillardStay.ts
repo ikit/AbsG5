@@ -23,7 +23,7 @@ export class LanslevillardStay {
     @Column({ comment: "Qui occupe l'appartement" })
     title: string;
 
-    @Column({ comment: "Type d'occupation: gueudelot, guibert, guyomard, all, friends, works" })
+    @Column({ comment: "Type d'occupation: gueudelot, guibert, guyomard, letot, all, friends, works" })
     kind: string;
 
     @Column("int", { comment: "Nombre de personnes", nullable: true })

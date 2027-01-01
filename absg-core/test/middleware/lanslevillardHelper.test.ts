@@ -32,6 +32,10 @@ describe('lanslevillardHelper', () => {
     })
   })
 
+  it('accepte la famille Létot', () => {
+    expect(parseStay(stay({ kind: 'letot' })).kind).toBe('letot')
+  })
+
   it('refuse un séjour invalide', () => {
     for (const bad of [{ title: ' ' }, { kind: 'x' }, { startDate: null }, { endDate: '2027-02-12' }, { guests: 0 }, { arrivalTime: '25:00' }]) {
       expect(() => parseStay(stay(bad))).toThrow(BadRequestError)

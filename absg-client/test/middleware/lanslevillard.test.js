@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   findConflicts, formatDay, formatEuros, formatRange, fromDay, inventoryGroups, layoutBand, memoMarks, memosOfStay, monthBands, monthStart, parseEuros,
-  sortItems, staysOfMonth, toDay, todayIso, weekday, yearBands, yearFinances
+  sortItems, stayKind, staysOfMonth, toDay, todayIso, weekday, yearBands, yearFinances
 } from '@/middleware/lanslevillard'
 
 const stay = (id, startDate, endDate) => ({ id, startDate, endDate })
@@ -11,6 +11,11 @@ describe('lanslevillard', () => {
     expect(fromDay(toDay('2027-03-28'))).toBe('2027-03-28')
     expect(weekday(toDay('2027-02-13'))).toBe(5) // samedi
     expect(todayIso(new Date(2027, 0, 1, 0, 30))).toBe('2027-01-01')
+  })
+
+  it('affiche un type d\'occupation inconnu comme « Plusieurs familles »', () => {
+    expect(stayKind('letot').label).toBe('Létot')
+    expect(stayKind('inconnu').value).toBe('all')
   })
 
   it('écrit les dates en français', () => {

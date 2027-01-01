@@ -13,7 +13,7 @@ export function checkPreviewAccess(user: { id: number }, allowed: number[] | nul
     }
 }
 
-export const STAY_KINDS = ["gueudelot", "guibert", "guyomard", "all", "friends", "works"];
+export const STAY_KINDS = ["gueudelot", "guibert", "guyomard", "letot", "all", "friends", "works"];
 export const MEMO_ICONS = [
     "pen", "bulb", "star", "warning", "wrench", "parcel", "clothing", "key", "cleaning", "shopping"
 ];
