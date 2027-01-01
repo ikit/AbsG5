@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
-  expensesWithProgress, findConflicts, formatDay, formatEuros, formatRange, fromDay, layoutBand, memoMarks, memosOfStay, monthBands, monthStart, parseEuros, potBalance,
-  sortItems, staysOfMonth, toDay, todayIso, weekday, yearBands
+  findConflicts, formatDay, formatEuros, formatRange, fromDay, inventoryGroups, layoutBand, memoMarks, memosOfStay, monthBands, monthStart, parseEuros,
+  sortItems, staysOfMonth, toDay, todayIso, weekday, yearBands, yearFinances
 } from '@/middleware/lanslevillard'
 
 const stay = (id, startDate, endDate) => ({ id, startDate, endDate })
@@ -55,18 +55,30 @@ describe('lanslevillard', () => {
     expect(formatEuros(123450).replace(/\s/g, ' ')).toBe('1 234,50 €')
   })
 
-  it('tient les comptes du pot', () => {
+  it('tient les comptes année par année et reporte ce qui reste dans le pot', () => {
     const expenses = [
-      { id: 1, amountCents: 100000, paid: true, dueDate: '2026-10-15' }, { id: 2, amountCents: 50000, paid: false, dueDate: null },
-      { id: 3, amountCents: 20000, paid: false, dueDate: '2027-01-10' }
+      { id: 1, year: 2026, amountCents: 100000, paid: true, paidDate: '2027-01-05' },
+      { id: 2, year: 2027, amountCents: 50000, paid: false, dueDate: null },
+      { id: 3, year: 2027, amountCents: 20000, paid: true, paidDate: '2027-03-10', dueDate: '2027-03-15' },
+      { id: 4, year: 2028, amountCents: 99900, paid: true, paidDate: '2028-01-01' }
     ]
     const contributions = [
-      { expenseId: 1, amountCents: 110000 }, { expenseId: 2, amountCents: 20000 }, { expenseId: 3, amountCents: 25000 },
-      { expenseId: null, amountCents: 5000 }
+      { id: 1, date: '2026-06-01', amountCents: 110000 }, { id: 2, date: '2027-02-01', amountCents: 25000 },
+      { id: 3, date: '2028-01-01', amountCents: 5000 }
     ]
-    expect(potBalance(expenses, contributions)).toBe(60000)
-    expect(expensesWithProgress(expenses, contributions).map(e => [e.id, e.collected, e.missing]))
-      .toEqual([[1, 110000, 0], [3, 25000, 0], [2, 20000, 30000]])
+    const accounts = yearFinances(expenses, contributions, 2027)
+    expect(accounts).toMatchObject({ total: 70000, remaining: 50000, carried: 10000, balance: 15000, missing: 35000 })
+    expect(accounts.expenses.map(e => e.id)).toEqual([3, 2])
+    expect(accounts.movements.map(m => [m.key, m.amountCents])).toEqual([['e3', -20000], ['c2', 25000]])
+    expect(yearFinances(expenses, contributions, 2026)).toMatchObject({ remaining: 0, carried: 0, balance: 10000, missing: 0 })
+  })
+
+  it('groupe l\'inventaire par catégorie, les anciennes étant à reclasser', () => {
+    const items = [
+      { id: 1, category: 'winter', label: 'Skis' }, { id: 2, category: 'kitchen', label: 'Four' },
+      { id: 3, category: 'winter', label: 'Luge' }
+    ]
+    expect(inventoryGroups(items).map(g => [g.label, g.items.map(i => i.id)])).toEqual([['Sport d\'hiver', [3, 1]], ['À reclasser', [2]]])
   })
 
   it('partage la case d\'un jour de relève et empile les séjours simultanés', () => {

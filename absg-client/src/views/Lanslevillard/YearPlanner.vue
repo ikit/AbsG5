@@ -17,7 +17,6 @@
       v-for="band in bands"
       :key="band.month"
       class="year__row"
-      :class="{ 'has-memos': band.marks.length }"
       :style="{ '--lanes': Math.max(band.lanes, 1) }"
     >
       <router-link
@@ -106,8 +105,6 @@ export default {
     --bar-gap: 3px;
     --month-w: 116px;
     --mark-size: 22px;
-    // Hauteur de la ligne des mémos, sous les séjours
-    --memo-h: 0px;
     @include gala-card(false);
     padding: 10px 16px 14px;
 }
@@ -119,10 +116,6 @@ export default {
     & + & {
         border-top: 1px solid rgba(226, 192, 107, .16);
     }
-}
-
-.year__row.has-memos {
-    --memo-h: calc(var(--mark-size) + 4px);
 }
 
 .year__days {
@@ -156,7 +149,7 @@ export default {
 .year__band {
     position: relative;
     display: flex;
-    height: calc(var(--bar-top) * 2 + var(--lanes) * (var(--bar-h) + var(--bar-gap)) - var(--bar-gap) + var(--memo-h));
+    height: calc(var(--bar-top) * 2 + var(--lanes) * (var(--bar-h) + var(--bar-gap)) - var(--bar-gap));
     cursor: pointer;
 
     &:hover {
@@ -164,9 +157,16 @@ export default {
     }
 }
 
+// Posé sur la première ligne de séjours, par-dessus les barres
 .year__memo {
-    bottom: var(--bar-top);
+    top: calc(var(--bar-top) + (var(--bar-h) - var(--mark-size)) / 2);
     transform: translateX(-50%);
+    z-index: 1;
+
+    &:hover,
+    &:focus-visible {
+        z-index: 2;
+    }
 }
 
 .year__cell {

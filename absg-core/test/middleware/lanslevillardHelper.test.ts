@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { BadRequestError, ForbiddenError } from 'routing-controllers'
-import { checkPreviewAccess, formatPeriod, isIsoDay, parseContribution, parseExpense, parseInventoryItem, parseMemo, parseStay, periodsOverlap } from '../../src/middleware/lanslevillardHelper'
+import { checkPreviewAccess, expenseYear, formatPeriod, isIsoDay, parseContribution, parseExpense, parseInventoryItem, parseMemo, parseStay, periodsOverlap } from '../../src/middleware/lanslevillardHelper'
 
 const p = (startDate: string, endDate: string) => ({ startDate, endDate })
 const stay = (extra = {}) => ({ title: ' Fanny ', kind: 'guibert', startDate: '2027-02-13', endDate: '2027-02-20', ...extra })
@@ -52,19 +52,35 @@ describe('lanslevillardHelper', () => {
     }
   })
 
-  it('demande une famille pour un vêtement, et l\'ignore pour le matériel commun', () => {
-    const base = { label: 'Combinaison', category: 'clothing', state: 'good' }
-    expect(parseInventoryItem({ ...base, family: 'guibert', location: ' Cave ' }))
-      .toMatchObject({ family: 'guibert', location: 'Cave', quantity: 1 })
-    expect(() => parseInventoryItem(base)).toThrow(BadRequestError)
-    expect(parseInventoryItem({ ...base, category: 'linen', family: 'guibert' }).family).toBe(null)
-    expect(() => parseInventoryItem({ ...base, category: 'linen', state: 'x' })).toThrow(BadRequestError)
-    expect(() => parseInventoryItem({ ...base, category: 'linen', quantity: 0 })).toThrow(BadRequestError)
+  it('n\'accepte que les catégories et les rangements proposés', () => {
+    const base = { label: ' Skis ', category: 'winter', state: 'good' }
+    expect(parseInventoryItem({ ...base, location: 'Cave' })).toEqual({
+      label: 'Skis', category: 'winter', state: 'good', quantity: 1, location: 'Cave', notes: null
+    })
+    expect(parseInventoryItem({ ...base, location: '' }).location).toBe(null)
+    for (const bad of [{ category: 'clothing' }, { location: 'Grenier' }, { state: 'x' }, { quantity: 0 }]) {
+      expect(() => parseInventoryItem({ ...base, ...bad })).toThrow(BadRequestError)
+    }
+  })
+
+  it('rattache une dépense à une année, et demande la date d\'un paiement', () => {
+    const expense = { label: 'Électricité', kind: 'electricity', year: 2027, amountCents: 5000 }
+    expect(() => parseExpense({ ...expense, year: null })).toThrow(BadRequestError)
+    expect(() => parseExpense({ ...expense, paid: true })).toThrow(BadRequestError)
+    expect(parseExpense({ ...expense, paid: true, paidDate: '2027-03-01' })).toMatchObject({ paid: true, paidDate: '2027-03-01' })
+    expect(parseExpense({ ...expense, paid: false, paidDate: '2027-03-01' }).paidDate).toBe(null)
+  })
+
+  it('déduit l\'année des dépenses saisies avant le suivi par année', () => {
+    const createdAt = new Date(2026, 5, 1)
+    expect(expenseYear({ year: 2028, dueDate: '2027-01-10', createdAt })).toBe(2028)
+    expect(expenseYear({ year: null, dueDate: '2027-01-10', createdAt })).toBe(2027)
+    expect(expenseYear({ year: null, dueDate: null, createdAt })).toBe(2026)
   })
 
   it('refuse un montant qui n\'est pas un nombre entier de centimes positif', () => {
-    const expense = { label: 'Impôt foncier', kind: 'tax', amountCents: 120050 }
-    expect(parseExpense(expense)).toEqual({ ...expense, dueDate: null, paid: false })
+    const expense = { label: 'Impôt foncier', kind: 'tax', year: 2027, amountCents: 120050 }
+    expect(parseExpense(expense)).toEqual({ ...expense, dueDate: null, paid: false, paidDate: null })
     for (const amountCents of [0, -5, 12.5, '1200', null, 1e12]) {
       expect(() => parseExpense({ ...expense, amountCents })).toThrow(BadRequestError)
       expect(() => parseContribution({ amountCents, date: '2027-01-01', userId: 2 })).toThrow(BadRequestError)

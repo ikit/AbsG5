@@ -3,8 +3,8 @@ import { BadRequestError, ForbiddenError, HttpError } from "routing-controllers"
 import { getRepository } from "../middleware/database";
 import { logger } from "../middleware/logger";
 import {
-    LANSLEVILLARD_PREVIEW_USERS, formatCents, formatPeriod, parseContribution, parseExpense, parseInventoryItem, parseMemo,
-    parseStay, periodsOverlap
+    LANSLEVILLARD_PREVIEW_USERS, expenseYear, formatCents, formatPeriod, parseContribution, parseExpense, parseInventoryItem,
+    parseMemo, parseStay, periodsOverlap
 } from "../middleware/lanslevillardHelper";
 import {
     LanslevillardContribution, LanslevillardExpense, LanslevillardInventoryItem, LanslevillardMemo, LanslevillardStay,
@@ -50,7 +50,7 @@ class LanslevillardService {
             memos: memos.map(m => this.withAuthor(m)),
             users: users.map(u => this.userToJson(u)),
             inventory: inventory.map(i => this.withAuthor(i)),
-            expenses: expenses.map(e => this.withAuthor(e)),
+            expenses: expenses.map(e => ({ ...this.withAuthor(e), year: expenseYear(e) })),
             contributions: contributions.map(c => this.contributionToJson(c))
         };
     }

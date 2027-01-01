@@ -7,11 +7,15 @@ export class LanslevillardExpense {
     @PrimaryGeneratedColumn({ comment: "id" })
     id: number;
 
-    @Column({ comment: "Type: tax, repair, upkeep, other" })
+    @Column({ comment: "Poste: tax, electricity, charges, repair (travaux), upkeep, other" })
     kind: string;
 
     @Column({ comment: "Ce qu'il faut payer" })
     label: string;
+
+    // Vide pour les dépenses saisies avant le suivi par année (voir expenseYear)
+    @Column("int", { comment: "Année à laquelle la dépense est rattachée", nullable: true })
+    year: number;
 
     // En centimes : pas d'erreur d'arrondi dans les additions
     @Column("int", { comment: "Montant à réunir, en centimes" })
@@ -22,6 +26,9 @@ export class LanslevillardExpense {
 
     @Column({ comment: "Si la dépense a été payée avec le pot commun", default: false })
     paid: boolean;
+
+    @Column("date", { comment: "Date du paiement", nullable: true })
+    paidDate: string;
 
     @ManyToOne(() => User)
     @JoinColumn()

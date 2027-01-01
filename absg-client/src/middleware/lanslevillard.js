@@ -30,12 +30,12 @@ export const MEMO_ICONS = [
 ];
 
 export const INVENTORY_CATEGORIES = [
-    { value: "linen", label: "Linge de maison", icon: "fas fa-bed" },
-    { value: "kitchen", label: "Cuisine", icon: "fas fa-utensils" },
-    { value: "appliance", label: "Électroménager", icon: "fas fa-plug" },
-    { value: "clothing", label: "Vêtements", icon: "fas fa-mitten" },
-    { value: "other", label: "Divers", icon: "fas fa-box" }
+    { value: "linen", label: "Literie", icon: "fas fa-bed" },
+    { value: "winter", label: "Sport d'hiver", icon: "fas fa-person-skiing" },
+    { value: "summer", label: "Sport d'été", icon: "fas fa-person-hiking" }
 ];
+
+export const INVENTORY_LOCATIONS = ["Cuisine", "Chambre", "Salon", "WC", "SdB", "Cave", "Balcon"];
 
 export const INVENTORY_STATES = [
     { value: "good", label: "Bon état" },
@@ -44,14 +44,13 @@ export const INVENTORY_STATES = [
 ];
 
 export const EXPENSE_KINDS = [
-    { value: "tax", label: "Impôt" },
-    { value: "repair", label: "Réparation" },
+    { value: "tax", label: "Impôt foncier" },
+    { value: "electricity", label: "Électricité" },
+    { value: "charges", label: "Charges" },
+    { value: "repair", label: "Travaux" },
     { value: "upkeep", label: "Entretien" },
     { value: "other", label: "Autre" }
 ];
-
-// Les familles à qui un vêtement peut appartenir (mêmes noms et couleurs que les séjours)
-export const FAMILIES = STAY_KINDS.slice(0, 3);
 
 export const MONTHS = [
     "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
@@ -178,6 +177,22 @@ export function memoMarks(memos, firstDay, length) {
     return [...marks].map(([index, list]) => ({ index, memos: list })).sort((a, b) => a.index - b.index);
 }
 
+/**
+ * Les éléments de l'inventaire par catégorie, sans les catégories vides.
+ * Ce qui a été saisi avec une ancienne catégorie reste visible, à la fin, pour être reclassé.
+ */
+export function inventoryGroups(inventory) {
+    const known = INVENTORY_CATEGORIES.map(c => c.value);
+    return [...INVENTORY_CATEGORIES, { value: null, label: "À reclasser", icon: "fas fa-box" }]
+        .map(group => ({
+            ...group,
+            items: inventory
+                .filter(i => (known.includes(i.category) ? i.category : null) === group.value)
+                .sort((a, b) => a.label.localeCompare(b.label, "fr"))
+        }))
+        .filter(group => group.items.length);
+}
+
 /** Tri par date, ce qui n'est pas daté à la fin */
 export function sortItems(items) {
     return [...items].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.id - b.id);
@@ -206,18 +221,29 @@ function sumCents(entries) {
     return entries.reduce((total, e) => total + e.amountCents, 0);
 }
 
-/** Ce qu'il y a dans le pot : tout ce qui a été versé, moins les dépenses payées */
-export function potBalance(expenses, contributions) {
-    return sumCents(contributions) - sumCents(expenses.filter(e => e.paid));
-}
-
-/** Les dépenses avec leurs participations, le total réuni et ce qui manque ; les plus urgentes d'abord */
-export function expensesWithProgress(expenses, contributions) {
-    return sortItems(expenses).map(expense => {
-        const entries = contributions.filter(c => c.expenseId === expense.id);
-        const collected = sumCents(entries);
-        return { ...expense, contributions: entries, collected, missing: Math.max(expense.amountCents - collected, 0) };
-    });
+/**
+ * Les comptes d'une année : ses dépenses (les plus urgentes d'abord) et le pot commun qui les paie.
+ * Un versement compte pour l'année de sa date, une dépense pour l'année à laquelle elle est rattachée.
+ * Ce qui restait dans le pot à la fin des années précédentes est reporté.
+ * @returns {{expenses: object[], total: number, remaining: number, carried: number, balance: number, missing: number, movements: object[]}}
+ *          remaining = dépenses pas encore payées ; balance = contenu du pot ; missing = ce qui manque au pot pour tout payer ;
+ *          movements = entrées (montant positif) et sorties (négatif) du pot, les plus récentes d'abord
+ */
+export function yearFinances(expenses, contributions, year) {
+    const yearOf = contribution => Number(contribution.date.substring(0, 4));
+    const ofYear = sortItems(expenses.filter(e => e.year === year));
+    const paid = ofYear.filter(e => e.paid);
+    const received = contributions.filter(c => yearOf(c) === year);
+    const carried = sumCents(contributions.filter(c => yearOf(c) < year))
+        - sumCents(expenses.filter(e => e.paid && e.year < year));
+    const total = sumCents(ofYear);
+    const remaining = total - sumCents(paid);
+    const balance = carried + sumCents(received) - sumCents(paid);
+    const movements = [
+        ...received.map(c => ({ key: `c${c.id}`, date: c.date, amountCents: c.amountCents, contribution: c })),
+        ...paid.map(e => ({ key: `e${e.id}`, date: e.paidDate ?? null, amountCents: -e.amountCents, expense: e }))
+    ].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+    return { expenses: ofYear, total, remaining, carried, balance, missing: Math.max(remaining - balance, 0), movements };
 }
 
 // --- Mise en place sur les calendriers -------------------------------------------

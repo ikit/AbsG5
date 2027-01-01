@@ -1,14 +1,50 @@
 <template>
   <div class="lans">
-    <header class="lans__header">
-      <div>
-        <h1 class="lans__title">
-          Lanslevillard
-        </h1>
-        <div class="lans__subtitle">
-          Qui prend l'appartement, et quand
-        </div>
-      </div>
+    <h1 class="lans__title">
+      Lanslevillard
+    </h1>
+
+    <div class="lans__toolbar">
+      <nav
+        class="lans__nav"
+        aria-label="Période affichée"
+      >
+        <router-link
+          :to="previousLink"
+          class="gala-icon-btn"
+          :aria-label="month ? 'Mois précédent' : 'Année précédente'"
+        >
+          <v-icon size="14">
+            fas fa-chevron-left
+          </v-icon>
+        </router-link>
+        <h2 class="lans__period">
+          {{ month ? `${monthLabel} ${year}` : year }}
+        </h2>
+        <router-link
+          :to="nextLink"
+          class="gala-icon-btn"
+          :aria-label="month ? 'Mois suivant' : 'Année suivante'"
+        >
+          <v-icon size="14">
+            fas fa-chevron-right
+          </v-icon>
+        </router-link>
+        <router-link
+          v-if="month"
+          :to="`/lanslevillard/${year}`"
+          class="lans__back"
+        >
+          Toute l'année
+        </router-link>
+        <router-link
+          v-else-if="year !== currentYear"
+          to="/lanslevillard"
+          class="lans__back"
+        >
+          Cette année
+        </router-link>
+      </nav>
       <div class="lans__actions">
         <v-btn
           class="gala-btn--secondary"
@@ -25,48 +61,7 @@
           Séjour
         </v-btn>
       </div>
-    </header>
-
-    <nav
-      class="lans__nav"
-      aria-label="Période affichée"
-    >
-      <router-link
-        :to="previousLink"
-        class="gala-icon-btn"
-        :aria-label="month ? 'Mois précédent' : 'Année précédente'"
-      >
-        <v-icon size="14">
-          fas fa-chevron-left
-        </v-icon>
-      </router-link>
-      <h2 class="lans__period">
-        {{ month ? `${monthLabel} ${year}` : year }}
-      </h2>
-      <router-link
-        :to="nextLink"
-        class="gala-icon-btn"
-        :aria-label="month ? 'Mois suivant' : 'Année suivante'"
-      >
-        <v-icon size="14">
-          fas fa-chevron-right
-        </v-icon>
-      </router-link>
-      <router-link
-        v-if="month"
-        :to="`/lanslevillard/${year}`"
-        class="lans__back"
-      >
-        Toute l'année
-      </router-link>
-      <router-link
-        v-else-if="year !== currentYear"
-        to="/lanslevillard"
-        class="lans__back"
-      >
-        Cette année
-      </router-link>
-    </nav>
+    </div>
 
     <v-progress-linear
       v-if="loading"
@@ -134,6 +129,7 @@
           :contributions="contributions"
           :users="users"
           :user="user"
+          :year="year"
           :today="today"
           :save="saveEntry"
           :remove="removeEntry"
@@ -371,13 +367,6 @@ export default {
     padding: 24px 32px 48px;
 }
 
-.lans__header {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 24px;
-}
-
 .lans__title {
     @include gala-gold-text;
     font-family: $gala-font-script;
@@ -389,24 +378,25 @@ export default {
     padding: .2em .2em .05em .1em;
 }
 
-.lans__subtitle {
-    font-family: $gala-font-serif;
-    font-size: 20px;
-    font-weight: 500;
-    color: $gala-silver;
+.lans__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+    margin: 20px 0 14px;
 }
 
 .lans__actions {
     flex: 0 0 auto;
     display: flex;
     gap: 12px;
+    margin-left: auto;
 }
 
 .lans__nav {
     display: flex;
     align-items: center;
     gap: 14px;
-    margin: 26px 0 14px;
 
     a {
         text-decoration: none;
@@ -426,7 +416,6 @@ export default {
 
 .lans__back {
     @include gala-pill(38px);
-    margin-left: auto;
 
     &:hover {
         color: $gala-gold-light;
@@ -492,27 +481,28 @@ export default {
         padding: 14px 12px 32px;
     }
 
-    .lans__header {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 14px;
+    .lans__toolbar {
+        gap: 10px;
+        margin-top: 14px;
     }
 
-    .lans__actions .v-btn {
-        flex: 1 1 0;
+    .lans__actions {
+        gap: 6px;
+
+        .v-btn {
+            min-width: 0;
+            padding: 0 9px;
+            font-size: 13px;
+            letter-spacing: .04em;
+        }
     }
 
     .lans__title {
         font-size: 56px;
     }
 
-    .lans__subtitle {
-        font-size: 18px;
-    }
-
     .lans__nav {
         gap: 8px;
-        margin-top: 18px;
     }
 
     .lans__period {

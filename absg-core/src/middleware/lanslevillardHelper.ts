@@ -17,10 +17,10 @@ export const STAY_KINDS = ["gueudelot", "guibert", "guyomard", "all", "friends",
 export const MEMO_ICONS = [
     "pen", "bulb", "star", "warning", "wrench", "parcel", "clothing", "key", "cleaning", "shopping"
 ];
-export const FAMILIES = ["gueudelot", "guibert", "guyomard"];
-export const INVENTORY_CATEGORIES = ["linen", "kitchen", "appliance", "clothing", "other"];
+export const INVENTORY_CATEGORIES = ["linen", "winter", "summer"];
+export const INVENTORY_LOCATIONS = ["Cuisine", "Chambre", "Salon", "WC", "SdB", "Cave", "Balcon"];
 export const INVENTORY_STATES = ["good", "worn", "replace"];
-export const EXPENSE_KINDS = ["tax", "repair", "upkeep", "other"];
+export const EXPENSE_KINDS = ["tax", "electricity", "charges", "repair", "upkeep", "other"];
 
 export interface Period {
     startDate: string;
@@ -147,19 +147,16 @@ export function parseInventoryItem(data: any) {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
         throw new BadRequestError("Quantité invalide.");
     }
-    // Un vêtement appartient toujours à une famille ; le reste est le matériel commun
-    const isClothing = data.category === "clothing";
-    if (isClothing && !FAMILIES.includes(data.family)) {
-        throw new BadRequestError("Il faut indiquer à quelle famille appartient ce vêtement.");
+    if (data.location && !INVENTORY_LOCATIONS.includes(data.location)) {
+        throw new BadRequestError("Rangement inconnu.");
     }
     return {
         label,
         category: data.category as string,
         state: data.state as string,
         quantity,
-        location: cleanText(data.location, 120, "Rangement"),
-        family: isClothing ? (data.family as string) : null,
-        notes: cleanText(data.notes, 1000, "Précisions")
+        location: (data.location || null) as string | null,
+        notes: cleanText(data.notes, 1000, "Notes")
     };
 }
 
@@ -180,16 +177,31 @@ export function parseExpense(data: any) {
     if (!EXPENSE_KINDS.includes(data.kind)) {
         throw new BadRequestError("Type de dépense inconnu.");
     }
+    if (!Number.isInteger(data.year) || data.year < 2000 || data.year > 2100) {
+        throw new BadRequestError("Année invalide.");
+    }
     if (data.dueDate && !isIsoDay(data.dueDate)) {
         throw new BadRequestError("Date invalide.");
+    }
+    const paid = data.paid === true;
+    if (paid && !isIsoDay(data.paidDate)) {
+        throw new BadRequestError("La date du paiement est obligatoire.");
     }
     return {
         label,
         kind: data.kind as string,
+        year: data.year as number,
         amountCents: parseAmount(data.amountCents),
         dueDate: (data.dueDate || null) as string | null,
-        paid: data.paid === true
+        paid,
+        paidDate: paid ? (data.paidDate as string) : null
     };
+}
+
+/** Année d'une dépense ; celles saisies avant le suivi par année prennent l'année de leur échéance, sinon de leur saisie */
+export function expenseYear(expense: { year?: number; dueDate?: string; createdAt?: Date }): number {
+    return expense.year
+        ?? (expense.dueDate ? Number(expense.dueDate.substring(0, 4)) : new Date(expense.createdAt).getFullYear());
 }
 
 /** Contrôle et nettoie les données d'une participation au pot envoyées par le client */
